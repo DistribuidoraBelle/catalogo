@@ -226,3 +226,16 @@ Más adelante: campañas por fecha (Black Friday/Cyber, Navidad, Día de la Madr
 - Voz de "El perfume para…": **Dante con un toque seductor**.
 - **Frená en tu signo (decisiones de Ger 2026-11-27):** le ENCANTÓ el fondo IA del signo (constelación dorada que se vuelve el animal de fuego, ej. carnero de Aries; Veo 3.1, prompt en `marketing/videos/seguidores-pruebas/`). Para abaratar: **1 clip por signo compartido** entre versión hombre y mujer; el signo queda dorado como está, y las **estrellitas del fondo celestes (hombre) o rosas (mujer)**. La voz Belle Amigo NO le quedó para este video: elegir entre las 8 opciones (mística mujer A-C, hombre cinematográfico D-F, Dante, Belle Femenina).
 - **El perfume para… / cita:** la pareja tiene que ser de aspecto argentino promedio (piel clara), no afro: es el público de Ger. Se le pasaron 10 opciones de pareja para elegir.
+
+## 🗂️ TINTERO — "El perfume para… tu primera cita" (guion APROBADO por Ger 2026-11-29, hacer después)
+Tutorial de consejos (NO recomendar perfumes puntuales). Voz Dante seductor, pareja 1 (`marketing/videos/seguidores-pruebas/fuentes/pareja1_vertical.jpg`), música R&B suave nueva, ~35 s. Cada truco con ✓/✕ en pantalla.
+- 0–3 s · él en el espejo con el perfume · "¿Tenés una cita? Cinco trucos de perfume… y el tercero casi nadie lo sabe." · 5 TRUCOS · tu primera cita
+- 3–9 s · él se perfuma el cuello detrás de la oreja → corte: se saludan con beso en la mejilla, ella lo huele, cierra los ojos y sonríe enamorada del olor · "Uno: ponételo en el cuello, detrás de la oreja. Cuando te salude con un beso… te va a oler." · ✓ CUELLO, DETRÁS DE LA OREJA
+- 9–14 s · él tira dos disparos y deja el frasco · "Dos: no te bañes en perfume. Dos o tres disparos alcanzan. Se descubre de cerca, no se anuncia desde la puerta." · ✓ 2–3 DISPAROS · ✕ 10 DISPAROS
+- 14–19 s · ella en el tocador se perfuma las muñecas sin frotar · "Tres: no te frotes las muñecas. Rompés el perfume y dura la mitad." · ✕ NO FROTES
+- 19–24 s · ella crema en el cuello y después perfume · "Cuatro: ponételo sobre la piel hidratada. Dura muchísimo más." · ✓ PIEL HIDRATADA = DURA EL DOBLE
+- 24–29 s · cena con velas, ella se inclina hacia él · "Cinco: para la noche, algo cálido y dulce. Lo fresco dejalo para el día." · ✓ NOCHE: CÁLIDO Y DULCE
+- 29–32 s · el abrazo (clip ya hecho: `seguidores-pruebas/fuentes/cita_p1.mp4`) · "Hacé todo esto… y te van a querer abrazar."
+- 32–38 s · cierre estilo Hawas · "Encontrá tu perfume en distribuidora Bel punto com. Seguinos, que se viene: el perfume para el gym. ¿Y vos… cuál de estos trucos no sabías?"
+Producción: 4 clips Veo 3.1 nuevos con la misma pareja (espejo, saludo/olfateo, tocador, cena).
+Serie "El perfume para…": cita → gym → oficina → boliche → casamiento → verano → entrevista → día a día.
