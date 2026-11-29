@@ -239,3 +239,16 @@ Tutorial de consejos (NO recomendar perfumes puntuales). Voz Dante seductor, par
 - 32–38 s · cierre estilo Hawas · "Encontrá tu perfume en distribuidora Bel punto com. Seguinos, que se viene: el perfume para el gym. ¿Y vos… cuál de estos trucos no sabías?"
 Producción: 4 clips Veo 3.1 nuevos con la misma pareja (espejo, saludo/olfateo, tocador, cena).
 Serie "El perfume para…": cita → gym → oficina → boliche → casamiento → verano → entrevista → día a día.
+
+## Serie AFNAN "LA LIGA DEL 9" (estilo CÓMIC) — en curso 2026-11-29
+Inspiraciones confirmadas por Ger:
+- 9am (White): Maison Francis Kurkdjian Aqua Vitae Forte
+- 9am Dive: mezcla entre Bleu de Chanel y Yves Saint Laurent (Y)
+- 9am Pour Femme (Coral): My Way, Giorgio Armani (el común)
+- 9pm (Black): Ultra Male, Jean Paul Gaultier (Ger no lo objetó)
+- 9pm Elixir: Le Male Elixir Absolu (JPG)
+- 9pm Rebel: híbrido entre Creed Absolu Aventus y Baccarat Rouge 540
+- 9pm Night Out: composición propia que va para el lado de Azzaro The Most Wanted Elixir / JPG Ultra Male
+- 9pm Pour Femme (Purple): Flamenco, Ramón Monegal
+Partes: 1 = EL DÍA (9AM: 9am, 9am Dive, 9am Pour Femme) · 2 = LA NOCHE (9PM: 9pm, Elixir, Rebel, Night Out, Pour Femme).
+Estilo: historieta pop-art (trazo grueso, tramas de puntos, onomatopeyas, globos, notas como stickers, "SU ALTER EGO…" = inspiración), cierre estilo Hawas.
