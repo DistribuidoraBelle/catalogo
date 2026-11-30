@@ -256,6 +256,7 @@ Estilo: historieta pop-art (trazo grueso, tramas de puntos, onomatopeyas, globos
 - Voz: **Belle Amigo** (`lblwNVaHPGL4uKNo501H`), eleven_v4, stability 0.45, similarity 0.8, style 0.35, speed 1.1 + atempo 1.05.
   Dante NO (ni seductor ni "alegre"). Muy pausada = "habla sin ganas"; tiene que tener la energía del final todo el tiempo.
 - Música de cómic de dibujito, pero **BAJA** (−29 dB mean + sidechain 2.5). Una nueva por video.
+- Ritmo: Ger pidió TODO 15% más rápido (voz atempo 1.2075 total, animación SPD=1.15 en rend4.js). Ese es el ritmo base de la serie.
 - El texto "AFNAN · LA LIGA DEL 9" NO va al final de cada escena (solo en la intro).
 - Guion por perfume: nombre → frase → 4 notas (aparecen como stickers dibujados) → segunda frase → "¿Su alter ego?" + botella del alter ego → choque con "¡POW!".
 - Capas: 9pm negra estilo Batman (borde festoneado), Dive azul con forro rojo (Superman), cada una del color de su botella.
