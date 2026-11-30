@@ -701,3 +701,39 @@ Los encontrás todos en 👉 distribuidorabelle.com
 Seguinos, que se vienen muchos más ✨
 
 #signoszodiacales #horoscopo #astrologia #zodiaco #aries #tauro #geminis #cancer #leo #virgo #libra #escorpio #sagitario #capricornio #acuario #piscis #perfumes #perfumesmujer #perfumesarabes #perfumesoriginales #fragancias #perfumeria #lattafa #yara #armaf #perfumelovers #perfumesdulces #perfumescordoba #regalosparaella #distribuidorabelle
+
+---
+
+## 29. La Liga del 9 (Afnan, cómic) · Parte 1 — EL DÍA
+
+🦸‍♂️ AFNAN presenta… ¡LA LIGA DEL 9! ☀️
+Parte 1: EL DÍA. Tres héroes para arrancar la mañana con todo 👇
+
+☀️ 9AM — limón, manzana verde, lavanda y cedro · Alter ego: Aqua Vitae Forte
+🌊 9AM Dive — limón, menta, manzana y jengibre · Alter ego: Bleu de Chanel + Y
+🌸 9AM Pour Femme — pomelo, frambuesa, grosella y naranja · Alter ego: My Way
+
+¿Con cuál te quedás? Contanos en los comentarios 👇
+Los encontrás en 👉 distribuidorabelle.com
+Seguinos, que se viene LA NOCHE 🌙
+
+#afnan #9am #9amdive #afnan9am #perfumesarabes #perfumes #perfumeshombre #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumelovers #fraganciasarabes #perfumesfrescos #aquavitae #bleudechanel #ysl #myway #dupe #inspiracion #alterego #superheroes #comic #perfumedeldia #perfumesargentina #perfumescordoba #regalos #reelsargentina #fragrancetiktok #distribuidorabelle
+
+---
+
+## 30. La Liga del 9 (Afnan, cómic) · Parte 2 — LA NOCHE
+
+🦇 AFNAN presenta… ¡LA LIGA DEL 9! 🌙
+Parte 2: LA NOCHE. Cinco héroes para cuando cae el sol 👇
+
+🖤 9PM — manzana, canela, lavanda y vainilla · Alter ego: Ultra Male
+🔥 9PM Elixir — cardamomo, lavanda, cuero y vainilla · Alter ego: Le Male Elixir Absolu
+❤️‍🔥 9PM Rebel — ananá, manzana verde, vainilla y caramelo · Alter ego: Absolu Aventus + Baccarat Rouge
+✨ 9PM Night Out — pitahaya, coñac, toffee y haba tonka · En la onda del Most Wanted
+💜 9PM Pour Femme — frambuesa, manzana, rosa y pino · Alter ego: Flamenco
+
+¿Con cuál te quedás? Contanos en los comentarios 👇
+Los encontrás en 👉 distribuidorabelle.com
+Seguinos para más 🔥
+
+#afnan #9pm #afnan9pm #9pmelixir #9pmrebel #9pmnightout #perfumesarabes #perfumes #perfumeshombre #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumelovers #fraganciasarabes #perfumesdulces #ultramale #lemaleelixir #baccaratrouge540 #absoluaventus #mostwanted #dupe #alterego #superheroes #comic #perfumedelanoche #perfumesargentina #perfumescordoba #reelsargentina #distribuidorabelle

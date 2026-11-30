@@ -252,3 +252,14 @@ Inspiraciones confirmadas por Ger:
 - 9pm Pour Femme (Purple): Flamenco, Ramón Monegal
 Partes: 1 = EL DÍA (9AM: 9am, 9am Dive, 9am Pour Femme) · 2 = LA NOCHE (9PM: 9pm, Elixir, Rebel, Night Out, Pour Femme).
 Estilo: historieta pop-art (trazo grueso, tramas de puntos, onomatopeyas, globos, notas como stickers, "SU ALTER EGO…" = inspiración), cierre estilo Hawas.
+**Decisiones de Ger en las pruebas (2026-11-30):**
+- Voz: **Belle Amigo** (`lblwNVaHPGL4uKNo501H`), eleven_v4, stability 0.45, similarity 0.8, style 0.35, speed 1.1 + atempo 1.05.
+  Dante NO (ni seductor ni "alegre"). Muy pausada = "habla sin ganas"; tiene que tener la energía del final todo el tiempo.
+- Música de cómic de dibujito, pero **BAJA** (−29 dB mean + sidechain 2.5). Una nueva por video.
+- El texto "AFNAN · LA LIGA DEL 9" NO va al final de cada escena (solo en la intro).
+- Guion por perfume: nombre → frase → 4 notas (aparecen como stickers dibujados) → segunda frase → "¿Su alter ego?" + botella del alter ego → choque con "¡POW!".
+- Capas: 9pm negra estilo Batman (borde festoneado), Dive azul con forro rojo (Superman), cada una del color de su botella.
+**Fuentes (scratchpad, efímero):** `mk/liga/` — `scene.html` (escena por perfume, config `window.SC`), `io.html` (intro/cierre),
+`data.py` (textos, notas, colores, alter egos), `run.sh` (render por escena), `mix.sh` (voces + música + concat). IDs Fragrantica:
+9am 70706, Dive 78611, 9am PF 78541, 9pm 65414, Elixir 111894, Rebel 99238, Night Out 123313, 9pm PF 78544, Aqua Vitae Forte 31404,
+BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu Aventus 84112, BR540 33519, Most Wanted Parfum 73664, Flamenco 44233.
