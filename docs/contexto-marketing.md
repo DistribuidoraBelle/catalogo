@@ -264,3 +264,16 @@ Estilo: historieta pop-art (trazo grueso, tramas de puntos, onomatopeyas, globos
 `data.py` (textos, notas, colores, alter egos), `run.sh` (render por escena), `mix.sh` (voces + música + concat). IDs Fragrantica:
 9am 70706, Dive 78611, 9am PF 78541, 9pm 65414, Elixir 111894, Rebel 99238, Night Out 123313, 9pm PF 78544, Aqua Vitae Forte 31404,
 BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu Aventus 84112, BR540 33519, Most Wanted Parfum 73664, Flamenco 44233.
+
+## Serie JEAN PAUL GAULTIER (estilo F de Club de Nuit, vestido de JPG) — en curso 2026-12-01
+- Regla (recordatorio): las series van con la LÍNEA COMPLETA, haya o no stock / esté o no en catálogo.
+- Voz: **Dante seductor** (`DzZyY3xqjLUXGaT9wykC`, eleven_v4, stability 0.42, similarity 0.85, style 0.45, speed 1.0, atempo 1.05).
+- Look: intro con **lata metálica** (sello JPG) que se abre y sale "JEAN PAUL GAULTIER" dorado, sobre **rayas marineras**; cada perfume = estilo F
+  (palabra gigante Anton detrás, notas reales del banco `marketing/notas-recortes/`, frase emocional en Caveat, subtítulos con notas resaltadas)
+  con rayas tono sobre tono en el color del perfume. Logo B blanco arriba de la web, siempre en pantalla. Prueba: `marketing/videos/series/jeanpaulgaultier/prueba/`.
+- Línea completa relevada (IDs Fragrantica): Le Male EDT 430, Le Parfum 61856, Elixir 81642, Elixir Absolu 101529, Lover 89720 · Ultra Male 30947 ·
+  Le Beau 55785, Le Beau Le Parfum 72158, Paradise Garden 88836, Narcisse 122215 · Scandal PH 68074, PH Le Parfum 74915, PH Absolu 91053, PH Intense 102884,
+  PH Elixir 121453 · Scandal 45651, Le Parfum 74914, Absolu 91052, Intense 102883, Elixir 121454 · Classique 427, Classique EDP 8304 · La Belle 55786,
+  La Belle Le Parfum 65175/93892, La Belle Paradise Garden 88873, La Belle Rosea 122214 · Divine 83889, Divine Le Parfum 93887, Divine Elixir 106574,
+  Divine Couture 120379 · La Favorite 137522 · Gaultier² 76519 · Ma Dame 97600 · Fleur du Mâle 142131 · Les Ateliers Gaultier (6: Ambre Tatouage 133741,
+  Musc Terrible 133744, French Oud 133745, Rose Palace 133746, Cuir 1976 133748, Santal Paname 133751). "Le Beau Le Parfum Intense" = Le Beau Le Parfum.
