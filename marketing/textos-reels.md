@@ -737,3 +737,20 @@ Los encontrás en 👉 distribuidorabelle.com
 Seguinos para más 🔥
 
 #afnan #9pm #afnan9pm #9pmelixir #9pmrebel #9pmnightout #perfumesarabes #perfumes #perfumeshombre #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumelovers #fraganciasarabes #perfumesdulces #ultramale #lemaleelixir #baccaratrouge540 #absoluaventus #mostwanted #dupe #alterego #superheroes #comic #perfumedelanoche #perfumesargentina #perfumescordoba #reelsargentina #distribuidorabelle
+
+---
+
+## 31. Situaciones · Video 1 · PRIMERA CITA (versión hombre)
+
+—¿Qué tenés puesto? 😏
+Para una primera cita hay notas que son irresistibles 🔥
+
+🍯 Caramelo, mandarina y haba tonka → Scandal Pour Homme · Odyssey Mandarin Sky · 9PM Night Out
+🍦 Vainilla, canela y café → Stronger With You Intensely · Afnan 9PM · Khamrah Qahwa
+🍍 Ananá, abedul ahumado y limón → Club de Nuit Intense · Creed Aventus · Bade'e Al Oud Honor & Glory
+
+No sé si se va a acordar de todo lo que dijiste… pero sí de cómo olías 💫
+¿Cuál es tu perfume para citas? Comentá 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#perfumes #perfumeshombre #perfumesarabes #perfumesoriginales #primeracita #cita #perfumeparacitas #fragancias #perfumeria #perfumelovers #seduccion #scandalpourhomme #jeanpaulgaultier #mandarinsky #armaf #9pm #afnan #strongerwithyou #armani #khamrahqahwa #lattafa #clubdenuitintense #aventus #creed #honorandglory #perfumedulce #perfumesargentina #perfumescordoba #reelsargentina #distribuidorabelle
