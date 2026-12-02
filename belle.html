@@ -31372,6 +31372,90 @@ function _bcParsePrecio(v){
   }
   return parseFloat(s);
 }
+// ── STAR · "Catálogo digital" en PDF (2026-12-02) ─────────────────────────────────────────────
+// STAR ahora también manda la lista como catálogo con fotos: una página por marca ("MARCA: AFNAN") y una tarjeta por
+// producto con el nombre, "CÓD. 86158" y "US$ 19,40". pdf.js lo entrega corrido, así:
+//   MARCA: AFNAN  Preços especiais no ATACADO … PARAGUAI  AFNAN  PERF MASC AFNAN 9PM (BLACK) EDP 100ML  CÓD.  86158  US$  19,40  AFNAN  PERF …
+// Devuelve los ítems, o null si el texto no es de este formato (así siguen probando los demás lectores).
+// OJO: la tarjeta corta los nombres largos con "…" (se pierde el final, casi siempre "EDP 100ML"). Esos ítems van con
+// _truncado=true y después _bcStarCompletarNombres intenta devolverles el nombre entero.
+function _bcParseStarCatalogo(txt, prov){
+  txt=String(txt||'');
+  if(!/MARCA:/i.test(txt)) return null;
+  var reIt=/C[ÓO]D\.?\s*(\d{3,9})\s+US\$\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{1,2}|\d+(?:\.\d{1,2})?)/g;
+  if((txt.match(reIt)||[]).length<5) return null;
+  var reCab=/MARCA:\s*(.+?)\s+Pre[çc]os especiais no ATACADO\s+Consulte o seu vendedor!?\s*CAT[ÁA]LOGO DIGITAL\s+PRODUTOS ORIGINAIS\s+PARAGUAI/i;
+  var reSuelto=/Pre[çc]os especiais no ATACADO|Consulte o seu vendedor!?|CAT[ÁA]LOGO DIGITAL|PRODUTOS ORIGINAIS|SEM IMAGEM/gi;
+  var items=[], vistos={}, marca='';
+  txt.split(/[\r\n\f]+/).forEach(function(pag){
+    var cuerpo=pag, m=reCab.exec(pag);
+    if(m){ marca=m[1].replace(/\s+/g,' ').trim(); cuerpo=pag.slice(m.index+m[0].length); }
+    else { var m2=/MARCA:\s*(.+?)\s{2,}/i.exec(pag); if(m2){ marca=m2[1].replace(/\s+/g,' ').trim(); cuerpo=pag.slice(m2.index+m2[0].length); } }
+    cuerpo=cuerpo.replace(/Pre[çc]os,\s*disponibilidade[\s\S]*$/i,' ').replace(/P[áa]gina\s+\d+\s+de\s+\d+/gi,' ');
+    var marcaU=marca.toUpperCase(), ult=0, mm; reIt.lastIndex=0;
+    while((mm=reIt.exec(cuerpo))){
+      var nom=cuerpo.slice(ult,mm.index).replace(reSuelto,' ').replace(/\s+/g,' ').trim(); ult=reIt.lastIndex;
+      // arriba de cada tarjeta va la marca sola: se saca (una vez) para quedarnos con el nombre
+      if(marcaU && nom.toUpperCase().indexOf(marcaU+' ')===0) nom=nom.slice(marcaU.length).trim();
+      var trunc=/(\.{2,}|…)\s*$/.test(nom); if(trunc) nom=nom.replace(/\s*(\.{2,}|…)\s*$/,'').trim();
+      var ps=mm[2]; if(ps.indexOf(',')>=0) ps=ps.replace(/\./g,'').replace(',','.');
+      var precio=parseFloat(ps), cod=mm[1];
+      if(!nom || nom.length<3 || !(precio>0) || vistos[cod]) continue;
+      vistos[cod]=1;
+      // nombre cortado: la última palabra suele quedar por la mitad ("… (BLACK) ED", "… EXD", "… EDP 10"). Para machear
+      // se saca ese resto (un pedazo de EDP/EDT/EXTRAIT/PARFUM o de los ml), que si no cuenta como una palabra rara más.
+      var nomM=nom;
+      if(trunc){ var _tk=nom.split(' '), _u=_tk.length?_tk[_tk.length-1].toUpperCase():'';
+        var _esResto=/^\d{1,3}M?$/.test(_u) || ['EDP','EDT','EDC','EXDP','EXTRAIT','PARFUM','ELIXIR','EAU'].some(function(w){ return _u.length<w.length && w.indexOf(_u)===0; });
+        if(_esResto && _tk.length>3) nomM=_tk.slice(0,-1).join(' '); }
+      var it={nombre_proveedor:nom+(trunc?'…':''), nombre_norm:bcNormalizarNombre(nomM), precio_usd:precio, proveedor:prov, codigo:cod, marca:''};
+      if(trunc){ it._truncado=true; it._marcaPag=marca; }   // el "…" final avisa que el nombre vino cortado
+      items.push(it);
+    }
+  });
+  return items.length>=5 ? items : null;
+}
+// A los nombres cortados les devuelve el nombre entero cuando se puede saber cuál es sin dudas: se busca, entre los
+// nombres completos que ya conocemos de ese proveedor (la lista que estaba cargada —p. ej. la de texto— y los pedidos
+// anteriores), el ÚNICO que empieza igual; si hay varios (mismo perfume en 50 y 100 ml) decide el precio. Si no se
+// puede decidir, queda el nombre cortado y se machea por lo que se lee (Ger lo corrige a mano y queda guardado por código).
+function _bcStarCompletarNombres(items, conocidos){
+  var pool=[], visto={};
+  (conocidos||[]).forEach(function(c){ if(!c||c._truncado) return; var n=String(c.nombre_proveedor||c.nombre||'').replace(/\s+/g,' ').trim(); if(n.length<8) return;
+    var k=n.toUpperCase(); if(visto[k]) return; visto[k]=1; pool.push({u:k, n:n, p:parseFloat(c.precio_usd)||0}); });
+  var hechos=0, cortados=0;
+  if(!pool.length){ (items||[]).forEach(function(it){ if(it._truncado) cortados++; }); return {completados:0, cortados:cortados}; }
+  (items||[]).forEach(function(it){
+    if(!it._truncado) return; cortados++;
+    var pre=String(it.nombre_proveedor||'').replace(/\s*(\.{2,}|…)\s*$/,'').toUpperCase(); if(pre.length<12) return;
+    var c=pool.filter(function(x){ return x.u.length>pre.length && x.u.indexOf(pre)===0; });
+    if(c.length>1){ var porPrecio=c.filter(function(x){ return x.p>0 && Math.abs(x.p-it.precio_usd)<0.011; }); if(porPrecio.length===1) c=porPrecio; }
+    if(c.length!==1) return;
+    it.nombre_proveedor=c[0].n; it.nombre_norm=bcNormalizarNombre(c[0].n); delete it._truncado; it._completado=true; hechos++;
+  });
+  return {completados:hechos, cortados:cortados};
+}
+
+// Carga el catálogo PDF de STAR: completa los nombres cortados con lo que ya se conoce del proveedor y guarda la lista.
+function _bcStarCargar(nombre, items, modo){
+  var existentes=bcProveedores[nombre]||[];
+  var seguir=function(hist){
+    var r={completados:0,cortados:0};
+    try{ r=_bcStarCompletarNombres(items, existentes.concat(hist||[])); }catch(e){ console.error('[bc] completar nombres',e); }
+    // "Sumar" sobre una lista de texto (que no trae códigos): al ítem viejo con el mismo nombre se le anota el código,
+    // así la lista nueva lo ACTUALIZA en vez de duplicarlo.
+    if(modo==='sumar' && existentes.length){
+      var porNom={}; items.forEach(function(it){ if(!it._truncado) porNom[bcNorm(it.nombre_proveedor||'')]=it.codigo; });
+      existentes.forEach(function(e){ if(e && !e.codigo){ var c=porNom[bcNorm(e.nombre_proveedor||'')]; if(c) e.codigo=c; } });
+    }
+    bcGuardarProveedor(nombre, items, modo);
+    var falt=r.cortados-r.completados;
+    if(r.cortados && typeof toast==='function') toast('📕 Catálogo PDF de '+nombre+': '+r.cortados+' nombres vienen cortados en el PDF'+(r.completados?' · '+r.completados+' completados con lo que ya conocíamos':'')+(falt?' · '+falt+' quedan con "…" (se machean por lo que se lee; si alguno queda mal, corregilo y se guarda por código)':''),'tok',10000);
+  };
+  var q; try{ q=apiGet('pedidos_proveedor_items','select=nombre_proveedor,precio_usd,pedidos_proveedor!inner(proveedor)&pedidos_proveedor.proveedor=eq.'+encodeURIComponent(nombre)+'&order=id.desc&limit=3000'); }catch(e){ q=null; }
+  Promise.resolve(q).then(function(h){ seguir(Array.isArray(h)?h:[]); }, function(){ seguir([]); });
+}
+
 // _bcCodigoLimpio: si Excel guardo el codigo NNNN-N como fecha, lo reconstruye (Date o string ISO/locale).
 function _bcCodigoLimpio(v){
   if(v==null) return '';
@@ -31478,6 +31562,9 @@ function bcCargarArchivo(input, modo){
               doOCR(buf);
               return;
             }
+            // STAR · catálogo digital en PDF (tarjetas con CÓD. y US$): tiene su propio lector
+            var _star=null; try{ _star=_bcParseStarCatalogo(txt,nombre); }catch(_eS){ console.error('[bc] catálogo STAR',_eS); _star=null; }
+            if(_star){ _bcStarCargar(nombre,_star,_modo); return; }
             var parsed=comprasParseText(txt);
             var items=parsed.map(function(p){var o={nombre_proveedor:p.nombre_proveedor,nombre_norm:bcNormalizarNombre(p.nombre_proveedor),precio_usd:p.precio_usd,proveedor:nombre,codigo:p.codigo||'',marca:p.marca||''}; if(p._precioBajo){o._precioBajo=true;o._precioOriginal=p._precioOriginal;} return o;});
             if(!items.length){items=comprasParseAnyText(txt,nombre).map(function(p){p.nombre_norm=p.nombre_norm||bcNormalizarNombre(p.nombre_proveedor);return p;});}
@@ -38072,6 +38159,9 @@ function _bcClavesDe(item){
   if(!item) return [];
   var out=[], seen={};
   function add(k){ k=bcNorm(k||''); if(k && !seen[k]){ seen[k]=1; out.push(k); } }
+  // nombre cortado (catálogo PDF de STAR): la clave principal es el CÓDIGO, porque dos productos distintos
+  // (50 ml / 100 ml) pueden compartir el mismo nombre cortado
+  if(item._truncado && item.codigo && item.proveedor) add('cod#'+item.proveedor+'#'+item.codigo);
   add(item.nombre_norm||item.nombre_proveedor||item.nombre||'');
   add(item.nombre_proveedor||'');
   var marca=String(item.marca||'').trim();

@@ -145,6 +145,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   Para recuperar algo borrado: edge function **`respaldo-leer`** (`{"fecha":"AAAA-MM-DD","tabla":…}`, solo las tablas de su
   lista), llamada desde la base con `net.http_post` y el secreto `belle_cron_secret` del Vault; las filas se copian a
   `_recupero_respaldo` y de ahí se reinsertan (`overriding system value`) + `ajustar_stock(p_en_viaje…)` por los `parcial`.
+- **Ayudante de compras · catálogo PDF de STAR** (2026-12-02): STAR manda además de la lista de texto un "Catálogo digital"
+  en PDF (una página por marca, tarjetas con nombre, `CÓD.` y `US$ 19,40`). Lo lee `_bcParseStarCatalogo` (se prueba ANTES que
+  los otros lectores en `bcCargarArchivo`; devuelve `null` si el PDF no es de ese formato) y lo carga `_bcStarCargar`. El PDF
+  corta los nombres largos con "…" (~15%): esos ítems llevan `_truncado`, se intentan completar con nombres ya conocidos del
+  proveedor (`_bcStarCompletarNombres`: lista cargada + pedidos anteriores; si hay dos tamaños decide el precio) y su macheo
+  manual se recuerda por CÓDIGO (`_bcClavesDe`). Los nombres completos machean igual que la lista de texto (verificado 1635/1635).
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**
