@@ -122,6 +122,11 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     anota en `autoheal_vistos` y solo la corrige si en la pasada siguiente sigue idéntica. Motivo: el 24/11 corrió justo en el
     medio de un cobro CC FIFO (el pedido ya "cobrado", las reservas todavía sin soltar) y se soltaron reservas dos veces.
     Los cobros siguen siendo de varios pasos en el cliente: pendiente pasarlos a una función atómica como la venta directa.
+  - **Saldo del vendedor ("Tengo encima", 2026-12-03)**: saldo = ventas confirmadas + cobros CC sin venta (`v_cobros_cc_saldo.monto_neto`)
+    − gastos aprobados − rendido + saldo arrastrado **− pagos de CC de períodos anteriores sobre pedidos saldados en este**
+    (`v_cc_pagos_previos`, filtrar `periodo_pago=neq.<período actual>`; es el `v_pp` de `cerrar_periodo`). Sin esa resta la plata
+    cobrada antes se cuenta dos veces hasta el próximo cierre. La fuente de verdad es `cerrar_periodo('x', array[vid], true)` (simulado).
+    En el panel va en `_loadCobrosCCVend()` como `map.__previos`.
   - **Período cerrado**: el trigger `belle_set_periodo_actual` (ventas, gastos, rendiciones) pasa al período abierto todo
     lo que una app desactualizada mande etiquetado con un período ya cerrado. Una venta `confirmada` = abierta = del período en curso.
 - **Black Friday 2026** (campaña creada 2026-11-26; **se activa sola el 27/11 00:00 AR** por el cron `belle-bf2026-activar` →
