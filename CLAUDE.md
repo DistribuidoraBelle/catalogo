@@ -127,6 +127,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     (`v_cc_pagos_previos`, filtrar `periodo_pago=neq.<período actual>`; es el `v_pp` de `cerrar_periodo`). Sin esa resta la plata
     cobrada antes se cuenta dos veces hasta el próximo cierre. La fuente de verdad es `cerrar_periodo('x', array[vid], true)` (simulado).
     En el panel va en `_loadCobrosCCVend()` como `map.__previos`.
+    **La cuenta vive en el SERVIDOR** (`docs/sql/2026-12-03-saldo-vendedor-unico.sql`): `saldo_vendedor(vid)` (app del vendedor: solo
+    el suyo) y `saldos_vendedores()` (panel, solo admin) devuelven el desglose y el saldo; las 8 pantallas muestran ESE número
+    (`_saldoServidor()` en `ventas.html`; `_saldoSrv(mapa,vid)` / `map.__saldos` en `belle.html`) y la cuenta local queda solo de
+    respaldo si el servidor no contesta. **No agregar otra cuenta del saldo en una pantalla: si cambia una regla, se cambia en
+    `_saldo_vendedor_calc` y en `cerrar_periodo`.** El chequeo diario (control 15, `saldo_no_cierra`) compara el saldo con la plata
+    que entró de verdad y con el cierre simulado, y avisa si difieren. Un `envio_dinero` SUMA al saldo (la app lo restaba).
   - **Período cerrado**: el trigger `belle_set_periodo_actual` (ventas, gastos, rendiciones) pasa al período abierto todo
     lo que una app desactualizada mande etiquetado con un período ya cerrado. Una venta `confirmada` = abierta = del período en curso.
 - **Black Friday 2026** (campaña creada 2026-11-26; **se activa sola el 27/11 00:00 AR** por el cron `belle-bf2026-activar` →
