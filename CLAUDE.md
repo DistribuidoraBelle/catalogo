@@ -133,6 +133,18 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     respaldo si el servidor no contesta. **No agregar otra cuenta del saldo en una pantalla: si cambia una regla, se cambia en
     `_saldo_vendedor_calc` y en `cerrar_periodo`.** El chequeo diario (control 15, `saldo_no_cierra`) compara el saldo con la plata
     que entró de verdad y con el cierre simulado, y avisa si difieren. Un `envio_dinero` SUMA al saldo (la app lo restaba).
+  - **Caja diaria (EN CURSO, etapa 1 hecha el 2026-12-03)**: una caja por día y por vendedor (David 1 y Facu 2; Marcela no, no cobra).
+    Cada día abre con lo que cerró el anterior; lo cerrado es **inmutable** (triggers) y una corrección posterior entra como `ajuste`
+    en el día siguiente. Todo NUEVO y aparte (`docs/sql/2026-12-03-caja-diaria.sql`): tablas `caja_vendedores` / `caja_dias` /
+    `caja_movimientos`, `_caja_actual` (plata real según las tablas, misma base que el "control" del saldo), `_caja_pendientes`
+    (= la caja abierta, en vivo), `_caja_cerrar`, `caja_cerrar_auto()` (cron `belle-caja-cierre`, min 7 de cada hora; corte 00:00 AR
+    por hora del movimiento) y `caja_ver(vendedor, fecha)` (lo que leen los paneles). Panel: `js/caja-admin.js` (archivo aparte a
+    propósito) + pestaña "Caja diaria"; solo lectura. **El cierre semanal sigue igual por debajo**; la caja muestra el cruce contra
+    `_saldo_vendedor_calc` (tiene que dar $0 de diferencia: es el control de la etapa de prueba, `caja_dias.cruce_dif`).
+    Reglas de Ger: transferencias = plata del vendedor (van a su cuenta) · tolerancia del conteo $1.000 · control sobre el TOTAL
+    (efectivo + cuenta) · si no cuenta, se cierra solo dando por bueno el sistema y se le avisa a Ger · **saldo negativo es válido**
+    (plata a favor de David, que a veces pone de la suya) · no romper nada: solo agregar, respaldo antes, probar en `DO … raise exception`.
+    Falta: etapa 2 (pestaña en `ventas.html` + conteo y cierre con aviso), etapa 3 (calendario/mes, semana = suma de 7 cajas).
   - **Período cerrado**: el trigger `belle_set_periodo_actual` (ventas, gastos, rendiciones) pasa al período abierto todo
     lo que una app desactualizada mande etiquetado con un período ya cerrado. Una venta `confirmada` = abierta = del período en curso.
 - **Black Friday 2026** (campaña creada 2026-11-26; **se activa sola el 27/11 00:00 AR** por el cron `belle-bf2026-activar` →
