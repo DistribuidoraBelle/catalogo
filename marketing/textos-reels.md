@@ -798,3 +798,14 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #perfumes #perfumesmujer #perfumesfemeninos #perfumesarabes #perfumesoriginales #fragancias #perfumeria #perfumelovers #perfumeaddict #fraganciasarabes #vibes #viajes #mayarcherryintense #mayar #lattafa #ameeratalarab #asdaaf #priverose #victorialattafa #watani #alwataniah #japon #paris #grecia #marruecos #perfumesargentina #perfumescordoba #reelsargentina #reelsinstagram #distribuidorabelle
 ```
+
+## 36. Vibras 5 · HOMBRE (Bharara King, Amber Oud Gold, Mandarin Sky, Hawas Verde) — transformaciones
+
+```
+Cada perfume se convierte en lo que es 👑
+👑 Bharara King · 🪙 Amber Oud Gold · 🍊 Mandarin Sky · 🌿 Hawas Verde
+¿Cuál sos vos? Comentá 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#perfumes #perfumeshombre #perfumesarabes #perfumesoriginales #fragancias #perfumeria #perfumelovers #perfumeaddict #fraganciasarabes #vibes #bhararaking #bharara #amberoudgold #amberoud #alharamain #mandarinsky #odyssey #armaf #hawasverde #hawas #rasasi #perfumedulce #perfumefresco #perfumedenoche #perfumesargentina #perfumescordoba #reelsargentina #reelsinstagram #distribuidorabelle
+```
