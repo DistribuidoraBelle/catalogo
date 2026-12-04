@@ -9,3 +9,8 @@
   se esconden frase, notas, sticker y palabra: quedan las dos botellas grandes lado a lado (Bharara a la izq., inspiración a la der., mismo alto).
   Final = una escena más del estilo (palabra gigante BELLE, notas, moneda dorada con la B., web grande en píldora dorada).
   Video 10% más rápido: render con SPD=1.1 y audio con atempo=1.1. Usar `rend5.js` (reintenta si Chromium falla y retoma frames hechos).
+- v3 (2026-12-04): el "tilde" de los seg 14 y 28 era el primer cuadro de cada tanda de render (imágenes sin cargar) → `rend5.js` precarga
+  todas las escenas antes de capturar. Inspiración: botellas encimadas (Valentino atrás a la der., Bharara adelante). Etiquetas elegantes
+  (fondo oscuro + doble marco dorado + Cinzel dorado) en vez del sticker cómic. Final nuevo: fondo oscuro con rayos y bokeh dorados,
+  B. gigante dorada (`img/logoB_gold.png`), banda con la web cruzada encima y todas las notas del video explotando DETRÁS de la B.
+  Música: arranca en el seg 2 del tema (sin la entrada), sin acelerar, −14 dB, sidechain suave (ratio 2.5) + golpe x3 al inicio.
