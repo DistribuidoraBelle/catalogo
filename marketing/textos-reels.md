@@ -787,3 +787,14 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #perfumes #perfumesmujer #perfumesfemeninos #perfumesarabes #perfumesoriginales #fragancias #perfumeria #perfumelovers #perfumeaddict #fraganciasarabes #vibes #mood #clubdenuitwoman #clubdenuit #armaf #mayarrose #mayar #lattafa #yaracandy #yara #yaralattafa #opulentdubai #perfumedulce #perfumerosa #perfumedeverano #perfumesargentina #perfumescordoba #reelsargentina #reelsinstagram #distribuidorabelle
 ```
+
+## 35. Vibras 4 · MUJER viajera (Mayar Cherry Intense, Ameerat Al Arab Prive Rose, Victoria, Watani)
+
+```
+Cada perfume te lleva a un lugar ✈️ Edición mujer
+🌸 Mayar Cherry Intense · 🗼 Ameerat Al Arab Prive Rose · 🏛️ Victoria · 🕌 Watani
+¿A dónde te lleva el tuyo? Comentá 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#perfumes #perfumesmujer #perfumesfemeninos #perfumesarabes #perfumesoriginales #fragancias #perfumeria #perfumelovers #perfumeaddict #fraganciasarabes #vibes #viajes #mayarcherryintense #mayar #lattafa #ameeratalarab #asdaaf #priverose #victorialattafa #watani #alwataniah #japon #paris #grecia #marruecos #perfumesargentina #perfumescordoba #reelsargentina #reelsinstagram #distribuidorabelle
+```
