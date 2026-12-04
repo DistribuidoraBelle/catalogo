@@ -277,3 +277,11 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
   La Belle Le Parfum 65175/93892, La Belle Paradise Garden 88873, La Belle Rosea 122214 · Divine 83889, Divine Le Parfum 93887, Divine Elixir 106574,
   Divine Couture 120379 · La Favorite 137522 · Gaultier² 76519 · Ma Dame 97600 · Fleur du Mâle 142131 · Les Ateliers Gaultier (6: Ambre Tatouage 133741,
   Musc Terrible 133744, French Oud 133745, Rose Palace 133746, Cuir 1976 133748, Santal Paname 133751). "Le Beau Le Parfum Intense" = Le Beau Le Parfum.
+
+## Reels "VIBRAS" (formato Portofino, 2026-12-03/04)
+- Formato: escena con 4 botellas → se marca cada botella → escenas reales de su "vibra" → vuelve. SIN voz ni texto; solo música por vibra + sonidos de escena; la mesa/escena en SILENCIO y explosión de bajo (sfx `x3`) al marcar cada botella. Logo "B." + www.distribuidorabelle.com (Montserrat) chico todo el video.
+- Escenas: stock Mixkit (gratis, comercial). Solo IDs viejos traen 1080 (`assets.mixkit.co/videos/ID/ID-1080.mp4` con referer); muchos nuevos solo 720 → evitar o avisar. Mixkit da 429 si se busca rápido: pausas de 20 s.
+- **NO repetir escenas entre videos ni dentro del mismo video** (Ger lo marca).
+- **BOTELLAS SIEMPRE FIELES AL ORIGINAL** (regla de Ger 2026-12-04): si la IA cambia el diseño/colores/texto de una botella "parece que vendés truchos". Revisar cada botella contra la foto real antes de mandar; usar la foto del catálogo/recorte original como referencia y corregir si difiere (pasó con Mayar Rose —más rosa— y Mandarin Sky —sin la correa/costura—).
+- Música: ElevenLabs Music con energía "a full desde el primer segundo"; Ger rechaza lo tranqui/somnífero. Mafia = trap gangster oscuro.
+- Videos: vibras/ (1 hombre), video2/ (hombre), video3-mujer/, video4-mujer/ (viajes), video5-hombre/ (terraza, transformación Kling que fusiona la escena con el mundo de cada botella).
