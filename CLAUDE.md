@@ -176,8 +176,10 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
 - **Pedidos en viaje · "Agregar al stock" atómico** (2026-12-04, `docs/sql/2026-12-04-pedido-agregar-al-stock.sql`): el panel ya NO suma
   producto por producto (se cortaba a mitad si la app pasaba a segundo plano: PED-162896 el 2/11, PED-867758 el 4/12). `_doAgregarAlStock`
   llama a `pedido_agregar_al_stock(p_pedido, p_usuario, p_forzar)`: una transacción, todo o nada, mismas reglas de estados / cantidades /
-  reclamos / costo. Muestra un resumen (`_pedStockResumen`) y al cerrarlo ofrece el aviso a clientes sin repetir lo avisado en 24 hs
-  (`_pedStockOfrecerAviso`). Errores y agregados quedan en `pedidos_stock_log`; `pedidos_stock_vigia()` (cron cada 15 min) avisa si un
+  reclamos / costo. Muestra un resumen (`_pedStockResumen`) y al cerrarlo pregunta por el aviso a clientes (`_pedStockOfrecerAviso`):
+  "Avisar ahora" o "Después, junto con otros pedidos". Lo pendiente NO se guarda aparte: `_pedStockPendientes` lo recalcula (lo que entró por
+  pedidos en 48 hs según `pedidos_stock_log`, menos lo que ya figura en una campaña `ingreso_stock`), así varios pedidos seguidos salen en
+  UN solo aviso; mientras quede algo sin avisar hay un cartel arriba de Pedidos en viaje. Errores y agregados quedan en `pedidos_stock_log`; `pedidos_stock_vigia()` (cron cada 15 min) avisa si un
   pedido quedó controlado sin agregarse o a medias; el chequeo diario suma los controles 16 (`en_viaje_no_coincide`) y 17
   (`pedido_sin_agregar`). **Si cambia una regla de la recepción, se cambia en `_pedido_stock_aplicar`, no en el panel.**
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son

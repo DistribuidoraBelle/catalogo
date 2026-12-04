@@ -13502,7 +13502,8 @@ function _renderAutoLogLista(){
 
 
 // ── #7 Aviso masivo de INGRESO DE STOCK a todas las cuentas ──
-function _avisarIngresoStockMasivo(prodList){
+function _avisarIngresoStockMasivo(prodList,opts){
+  opts=opts||{};
   prodList=(prodList||[]).filter(function(p){return p&&p.id;});
   if(!prodList.length)return;
   if(_campEnviando){ if(typeof toast==='function')toast('Enviando…','twarn'); return; }
@@ -13511,8 +13512,7 @@ function _avisarIngresoStockMasivo(prodList){
     if(!ids.length){ if(typeof toast==='function')toast("No hay clientes con cuenta para avisar","twarn"); return; }
     var nProd=prodList.length;
     var titulo="\uD83D\uDCE6 \u00a1Lleg\u00f3 mercader\u00eda nueva!";
-    _campDupGuard(titulo,null,'todos_cuenta',function(){
-    bellConfirm("Llegaron "+nProd+" producto(s) al stock. \u00bfAvisar a tus "+ids.length+" cliente(s) con cuenta que hay mercader\u00eda nueva?",function(){
+    var _enviarIngreso=function(){
       if(!_campLock())return;
       var prodJson=prodList.map(function(p){return {id:p.id,nombre:p.nombre,imagen:p.imagen||null};});
       apiPost("notif_campanias",{tipo:'ingreso_stock',titulo:titulo,mensaje:null,icono:'\uD83D\uDCE6',productos:prodJson,segmento:'todos_cuenta',segmento_param:{},canales:['app'],estado:'enviada',enviada_at:new Date().toISOString(),creada_por:'sistema',total_destinatarios:ids.length}).then(function(res){
@@ -13524,9 +13524,14 @@ function _avisarIngresoStockMasivo(prodList){
           try{ var _noms=prodJson.map(function(p){return _prodMl(p);}).filter(Boolean); var _lista=_noms.slice(0,6).join(', ')+(_noms.length>6?(' y '+(_noms.length-6)+' m\u00e1s'):''); _dispararPushNotif(ids, titulo, 'Lleg\u00f3: '+_lista, (prodJson[0]&&prodJson[0].imagen)||null); }catch(_e){}
           if(_avSubTab==='notif' && typeof loadNotifHistorial==='function') loadNotifHistorial();
           _campUnlock();
+          if(typeof opts.alTerminar==='function'){ try{ opts.alTerminar(); }catch(_eT){ console.error(_eT); } }
         });
       }).catch(function(e){console.error('[ingreso masivo]',e); _campUnlock(); if(typeof toast==='function')toast("No se pudo enviar el aviso de ingreso","terr");});
-    });
+    };
+    // 2026-12-05: si quien llama ya le preguntó al admin (cartel de pedidos), no se vuelve a preguntar
+    if(opts.sinPreguntar){ _enviarIngreso(); return; }
+    _campDupGuard(titulo,null,'todos_cuenta',function(){
+      bellConfirm("Llegaron "+nProd+" producto(s) al stock. \u00bfAvisar a tus "+ids.length+" cliente(s) con cuenta que hay mercader\u00eda nueva?",_enviarIngreso);
     });
   }).catch(function(e){console.error('[ingreso masivo cli]',e);});
 }
@@ -15350,24 +15355,115 @@ function _pedStockResumen(ok,res,alCerrar){
   var b=document.getElementById('pedStockResOk'); if(b) b.onclick=cerrar;
 }
 
-// Ofrece avisar a los clientes, sin repetir productos que ya se avisaron en las últimas 24 hs.
+// ── Aviso a clientes de lo que entró por pedidos (2026-12-05) ──
+// Cuando se cargan varios pedidos seguidos no conviene mandar un aviso por cada uno. Acá se junta TODO lo que
+// entró por pedidos en las últimas 48 hs y todavía no se avisó (se saca de pedidos_stock_log menos lo que ya figura en
+// una campaña 'ingreso_stock'), y se pregunta: "Avisar ahora" o "Después, junto con otros pedidos".
+// No se guarda nada aparte: lo pendiente se recalcula cada vez, así que elegir "Después" no pierde nada.
+var _PED_AVISO_HS=48;
+function _pedStockPendientes(delPedido){
+  var desde=new Date(Date.now()-_PED_AVISO_HS*3600*1000).toISOString();
+  var f="created_at=gte."+encodeURIComponent(desde)+"&order=created_at.desc&limit=80";
+  return Promise.all([
+    apiGet("pedidos_stock_log","select=resultado,created_at&tipo=eq.agregado&ok=is.true&"+f),
+    apiGet("notif_campanias","select=productos,created_at&tipo=eq.ingreso_stock&"+f)
+  ]).then(function(r){
+    var visto={}, orden=[], recien={};
+    function sumar(pid,esDeAhora){ pid=parseInt(pid,10); if(!pid) return; if(esDeAhora) recien[pid]=1; if(!visto[pid]){ visto[pid]=1; orden.push(pid); } }
+    (delPedido||[]).forEach(function(p){ sumar(p&&p.id,true); });
+    (Array.isArray(r[0])?r[0]:[]).forEach(function(l){
+      var res=l.resultado; if(typeof res==='string'){ try{ res=JSON.parse(res); }catch(e){ res=null; } }
+      if(!res) return;
+      (res.agregados||[]).concat(res.ya_procesados||[]).forEach(function(x){ sumar(x&&x.producto_id,false); });
+    });
+    var ya={};
+    (Array.isArray(r[1])?r[1]:[]).forEach(function(c){
+      var ps=c.productos; if(typeof ps==='string'){ try{ ps=JSON.parse(ps); }catch(e){ ps=[]; } }
+      (Array.isArray(ps)?ps:[]).forEach(function(p){ if(p&&p.id!=null) ya[parseInt(p.id,10)]=1; });
+    });
+    var out=[];
+    orden.forEach(function(pid){
+      if(ya[pid]) return;
+      var pp=prods.find(function(p){return p.id===pid;});
+      if(!pp) return;
+      // lo de pedidos anteriores solo se ofrece si sigue habiendo stock (lo de recién acaba de entrar)
+      if(!recien[pid] && !((pp.stock_actual||0)>0)) return;
+      out.push({id:pp.id,nombre:pp.nombre,imagen:pp.imagen_url||null,_recien:!!recien[pid]});
+    });
+    return out;
+  });
+}
+
+// Se llama al cerrar el resumen de un pedido (lista = productos de ese pedido) o desde el cartel de pendientes (sin lista).
 function _pedStockOfrecerAviso(lista){
   lista=(lista||[]).filter(function(p){return p&&p.id;});
-  if(!lista.length) return;
-  var desde=new Date(Date.now()-24*3600*1000).toISOString();
-  apiGet("notif_campanias","select=productos,created_at&tipo=eq.ingreso_stock&created_at=gte."+encodeURIComponent(desde)+"&order=created_at.desc&limit=20").then(function(cs){
-    var ya={};
-    (Array.isArray(cs)?cs:[]).forEach(function(c){
-      var ps=c.productos; if(typeof ps==='string'){ try{ ps=JSON.parse(ps); }catch(e){ ps=[]; } }
-      (Array.isArray(ps)?ps:[]).forEach(function(p){ if(p&&p.id!=null) ya[p.id]=1; });
-    });
-    var nuevos=lista.filter(function(p){return !ya[p.id];});
-    if(nuevos.length){ setTimeout(function(){ _avisarIngresoStockMasivo(nuevos); },300); }
-    else if(typeof toast==='function'){ toast("Los clientes ya fueron avisados de estos productos","tok"); }
+  _pedStockPendientes(lista).then(function(pend){
+    if(!pend.length){
+      if(lista.length && typeof toast==='function') toast("Los clientes ya fueron avisados de estos productos","tok");
+      _pedStockCartelPend(pend);
+      return;
+    }
+    _pedStockDialogoAviso(pend);
   }).catch(function(e){
-    console.error('[aviso ingreso] no se pudo ver lo ya avisado',e);
-    setTimeout(function(){ _avisarIngresoStockMasivo(lista); },300);
+    // si no se puede ver qué está pendiente, se ofrece lo de este pedido como siempre
+    console.error('[aviso ingreso] no se pudo ver lo pendiente',e);
+    if(lista.length) setTimeout(function(){ _avisarIngresoStockMasivo(lista); },300);
   });
+}
+
+function _pedStockDialogoAviso(pend){
+  var E=(typeof _admEsc==='function')?_admEsc:function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
+  var viejo=document.getElementById('pedStockAv'); if(viejo&&viejo.parentNode) viejo.parentNode.removeChild(viejo);
+  var nRec=pend.filter(function(p){return p._recien;}).length, nAnt=pend.length-nRec;
+  var h="<div style='background:var(--sur);border:1px solid var(--acc);border-radius:16px;max-width:520px;width:100%;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.55)'>";
+  h+="<div style='padding:1.1rem 1.2rem .8rem;border-bottom:1px solid var(--bd)'><div style='font-size:1.02rem;font-weight:800;color:var(--acc)'>📢 ¿Avisamos a los clientes?</div>";
+  h+="<div style='font-size:.78rem;color:var(--tx2);margin-top:.3rem;line-height:1.45'>Hay <b style='color:var(--tx)'>"+pend.length+" producto"+(pend.length===1?'':'s')+"</b> que entraron y todavía no se avisaron"
+    +((nRec&&nAnt)?" ("+nRec+" de este pedido y "+nAnt+" de pedidos anteriores)":"")+".</div></div>";
+  h+="<div style='padding:.7rem 1.2rem;overflow:auto;font-size:.78rem;line-height:1.55'>";
+  pend.slice(0,10).forEach(function(p){ h+="<div>• "+E((typeof _prodMl==='function'&&_prodMl(p))||p.nombre)+(p._recien?"":" <span style='color:var(--tx3);font-size:.7rem'>· de un pedido anterior</span>")+"</div>"; });
+  if(pend.length>10) h+="<div style='color:var(--tx3)'>… y "+(pend.length-10)+" más</div>";
+  h+="<div style='margin-top:.7rem;background:var(--sur2);border-radius:10px;padding:.55rem .7rem;color:var(--tx2);font-size:.74rem'>Si vas a cargar más pedidos, elegí <b>Después</b>: cuando termines sale <b>un solo aviso</b> con todo junto, en vez de uno por pedido.</div></div>";
+  h+="<div style='padding:.8rem 1.2rem 1rem;border-top:1px solid var(--bd);display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap'>"
+    +"<button class='btn btn-g' id='pedStockAvLuego' style='font-weight:600'>Después, junto con otros pedidos</button>"
+    +"<button class='btn btn-a' id='pedStockAvYa' style='font-weight:700'>Avisar ahora</button></div></div>";
+  var ov=document.createElement('div'); ov.id='pedStockAv';
+  ov.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(5,7,12,.72);display:flex;align-items:center;justify-content:center;padding:1rem';
+  ov.innerHTML=h; document.body.appendChild(ov);
+  function cerrar(){ if(ov.parentNode) ov.parentNode.removeChild(ov); }
+  document.getElementById('pedStockAvLuego').onclick=function(){
+    cerrar();
+    if(typeof toast==='function') toast("Quedan "+pend.length+" producto(s) sin avisar: te los ofrezco con el próximo pedido","tok");
+    _pedStockCartelPend(pend);
+  };
+  document.getElementById('pedStockAvYa').onclick=function(){
+    cerrar();
+    _pedStockEnviarAviso(pend.map(function(p){return {id:p.id,nombre:p.nombre,imagen:p.imagen};}),0);
+  };
+}
+
+// Si justo se está enviando otro aviso, espera y reintenta (antes el segundo se perdía con un "Enviando…").
+function _pedStockEnviarAviso(lista,intento){
+  if(typeof _campEnviando!=='undefined' && _campEnviando){
+    if((intento||0)<20){ setTimeout(function(){ _pedStockEnviarAviso(lista,(intento||0)+1); },1500); }
+    else if(typeof toast==='function'){ toast("No se pudo enviar el aviso: había otro envío en curso. Probá de nuevo desde Pedidos en viaje","terr"); }
+    return;
+  }
+  _avisarIngresoStockMasivo(lista,{sinPreguntar:true,alTerminar:function(){ _pedStockCartelPend(); }});
+}
+
+// Cartel arriba de "Pedidos en viaje" mientras haya productos que entraron y no se avisaron.
+function _pedStockCartelPend(pendYa){
+  function pintar(pend){
+    var pg=document.getElementById('page-pedidos-proveedor'); if(!pg) return;
+    var c=document.getElementById('pedStockPend');
+    if(!pend||!pend.length){ if(c&&c.parentNode) c.parentNode.removeChild(c); return; }
+    if(!c){ c=document.createElement('div'); c.id='pedStockPend'; pg.insertBefore(c,pg.firstChild); }
+    c.style.cssText='display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;background:var(--adim);border:1px solid var(--acc);border-radius:12px;padding:.6rem .8rem;margin-bottom:.8rem;font-size:.78rem;color:var(--tx)';
+    c.innerHTML="<span>📢 Hay <b>"+pend.length+" producto"+(pend.length===1?'':'s')+"</b> que entraron por pedidos y todavía no se avisaron a los clientes.</span>"
+      +"<button class='btn btn-a' style='font-size:.74rem;font-weight:700' onclick='_pedStockOfrecerAviso()'>Avisar</button>";
+  }
+  if(Array.isArray(pendYa)){ pintar(pendYa); return; }
+  _pedStockPendientes([]).then(pintar).catch(function(e){ console.error('[aviso ingreso] cartel',e); });
 }
 
 // Stub vacío para compatibilidad (la implementación real está dentro de _doAgregarAlStock).
@@ -43169,7 +43265,7 @@ function navTo(pg,el){
   if(pg==="clientes")loadClientes();
   if(pg==="cotiz-historial")loadCotizHistorial();
   if(pg==="cuentas"){loadCuentas();}
-  if(pg==="pedidos-proveedor")loadPedidosProveedor();
+  if(pg==="pedidos-proveedor"){loadPedidosProveedor();try{_pedStockCartelPend();}catch(_eP){}}
   if(pg==="pendientes-catalogo")loadPendientesCatalogo();
   if(pg==="incidencias")loadIncidencias();
   if(pg==="deposito")loadDeposito();
