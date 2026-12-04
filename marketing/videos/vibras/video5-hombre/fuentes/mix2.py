@@ -2,7 +2,7 @@ import subprocess
 mean={'p_rey':-15.3,'p_oro':-13.4,'p_campo':-17.6,'p_bosque':-17.4,'s_rey':-26.7,'s_oro':-36.8,'s_mand':-45.6,'s_verde':-35.9,'x3':-12.2,'final':-19.1}
 starts=[0,7.516667,15.033334,22.550001]; L=7.8667; out=30.0; tot=32.4
 mus=[('p_rey',0.0),('p_oro',3.2),('p_campo',0.4),('p_bosque',5.3)]
-sfx=['s_rey','s_oro','s_mand','s_verde']; magic=[1.3,2.5,2.25,1.45]
+sfx=['s_rey','s_oro','s_mand','s_verde']; magic=[1.3,2.35,2.8,1.45]
 ev=[]
 for k in range(4):
     T=starts[k]; mg=T+magic[k]
