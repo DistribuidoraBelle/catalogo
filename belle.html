@@ -15218,353 +15218,155 @@ function agregarControlAlStock(pedidoId){
 
 
 
-function _doAgregarAlStock(pedidoId,items){
-  // ════════════════════════════════════════════════════════════════════
-  // 🐛 FIX BUG STOCK DUPLICADO (mayo 2026)
-  // Causa: la función se llamaba 2+ veces para el mismo pedido (doble-click,
-  // o flujos paralelos guardarNuevoProd/saltarNuevoProd/guardarNuevoProdFromModal).
-  // Cada ejecución leía stock fresco y SUMABA encima → stock duplicado.
-  //
-  // Fixes aplicados:
-  //   1. Guard global: si ya hay una ejecución corriendo para este pedidoId, ignorar.
-  //   2. Lectura fresca del estado_item antes de procesar (idempotencia BD).
-  //   3. Marcar estado_item='en_stock' ANTES de sumar stock (no después).
-  //      Si una segunda llamada llega, encuentra el item marcado y lo skipea.
-  // ════════════════════════════════════════════════════════════════════
-
-  // Guard 1: lock global por pedidoId
+// ════════════════════════════════════════════════════════════════════════
+// AGREGAR UN PEDIDO AL STOCK — desde el 2026-12-04 lo hace el SERVIDOR, en un solo paso
+// Antes esta función sumaba producto por producto desde el navegador (~2 s cada uno): si la app
+// pasaba a segundo plano o se cortaba la señal, el pedido quedaba a medias y sin avisar
+// (PED-162896 el 2/11, PED-867758 el 4/12). Ahora llama a pedido_agregar_al_stock(), que corre
+// en una transacción: entra TODO o no entra NADA. Los estados, cantidades, reclamos y movimientos
+// son los mismos de siempre; la lógica vive en docs/sql/2026-12-04-pedido-agregar-al-stock.sql.
+// (El código viejo está en el historial de git, commit anterior a este.)
+// ════════════════════════════════════════════════════════════════════════
+function _doAgregarAlStock(pedidoId,items,_forzar){
   window._stockAddLock = window._stockAddLock || {};
   if(window._stockAddLock[pedidoId]){
-    console.warn("[belle] _doAgregarAlStock ya en ejecución para pedido "+pedidoId+", ignorando llamada duplicada");
     toast("Ya se está procesando este pedido — esperá","twarn");
     return;
   }
   window._stockAddLock[pedidoId] = true;
+  var _lockTimeout = setTimeout(function(){ delete window._stockAddLock[pedidoId]; }, 90000);
+  function _liberarLock(){ clearTimeout(_lockTimeout); delete window._stockAddLock[pedidoId]; }
 
-  // Liberar el lock después (siempre, incluso en error). Timeout de seguridad: 60s.
-  var _lockTimeout = setTimeout(function(){
-    delete window._stockAddLock[pedidoId];
-    console.warn("[belle] _stockAddLock timeout para pedido "+pedidoId);
-  }, 60000);
-  function _liberarLock(){
-    clearTimeout(_lockTimeout);
-    delete window._stockAddLock[pedidoId];
-  }
+  toast("Agregando el pedido al stock…","tok");
+  var _usr=(typeof curUser!=='undefined'&&curUser)?String(curUser):null;
+  apiPost('rpc/pedido_agregar_al_stock',{p_pedido:pedidoId,p_usuario:_usr,p_forzar:!!_forzar}).then(function(res){
+    _liberarLock();
+    if(!res || typeof res!=='object' || Array.isArray(res)) throw new Error('respuesta vacía del servidor');
 
-  // Guard 2: leer FRESCO de BD el estado de los items para evitar procesar
-  // items que ya fueron marcados como 'en_stock' o 'parcial' por una ejecución anterior.
-  apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId).then(function(freshItems){
-    if(!Array.isArray(freshItems) || !freshItems.length){
-      _liberarLock();
-      toast("No se encontraron items del pedido","terr");
+    // Renglones en el estado viejo 'controlado': puede que un control anterior ya haya sumado el stock.
+    if(res.requiere_confirmacion){
+      var its=Array.isArray(res.items)?res.items:[];
+      var msg="⚠️ ATENCIÓN — Posible duplicación de stock\n\n";
+      msg+="Este pedido tiene "+its.length+" renglón(es) en estado 'controlado': puede ser que un control anterior ya haya sumado ese stock.\n\n";
+      its.slice(0,5).forEach(function(it){ msg+="• "+(it.nombre||'?')+" — pedidas:"+it.pedidas+" / recibidas:"+it.recibidas+"\n"; });
+      if(its.length>5) msg+="... y "+(its.length-5)+" más\n";
+      msg+="\nSi aceptás se suma el stock de TODOS los renglones. Si cancelás no se hace nada.";
+      bellConfirm(msg, function(){ _doAgregarAlStock(pedidoId,items,true); }, function(){ toast("Cancelado — no se agregó nada","twarn"); });
+      return;
+    }
+    if(!res.ok){
+      _logAct('agregar_pedido_stock_error', {pedido_id:pedidoId, error:String(res.error||'')});
+      _pedStockResumen(false,res);
+      try{ loadPedidosProveedor(); }catch(_e){}
+      return;
+    }
+    if(res.ya_estaba){
+      toast("Este pedido ya estaba agregado al stock","twarn");
+      try{ loadPedidosProveedor(); }catch(_e){}
       return;
     }
 
-    // All states that mean "matched and received" - macheado, controlado, borrador_match
-    var MATCHED=['macheado','controlado','borrador_match']; // 'nuevo' se maneja aparte via wizard
-    // 'en_stock' y 'parcial' = YA AGREGADO. NO procesar.
-    var YA_PROCESADO=['en_stock','parcial'];
-
-    // Detectar items YA procesados (alerta al usuario)
-    var yaProcesados = freshItems.filter(function(it){
-      return YA_PROCESADO.indexOf(it.estado_item)>=0;
+    var agr=res.agregados||[], desc=res.descontados||[], salt=res.saltados||[], ya=res.ya_procesados||[];
+    toast(agr.length+" productos agregados al stock","tok");
+    _logAct('agregar_pedido_stock', {
+      pedido_id: pedidoId, cant_agregada: agr.length, cant_descontada: desc.length,
+      unidades: res.unidades||0, saltados: salt.length
     });
-    if(yaProcesados.length>0 && yaProcesados.length === freshItems.filter(function(it){return MATCHED.indexOf(it.estado_item)>=0||YA_PROCESADO.indexOf(it.estado_item)>=0;}).length){
-      _liberarLock();
-      toast("⚠️ Este pedido ya fue agregado al stock anteriormente","twarn");
-      _logAct('intento_agregar_stock_duplicado', {
-        pedido_id: pedidoId,
-        cant_items_ya_procesados: yaProcesados.length
+    // productos para el aviso a clientes: los que entraron ahora + los que habían entrado en una corrida cortada
+    var _seenA={}, _prodAviso=[];
+    try{
+      agr.concat(ya).forEach(function(x){
+        var pp=prods.find(function(p){return p.id===x.producto_id;});
+        if(pp && pp.id && !_seenA[pp.id]){ _seenA[pp.id]=1; _prodAviso.push({id:pp.id,nombre:pp.nombre,imagen:pp.imagen_url||null}); }
       });
-      return;
-    }
-
-    var toAdd = freshItems.filter(function(it){
-      // ════════════════════════════════════════════════════════════
-      // 🐛 FIX BUG #19 (2026-05-18) — PED-915116 STAR
-      // ANTES: el filtro aceptaba items con cantidad_recibida=0 y solo
-      // cantidad_pedida>0. Después en cantOk usaba cantidad_pedida como
-      // fallback → los productos NO llegados se sumaban al stock como
-      // si hubieran llegado.
-      // AHORA: requerir cantidad_recibida>0. Los items con 0 recibidos
-      // deberían estar como 'faltante' (no 'macheado/controlado').
-      // ════════════════════════════════════════════════════════════
-      return MATCHED.indexOf(it.estado_item)>=0 &&
-             it.producto_id &&
-             (it.cantidad_recibida||0) > 0;
-    });
-
-    // ════════════════════════════════════════════════════════════════════
-    // 🐛 FIX BUG #18 (2026-05-18) — PED-881343 MEGA: detección de doble-suma
-    // Si encontramos items en estado 'controlado' (no 'macheado' ni 'borrador_match'),
-    // significa que el pedido pasó por el control VIEJO del admin que YA SUMÓ stock.
-    // Pedir confirmación EXPLÍCITA al admin antes de sumar otra vez.
-    // ════════════════════════════════════════════════════════════════════
-    var itemsYaControlados = toAdd.filter(function(it){
-      return it.estado_item === 'controlado';
-    });
-    if(itemsYaControlados.length > 0 && !window._stockAddForceConfirmedFor){
-      _liberarLock();
-      var msg = "⚠️ ATENCIÓN — Posible duplicación de stock\n\n";
-      msg += "Este pedido tiene "+itemsYaControlados.length+" item(s) en estado 'controlado',\n";
-      msg += "lo cual puede significar que el control ANTERIOR ya sumó el stock\n";
-      msg += "(bug histórico arreglado el 2026-05-18).\n\n";
-      msg += "Si tocás OK, vas a SUMAR EL STOCK OTRA VEZ (duplicación).\n";
-      msg += "Si tocás Cancelar, no se hace nada.\n\n";
-      msg += "¿Querés saltar este pedido y revisarlo manualmente?\n";
-      msg += "(Recomendado: Cancelar y avisar al desarrollador)\n\n";
-      msg += "Items afectados:\n";
-      itemsYaControlados.slice(0,5).forEach(function(it){
-        msg += "• "+(_nomMl(it.nombre_proveedor,it.producto_id)||'?')+" — pedidas:"+it.cantidad_pedida+" / recibidas:"+it.cantidad_recibida+"\n";
-      });
-      if(itemsYaControlados.length>5) msg += "... y "+(itemsYaControlados.length-5)+" items más\n";
-      bellConfirm(msg+"\n\n¿Forzar suma DE TODOS MODOS? (NO recomendado sin diagnóstico SQL)", function(){
-        // Confirmó forzar la suma
-        window._stockAddForceConfirmedFor = pedidoId;
-        // Re-invocar la función con la confirmación activa
-        _doAgregarAlStock(pedidoId, items);
-      }, function(){
-        toast("Cancelado — se recomienda diagnóstico SQL primero", "twarn");
-      });
-      return;
-    }
-    // Limpiar el flag después de procesar
-    if(window._stockAddForceConfirmedFor === pedidoId){
-      window._stockAddForceConfirmedFor = null;
-    }
-
-    // Items que estaban macheado/controlado/borrador_match pero quedaron con cantRec=0
-    // → re-clasificarlos como 'faltante' antes de procesar (compatibilidad con datos viejos)
-    var faltantesEnEstadoIncorrecto = freshItems.filter(function(it){
-      return MATCHED.indexOf(it.estado_item)>=0 &&
-             (it.cantidad_recibida||0) === 0 &&
-             (it.cantidad_pedida||0) > 0;
-    });
-    var toDiscount = freshItems.filter(function(it){
-      return (it.estado_item==="faltante" || it.estado_item==="pendiente_catalogo") && it.producto_id;
-    });
-
-    // FIX BUG #19: re-clasificar items macheados con cantRec=0 como faltante
-    // ANTES de procesarlos (evita que se cuelen al toAdd en futuras corridas)
-    if(faltantesEnEstadoIncorrecto.length > 0){
-      var promsFix = faltantesEnEstadoIncorrecto.map(function(it){
-        var cantPed = it.cantidad_pedida || 0;
-        var obs = (it.observacion||'') + ' [Re-clasificado: cantRec=0 → faltante]';
-        return apiPatch("pedidos_proveedor_items",{
-          estado_item: "faltante",
-          observacion: obs.trim()
-        },"id=eq."+it.id);
-      });
-      Promise.all(promsFix).catch(function(e){console.error("[belle] re-clasif faltantes:",e);});
-      // Sumar a toDiscount para que también baje en_viaje y cree reclamo
-      faltantesEnEstadoIncorrecto.forEach(function(it){
-        if(it.producto_id){
-          toDiscount.push(Object.assign({}, it, {estado_item: "faltante"}));
-        }
-      });
-      console.warn("[belle] BUG #19 fix: re-clasificados "+faltantesEnEstadoIncorrecto.length+" items con cantRec=0 a faltante");
-    }
-
-    if(!toAdd.length && !toDiscount.length){
-      _liberarLock();
-      // Si había items ya procesados, mensaje específico
-      if(yaProcesados.length>0){
-        toast("Items ya agregados al stock previamente","twarn");
-      } else {
-        toast("No hay productos macheados para agregar","twarn");
-      }
-      return;
-    }
-
-    var idx_item=0;
-    var addedCount=0;
-    var allItems=[];
-    toAdd.forEach(function(it){allItems.push({it:it,type:"add"});});
-    toDiscount.forEach(function(it){allItems.push({it:it,type:"discount"});});
-    allItems.push({it:null,type:"done"});
-
-    function processNext(){
-      var cur=allItems[idx_item++];
-      if(!cur||cur.type==="done"){
-        // Mark pedido as received
-        apiPatch("pedidos_proveedor",{estado:"recibido"},"id=eq."+pedidoId).then(function(){
-          _liberarLock();
-          toast(addedCount+" productos agregados al stock","tok");
-          // 📢 #7 — Avisar a todas las cuentas que llegó mercadería nueva
-          try{
-            if(addedCount>0){
-              var _seenA={}, _prodAviso=[];
-              // 2026-11-02 PED-162896: si una corrida anterior se cortó a mitad (app en segundo
-              // plano), los items que ya quedaron en_stock/parcial nunca se avisaron → incluirlos.
-              toAdd.concat(yaProcesados).forEach(function(it){
-                var pp=prods.find(function(x){return x.id===it.producto_id;});
-                if(pp && pp.id && !_seenA[pp.id]){ _seenA[pp.id]=1; _prodAviso.push({id:pp.id,nombre:pp.nombre,imagen:pp.imagen_url||null}); }
-              });
-              if(_prodAviso.length){ setTimeout(function(){ _avisarIngresoStockMasivo(_prodAviso); }, 700); }
-            }
-          }catch(_eAv){ console.error('[aviso ingreso]',_eAv); }
-          _logAct('agregar_pedido_stock', {
-            pedido_id: pedidoId, cant_agregada: addedCount,
-            cant_descontada: toDiscount.length
-          });
-          loadPedidosProveedor();
-          apiGet("productos","select=*&activo=is.true&order=empresa,nombre&limit=2000").then(function(d){
-            if(Array.isArray(d)&&d.length){prods=d;try{_mlIndexar(prods);}catch(e){}}
-            renderStock();
-          });
-        }).catch(function(e){
-          _liberarLock();
-          toast("Error finalizando: "+(e&&e.message||""),"terr");
-        });
-        return;
-      }
-      var it=cur.it;
-      if(cur.type==="add"){
-        var p=prods.find(function(x){return x.id===it.producto_id;});
-        // ════════════════════════════════════════════════════════════
-        // 🐛 FIX BUG #19 (2026-05-18) — PED-915116 STAR
-        // ANTES: `(it.cantidad_recibida||it.cantidad_pedida||0)` — el OR
-        // hacía que si cantidad_recibida=0, agarrara cantidad_pedida como
-        // fallback. Productos NO recibidos se agregaban al stock.
-        // AHORA: SOLO cantidad_recibida. Si es 0, cantOk=0 → skip.
-        // ════════════════════════════════════════════════════════════
-        var cantOk=Math.max((it.cantidad_recibida||0)-(it.cantidad_fallada||0),0);
-        if(cantOk<=0){processNext();return;}
-        var precioCompra=it.precio_usd||0;
-
-        // Fix 3: PRIMERO marcar el item como 'en_stock' o 'parcial'.
-        // Si una segunda llamada llega entre el read y el patch, va a ver este estado y skipear.
-        // Esto es el guard MÁS IMPORTANTE contra duplicación.
-        var cantFaltParcial = Math.max(0, (it.cantidad_pedida||0) - cantOk - (it.cantidad_fallada||0));
-        var nuevoEstado = cantFaltParcial>0 ? "parcial" : "en_stock";
-
-        // Marcar item primero. Si ya está marcado por otra ejecución, abortar este item.
-        apiPatch("pedidos_proveedor_items",
-          {estado_item:nuevoEstado},
-          "id=eq."+it.id+"&estado_item=in.(macheado,controlado,borrador_match)"
-        ).then(function(res){
-          // El PATCH con filtro adicional solo afecta la fila si todavía está en estado MATCHED.
-          // Si otra ejecución ya la cambió a 'en_stock', este patch no afecta nada (0 filas).
-          // Pero como Supabase no devuelve count fácil, igualmente leemos para confirmar.
-          return apiGet("pedidos_proveedor_items","select=estado_item&id=eq."+it.id+"&limit=1");
-        }).then(function(check){
-          var estadoActual = check && check[0] && check[0].estado_item;
-          if(estadoActual !== nuevoEstado){
-            // Otra ejecución ya lo procesó. Skipear.
-            console.warn("[belle] item "+it.id+" ya procesado por otra ejecución (estado actual: "+estadoActual+")");
-            processNext();
-            return null;
-          }
-
-          // Ahora sí, leer stock fresco y sumar
-          return apiGet("productos","select=id,stock_actual,en_viaje,costo_ind&id=eq."+it.producto_id).then(function(rows){
-            var r=rows&&rows[0];
-            var stockExistente=r?r.stock_actual||0:p?p.stock_actual||0:0;
-            var enViajeActual=r?r.en_viaje||0:p?p.en_viaje||0:0;
-            var costoActual=r?r.costo_ind||0:p?p.costo_ind||0:0;
-            var ns=stockExistente+cantOk;
-            // Restar de en_viaje TODO lo que llegó (incluidas las falladas — llegaron rotas
-            // pero llegaron). 🛠️ 2026-08 AUDITORÍA: antes restaba solo cantOk y las unidades
-            // falladas quedaban "en viaje" para siempre (el contador subía sin techo).
-            var nv=Math.max(0,enViajeActual-((it.cantidad_recibida||0)||cantOk));
-            var nuevoCosto=costoActual;
-            if(precioCompra>0&&ns>0){
-              nuevoCosto=Math.round(((stockExistente*costoActual)+(cantOk*precioCompra))/ns*100)/100;
-            }
-            // 2026-10-04: stock y en_viaje van por delta (RPC atómica); solo costo/fecha de ingreso por PATCH.
-            var patchProd={ultimo_ingreso_at:new Date().toISOString()};
-            if(nuevoCosto>0&&nuevoCosto!==costoActual) patchProd.costo_ind=nuevoCosto;
-            if(p){p.stock_actual=ns;p.en_viaje=nv;p.ultimo_ingreso_at=patchProd.ultimo_ingreso_at;if(nuevoCosto>0)p.costo_ind=nuevoCosto;}
-            _checkReingreso(it.producto_id,stockExistente,ns);
-
-            var proms3=[
-              patchStockFresco(it.producto_id,{stock_actual:+cantOk,en_viaje:(nv-enViajeActual)},"Recepción pedido proveedor")
-                .then(function(){ return apiPatch("productos",patchProd,"id=eq."+it.producto_id); }),
-              apiPost("movimientos_stock",{
-                producto_id:it.producto_id,
-                producto_nombre:it.nombre_proveedor||it.nombre||(p?p.nombre:""),
-                tipo:"proveedor",
-                cantidad:cantOk,
-                stock_antes:stockExistente,
-                stock_despues:ns,
-                motivo:"Recepcion pedido proveedor — "+(it.codigo_proveedor||p&&p.nombre||""),
-                usuario:"sistema",
-                periodo:periodoActual||""
-              })
-            ];
-            // Si llegaron menos de lo pedido, crear reclamo por los faltantes
-            if(cantFaltParcial>0){
-              proms3.push(apiPost("reclamos",{
-                vendedor_id:1,vendedor_nombre:"Admin "+(curUser||""),
-                tipo_objeto:"pedido_proveedor",objeto_id:pedidoId,
-                objeto_desc:it.nombre_proveedor||(p?p.nombre:"Producto"),
-                categoria:"stock",
-                titulo:"Faltante parcial en pedido proveedor",
-                descripcion:"Parcial: "+(it.nombre_proveedor||(p?p.nombre:""))+
-                  " — llegaron "+cantOk+" de "+(it.cantidad_pedida||0)+"u pedidas. Faltan "+cantFaltParcial+"u. Pedido #"+pedidoId+
-                  (it.observacion?" ("+it.observacion+")":""),
-                estado:"pendiente",prioridad:"alta",
-              }));
-            }
-            return Promise.all(proms3);
-          }).then(function(){
-            addedCount++;
-            if(it.cantidad_fallada>0)crearIncidenciaFallada(it,it.cantidad_fallada);
-            processNext();
-          });
-        }).catch(function(e){
-          console.error("[belle] error procesando item "+it.id, e);
-          toast('No se pudo procesar el ítem #'+it.id+': '+((e&&e.message)||e),'terr');
-          processNext();
-        });
-      } else {
-        // Faltante: item didn't arrive — discount en_viaje AND create incidencia
-        var p2=prods.find(function(x){return x.id===it.producto_id;});
-        var cantFalt=it.cantidad_pedida||0;
-        var proms2=[];
-        if(it.producto_id){
-          proms2.push(patchStockFresco(it.producto_id,{en_viaje:-cantFalt},"Faltante pedido proveedor"));
-        }
-        // Crear incidencia automática
-        proms2.push(apiPost("reclamos",{
-          vendedor_id:1,
-          vendedor_nombre:"Admin "+(curUser||""),
-          tipo_objeto:"pedido_proveedor",
-          objeto_id:pedidoId,
-          objeto_desc:it.nombre_proveedor||(p2?p2.nombre:"Producto"),
-          categoria:"stock",
-          titulo:"Faltante en pedido proveedor",
-          descripcion:"Faltante: "+(it.nombre_proveedor||(p2?p2.nombre:""))+" — "+cantFalt+"u no llegaron del pedido #"+pedidoId+(it.observacion?" ("+it.observacion+")":""),
-          estado:"pendiente",
-          prioridad:"normal",
-        }));
-        Promise.all(proms2).then(processNext).catch(processNext);
-      }
-    }
-
-    // Función auxiliar local para incidencias falladas
-    function crearIncidenciaFallada(it, cantFallada){
-      if(cantFallada<=0) return;
-      var p3=prods.find(function(x){return x.id===it.producto_id;});
-      apiPost("reclamos",{
-        vendedor_id:1,
-        vendedor_nombre:"Admin "+(curUser||""),
-        tipo_objeto:"pedido_proveedor",
-        objeto_id:pedidoId,
-        objeto_desc:it.nombre_proveedor||(p3?p3.nombre:"Producto"),
-        categoria:"stock",
-        titulo:"Producto fallado en pedido proveedor",
-        descripcion:"Fallado: "+(it.nombre_proveedor||(p3?p3.nombre:""))+" — "+cantFallada+"u con problemas del pedido #"+pedidoId+(it.observacion?" ("+it.observacion+")":""),
-        estado:"pendiente",
-        prioridad:"normal",
-      });
-    }
-
-    processNext();
+    }catch(_eAv){ console.error('[aviso ingreso]',_eAv); }
+    // el resumen primero; al cerrarlo recién se ofrece el aviso (así no se pisan los dos carteles)
+    _pedStockResumen(true,res,function(){ _pedStockOfrecerAviso(_prodAviso); });
+    try{ loadPedidosProveedor(); }catch(_e){}
+    apiGet("productos","select=*&activo=is.true&order=empresa,nombre&limit=2000").then(function(d){
+      if(Array.isArray(d)&&d.length){prods=d;try{_mlIndexar(prods);}catch(e){}}
+      try{ renderStock(); }catch(e){}
+    }).catch(function(e){ console.error('[belle] recarga de productos tras agregar pedido:',e); });
   }).catch(function(e){
     _liberarLock();
-    console.error("[belle] _doAgregarAlStock error inicial:", e);
-    toast("Error: "+(e&&e.message||""),"terr");
+    console.error("[belle] agregar pedido al stock:", e);
+    _logAct('agregar_pedido_stock_error', {pedido_id:pedidoId, error:String((e&&e.message)||e)});
+    _pedStockResumen(false,{error:(e&&e.message)||String(e), sin_respuesta:true, pedido_id:pedidoId});
+    try{ loadPedidosProveedor(); }catch(_e){}
+  });
+}
+
+// Cartel con el resultado: qué entró, qué no llegó, qué quedó sin agregar — o por qué no se agregó nada.
+function _pedStockResumen(ok,res,alCerrar){
+  res=res||{};
+  var E=(typeof _admEsc==='function')?_admEsc:function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
+  var viejo=document.getElementById('pedStockRes'); if(viejo&&viejo.parentNode) viejo.parentNode.removeChild(viejo);
+  var h="<div style='background:var(--sur);border:1px solid "+(ok?'var(--green)':'var(--red)')+";border-radius:16px;max-width:560px;width:100%;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.55)'>";
+  h+="<div style='padding:1.1rem 1.2rem .8rem;border-bottom:1px solid var(--bd)'>";
+  if(ok){
+    var agr=res.agregados||[], desc=res.descontados||[], salt=res.saltados||[], ya=res.ya_procesados||[];
+    h+="<div style='font-size:1.02rem;font-weight:800;color:var(--green)'>✅ "+E(res.nro_pedido||'Pedido')+" agregado al stock</div>";
+    h+="<div style='font-size:.78rem;color:var(--tx2);margin-top:.25rem'>"+agr.length+" producto"+(agr.length===1?'':'s')+" · "+(res.unidades||0)+" unidad"+((res.unidades||0)===1?'':'es')+" · entró todo junto, en un solo paso"+(ya.length?" · "+ya.length+" ya habían entrado antes":"")+"</div></div>";
+    h+="<div style='padding:.8rem 1.2rem;overflow:auto;font-size:.78rem;line-height:1.5'>";
+    if(salt.length){
+      h+="<div style='background:var(--rdim);border:1px solid var(--red);border-radius:10px;padding:.6rem .7rem;margin-bottom:.7rem'><b style='color:var(--red)'>⚠️ "+salt.length+" renglón(es) NO se agregaron:</b>";
+      salt.forEach(function(s){ h+="<div>• "+E(s.nombre)+" — <span style='color:var(--tx2)'>"+E(s.motivo)+"</span></div>"; });
+      h+="</div>";
+    }
+    if(desc.length){
+      h+="<div style='background:var(--ydim);border:1px solid var(--yel);border-radius:10px;padding:.6rem .7rem;margin-bottom:.7rem'><b style='color:var(--yel)'>No llegaron (quedó el reclamo cargado):</b>";
+      desc.forEach(function(s){ h+="<div>• "+E(s.nombre)+" ×"+E(s.cantidad)+"</div>"; });
+      h+="</div>";
+    }
+    agr.forEach(function(a){
+      h+="<div style='display:flex;justify-content:space-between;gap:.8rem;padding:.32rem 0;border-bottom:1px dashed var(--bd)'><span>"+E(a.nombre)
+        +(a.faltan>0?" <span style='color:var(--yel);font-size:.7rem'>· faltan "+E(a.faltan)+" (reclamo)</span>":"")
+        +(a.falladas>0?" <span style='color:var(--red);font-size:.7rem'>· "+E(a.falladas)+" fallada(s)</span>":"")
+        +"</span><span style='white-space:nowrap;color:var(--tx2)'><b style='color:var(--green)'>+"+E(a.cantidad)+"</b> · "+E(a.stock_antes)+" → "+E(a.stock_despues)+"</span></div>";
+    });
+    if(!agr.length) h+="<div style='color:var(--tx3)'>No había productos nuevos para sumar: el pedido quedó cerrado como recibido.</div>";
+    h+="</div>";
+  } else {
+    h+="<div style='font-size:1.02rem;font-weight:800;color:var(--red)'>❌ "+(res.sin_respuesta?"No llegó la respuesta del servidor":"NO se agregó nada al stock")+"</div></div>";
+    h+="<div style='padding:.8rem 1.2rem;overflow:auto;font-size:.8rem;line-height:1.55'>";
+    if(res.sin_respuesta){
+      h+="<div>Puede ser falta de señal. El servidor hace el pedido <b>entero o no hace nada</b>, nunca a medias: fijate en la lista cómo quedó el pedido antes de volver a tocar.</div>";
+    } else {
+      h+="<div>El pedido <b>quedó exactamente como estaba</b>: no entró ningún producto y no se movió nada.</div>";
+    }
+    h+="<div style='margin-top:.6rem;background:var(--sur2);border-radius:10px;padding:.6rem .7rem;color:var(--tx2)'><b>Motivo:</b> "+E(res.error||'sin detalle')+"</div>";
+    if(Array.isArray(res.saltados)&&res.saltados.length){
+      h+="<div style='margin-top:.6rem'>"; res.saltados.forEach(function(s){ h+="<div>• "+E(s.nombre)+" — "+E(s.motivo)+"</div>"; }); h+="</div>";
+    }
+    h+="<div style='margin-top:.6rem;color:var(--tx3);font-size:.74rem'>Podés volver a intentar. Si se repite, avisá con este motivo.</div></div>";
+  }
+  h+="<div style='padding:.8rem 1.2rem 1rem;border-top:1px solid var(--bd);text-align:right'><button class='btn btn-a' id='pedStockResOk' style='font-weight:700'>Entendido</button></div></div>";
+  var ov=document.createElement('div'); ov.id='pedStockRes';
+  ov.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(5,7,12,.72);display:flex;align-items:center;justify-content:center;padding:1rem';
+  ov.innerHTML=h;
+  document.body.appendChild(ov);
+  var hecho=false;
+  function cerrar(){ if(hecho)return; hecho=true; if(ov.parentNode) ov.parentNode.removeChild(ov); if(typeof alCerrar==='function'){ try{ alCerrar(); }catch(e){ console.error(e); } } }
+  var b=document.getElementById('pedStockResOk'); if(b) b.onclick=cerrar;
+}
+
+// Ofrece avisar a los clientes, sin repetir productos que ya se avisaron en las últimas 24 hs.
+function _pedStockOfrecerAviso(lista){
+  lista=(lista||[]).filter(function(p){return p&&p.id;});
+  if(!lista.length) return;
+  var desde=new Date(Date.now()-24*3600*1000).toISOString();
+  apiGet("notif_campanias","select=productos,created_at&tipo=eq.ingreso_stock&created_at=gte."+encodeURIComponent(desde)+"&order=created_at.desc&limit=20").then(function(cs){
+    var ya={};
+    (Array.isArray(cs)?cs:[]).forEach(function(c){
+      var ps=c.productos; if(typeof ps==='string'){ try{ ps=JSON.parse(ps); }catch(e){ ps=[]; } }
+      (Array.isArray(ps)?ps:[]).forEach(function(p){ if(p&&p.id!=null) ya[p.id]=1; });
+    });
+    var nuevos=lista.filter(function(p){return !ya[p.id];});
+    if(nuevos.length){ setTimeout(function(){ _avisarIngresoStockMasivo(nuevos); },300); }
+    else if(typeof toast==='function'){ toast("Los clientes ya fueron avisados de estos productos","tok"); }
+  }).catch(function(e){
+    console.error('[aviso ingreso] no se pudo ver lo ya avisado',e);
+    setTimeout(function(){ _avisarIngresoStockMasivo(lista); },300);
   });
 }
 
