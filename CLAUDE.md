@@ -180,6 +180,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (`_pedStockOfrecerAviso`). Errores y agregados quedan en `pedidos_stock_log`; `pedidos_stock_vigia()` (cron cada 15 min) avisa si un
   pedido quedó controlado sin agregarse o a medias; el chequeo diario suma los controles 16 (`en_viaje_no_coincide`) y 17
   (`pedido_sin_agregar`). **Si cambia una regla de la recepción, se cambia en `_pedido_stock_aplicar`, no en el panel.**
+- **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
+  SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el
+  aire", solo íconos. Celular: vidrio cálido, activo con pastilla dorada suave. PC: vidrio blanco bien transparente, lo único dorado es
+  el seleccionado (Ger rechazó la versión blanca+dorada, la de nombres al lado y la columna lateral). En PC el `.toast` escondido queda
+  detrás de la barra: va oculto cuando no tiene `.show` (se veía como mancha marrón bajo el carrito). `prueba-menu.html` es la maqueta
+  (carga el index real y le suma estilos; además prueba `viewport-fit=cover` para dibujar bajo la barra de gestos de Android, que NO
+  se pasó al catálogo porque no se pudo probar en un teléfono con gestos).
 - **Ayudante de compras · catálogo PDF de STAR** (2026-12-02): STAR manda además de la lista de texto un "Catálogo digital"
   en PDF (una página por marca, tarjetas con nombre, `CÓD.` y `US$ 19,40`). Lo lee `_bcParseStarCatalogo` (se prueba ANTES que
   los otros lectores en `bcCargarArchivo`; devuelve `null` si el PDF no es de ese formato) y lo carga `_bcStarCargar`. El PDF
