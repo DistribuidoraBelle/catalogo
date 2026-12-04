@@ -5,3 +5,7 @@
 - Voz: Dante seductor (eleven_v4, 0.42/0.85/0.45, speed 1.0) + atempo 1.05. En el TTS: "Rome"→"Rom", "Pour Homme"→"Pur Om", web→"distribuidora Bel, punto com".
 - Música: ElevenLabs Music (`music.json`), −16.5 dB + sidechain bajo la voz (−17 LUFS).
 - Render: `node rend4.js $PWD frames a-b` (4 en paralelo) → ffmpeg 30 fps + mix.
+- Cambios de Ger (2026-12-04): frascos ADELANTE de la moneda en la intro; "MAST / PERFUME" en dos renglones, más grande. En "Inspirado en"
+  se esconden frase, notas, sticker y palabra: quedan las dos botellas grandes lado a lado (Bharara a la izq., inspiración a la der., mismo alto).
+  Final = una escena más del estilo (palabra gigante BELLE, notas, moneda dorada con la B., web grande en píldora dorada).
+  Video 10% más rápido: render con SPD=1.1 y audio con atempo=1.1. Usar `rend5.js` (reintenta si Chromium falla y retoma frames hechos).
