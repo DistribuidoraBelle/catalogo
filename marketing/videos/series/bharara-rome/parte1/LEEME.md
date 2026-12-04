@@ -14,3 +14,7 @@
   (fondo oscuro + doble marco dorado + Cinzel dorado) en vez del sticker cómic. Final nuevo: fondo oscuro con rayos y bokeh dorados,
   B. gigante dorada (`img/logoB_gold.png`), banda con la web cruzada encima y todas las notas del video explotando DETRÁS de la B.
   Música: arranca en el seg 2 del tema (sin la entrada), sin acelerar, −14 dB, sidechain suave (ratio 2.5) + golpe x3 al inicio.
+- v4: etiquetas = placa en el tono de cada perfume (fondo c1, borde y línea c2, chico en mayúsculas + grande en blanco); Ger rechazó
+  el sticker cómic y la placa "dorado berreta". Final: B dorada SIN el punto (`img/B_gold.png`), centrada, con corona de notas alrededor,
+  sin rayos y sin banda cruzada; web abajo en blanco con subrayado dorado. Se cortó de la voz "Se vienen los nuevos de Roma"
+  (88.45→90.25 s del audio original) y el final quedó 1.4 s después de la última palabra.
