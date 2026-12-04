@@ -285,3 +285,7 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
 - **BOTELLAS SIEMPRE FIELES AL ORIGINAL** (regla de Ger 2026-12-04): si la IA cambia el diseño/colores/texto de una botella "parece que vendés truchos". Revisar cada botella contra la foto real antes de mandar; usar la foto del catálogo/recorte original como referencia y corregir si difiere (pasó con Mayar Rose —más rosa— y Mandarin Sky —sin la correa/costura—).
 - Música: ElevenLabs Music con energía "a full desde el primer segundo"; Ger rechaza lo tranqui/somnífero. Mafia = trap gangster oscuro.
 - Videos: vibras/ (1 hombre), video2/ (hombre), video3-mujer/, video4-mujer/ (viajes), video5-hombre/ (terraza, transformación Kling que fusiona la escena con el mundo de cada botella).
+
+### Vibras · escenas (regla de Ger, 2026-12-04)
+- Las escenas de vibra van SIEMPRE con **videos reales** de stock. Nada de fotos animadas (Ken Burns) ni imágenes/videos de IA en las escenas: Ger lo rechazó ("quiero que muestre videos reales, no IA y no fotos"). La IA queda solo para la transformación de la botella (Kling).
+- Fuentes: Mixkit (sin clave) y **Pixabay** (más variedad: palacios, oro, tesoros). Pixabay solo por API (`pixabay.com/api/videos/?key=…`); la web bloquea descargas automáticas. La clave es de Ger: no se guarda en el repo. Filtrar los resultados con tags "ai generated", "3d", "animation".
