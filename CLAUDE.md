@@ -29,6 +29,11 @@
 - Las **skills** (`.agents/skills/`) y docs NO afectan el sitio publicado; igual van a `main`.
 - El deploy de Pages a veces se cuelga (~10 min): cancelar el run colgado y pushear un commit vacío para reintentar.
 - Verificá JS de `belle.html` con `node --check` sobre el `<script>` inline antes de pushear.
+- **Videos fuera del repo (2026-12-04):** GitHub Pages publica el repo ENTERO en cada push; con 3 GB de `.mp4` en
+  `marketing/` la publicación tardaba 6–10 min (y un push de otra sesión cancela la que está en curso). Ger pidió sacarlos:
+  se borraron los 148 `.mp4` de `marketing/` (quedan en el historial: `git checkout aab14a0 -- <ruta>` los recupera).
+  Solo quedaron los de `marketing/videos/vibras/` (serie en producción). Falta decidir dónde guardar los videos nuevos;
+  mientras tanto, no sumar más `.mp4` al repo sin avisarle.
 
 ## Arquitectura
 - SPA **estática multi-archivo, ES5**, servida por GitHub Pages. PostgREST contra Supabase.
