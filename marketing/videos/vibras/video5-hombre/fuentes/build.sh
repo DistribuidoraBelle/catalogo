@@ -12,5 +12,5 @@ ffmpeg -nostdin -v error -y -i cut/seg_king.mp4 -i cut/seg_gold.mp4 -i cut/seg_m
 "[0][1]xfade=transition=fadewhite:duration=$X:offset=$O1[a];[a][2]xfade=transition=fadewhite:duration=$X:offset=$O2[b];[b][3]xfade=transition=fadewhite:duration=$X:offset=$O3[c];[c][4]xfade=transition=fadewhite:duration=$X:offset=$O4,format=yuv420p[v]" \
 -map "[v]" -c:v libx264 -crf 17 -r 30 video_nosound.mp4
 python3 mix2.py
-ffmpeg -nostdin -v error -y -i video_nosound.mp4 -i ../vib/wm2.png -i mix2.wav -filter_complex "[0][1]overlay=0:0,format=yuv420p[v]" -map "[v]" -map 2:a -c:v libx264 -crf 18 -preset slow -af "alimiter=limit=0.85:level=disabled" -c:a aac -b:a 192k -shortest -movflags +faststart vibras5_final.mp4
+ffmpeg -nostdin -v error -y -i video_nosound.mp4 -i ../vib/wm2.png -i mix2.wav -filter_complex "[0][1]overlay=0:0,format=yuv420p[v];[2:a]alimiter=limit=0.7:level=disabled:attack=0.5:release=40,aresample=192000,alimiter=limit=0.75:level=disabled,aresample=48000[a]" -map "[v]" -map "[a]" -c:v libx264 -crf 18 -preset slow -c:a aac -b:a 192k -shortest -movflags +faststart vibras5_final.mp4
 d vibras5_final.mp4
