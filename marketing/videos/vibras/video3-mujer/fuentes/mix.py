@@ -3,7 +3,7 @@ mean={'m_glam':-12.3,'m_romance':-21.8,'m_candy':-15.2,'m_verano':-14.0,'tacos':
 S=0.96667; B=1.3+4*S
 ev=[]
 beds=[('m_glam',3.4,-13),('m_romance',3.1,-14),('m_candy',2.6,-13),('m_verano',3.8,-13)]
-acc=[[(1,'tacos',-18),(2,'brindis',-16)],[(0,'petalos',-18),(3,'petalos',-18)],[(1,'globos',-16),(3,'globos',-17)],[(0,'olas',-17),(3,'pileta',-15)]]
+acc=[[(0,'brindis',-16),(1,'tacos',-18)],[(0,'petalos',-18),(3,'petalos',-18)],[(1,'globos',-16),(3,'globos',-17)],[(1,'pileta',-15),(3,'pileta',-17)]]
 for k in range(4):
     hl=1.6+k*B; sc=hl+1.3
     ev.append(('x3',hl-0.2,-7,2.4,0.0,0.7,0))

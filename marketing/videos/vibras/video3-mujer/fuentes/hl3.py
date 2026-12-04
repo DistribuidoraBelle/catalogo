@@ -1,7 +1,7 @@
 # genera frames de la mesa: intro (push lento) y resaltado de cada botella
 import sys, numpy as np
 from PIL import Image, ImageFilter, ImageDraw
-src=Image.open('mesa.png').convert('RGB')  # 1536x2752
+src=Image.open('mesa_pink.png').convert('RGB')  # 1536x2752
 W,H=src.size; OW,OH=1080,1920; FPS=30
 B={'cdnw':(267,1605,380,600),'mayar':(636,1548,300,720),'yara':(952,1562,310,680),'opul':(1296,1580,360,640)}
 def ease(t): return t*t*(3-2*t)
