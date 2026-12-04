@@ -803,9 +803,12 @@ Los encontrás en 👉 distribuidorabelle.com
 
 ```
 Cada perfume se convierte en lo que es 👑
-👑 Bharara King · 🪙 Amber Oud Gold · 🍊 Mandarin Sky · 🌿 Hawas Verde
-¿Cuál sos vos? Comentá 👇
-Los encontrás en 👉 distribuidorabelle.com
+👑 Bharara King → entrada de rey
+🪙 Amber Oud Gold → oro y lujo
+🍊 Mandarin Sky → mandarina pura
+🌿 Hawas Verde → selva salvaje
+¿Cuál es tu vibra? Comentá 👇
+Los 4 en 👉 distribuidorabelle.com
 
-#perfumes #perfumeshombre #perfumesarabes #perfumesoriginales #fragancias #perfumeria #perfumelovers #perfumeaddict #fraganciasarabes #vibes #bhararaking #bharara #amberoudgold #amberoud #alharamain #mandarinsky #odyssey #armaf #hawasverde #hawas #rasasi #perfumedulce #perfumefresco #perfumedenoche #perfumesargentina #perfumescordoba #reelsargentina #reelsinstagram #distribuidorabelle
+#perfumes #perfumeshombre #perfumesarabes #perfumesoriginales #fragancias #perfumeria #perfumelovers #perfumeaddict #fraganciasarabes #vibes #lujo #bhararaking #bharara #amberoudgold #amberoud #alharamain #mandarinsky #odyssey #armaf #hawasverde #hawas #rasasi #perfumedulce #perfumefresco #perfumedenoche #perfumesargentina #reelsargentina #reelsinstagram #distribuidorabelle
 ```
