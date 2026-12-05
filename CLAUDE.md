@@ -262,7 +262,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     corriente repartido entre pedidos: el que falló el 24/11). Cuando un pedido se consolida por cuotas, la comisión de Marcela se crea
     después de guardar (`_txComision`). El camino viejo quedó en `*Antes` y se vuelve con `window._COBRO_ATOMICO=false`.
     **Si cambia una regla de cobro, se cambia en el flujo NUEVO** (los `*Antes` son solo respaldo). Lo que sigue en pasos sueltos:
-    seña al reservar, cuotas de financiación (`_finCobrarCuota`) y todo el panel admin (`belle.html`).
+    seña al reservar y cuotas de financiación (`_finCobrarCuota`).
+    **Panel admin (`belle.html`, mismo día):** mismos ayudantes (`_txNuevo` / `_txEnviar` / `_pedSaldarPlan` / `_ccCuotasPlan` /
+    `_txConsolidar` / `_txComision`) y ya van en una llamada `_pedSaldarItems`, `_adminGuardarCobro` (cobro desde el pedido) y
+    `_admFIFOConfirmarPago` (pago de CC repartido). El reparto viejo del admin tenía un error: `vendedorAcreditado` quedaba fuera de
+    alcance y, si el pago saldaba un pedido, se cortaba después de grabar el pago (no llegó a pasar: en `cc_pagos` no hay ningún pago
+    cargado desde el admin). `_adminRevertirCobro` (anular un cobro) sigue en pasos sueltos.
     Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
     pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.
