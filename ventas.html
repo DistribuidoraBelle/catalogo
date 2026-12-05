@@ -7054,9 +7054,9 @@ function _ventaModoElegido(modo){
 // una venta directa no guardaba nada. Ahora el modal "¿cobro único o CC?" decide:
 //   · Cobro único → esta función CREA el pedido vinculado al cliente, cobrado.
 //   · Cuenta corriente → ni pasa por acá: va por el flujo Reservar+CC (cuotas/FIFO).
-function _postVentaCliente(nroOrden, items, total){
-  if(!_carritoCliente)return;
-  var c=_carritoCliente;
+// 2026-12-05: la fila del pedido se arma en una función aparte para poder guardarla cuando la venta
+// queda en la cola sin señal (ver "VENDER SIN SEÑAL"). Es la misma fila de siempre.
+function _postVentaClienteFila(c, nroOrden, items, total){
   var ahora=new Date().toISOString();
   var itemsData=(items||[]).map(function(it){
     return {
@@ -7069,7 +7069,7 @@ function _postVentaCliente(nroOrden, items, total){
       descuento:it.descuento||0, descuento_motivo:it.descMotivo||''
     };
   });
-  apiPost("pedidos_catalogo",{
+  return {
     nro_orden:nroOrden, cliente_id:c.id,
     items:JSON.stringify(itemsData), total:total, dedicatoria:_rgVDedic()||null,
     estado:'cobrado', confirmado_cobro:true, confirmado_at:ahora, cobrado_at:ahora,
@@ -7079,7 +7079,13 @@ function _postVentaCliente(nroOrden, items, total){
     vendedor_id:VENDEDOR_ID, es_cc:false,
     periodo:(typeof periodoActual!=='undefined'&&periodoActual)?periodoActual:null,
     notas:'Venta directa con cobro único ('+VENDEDOR_NOMBRE+')'
-  }).then(function(rows){
+  };
+}
+function _postVentaCliente(nroOrden, items, total){
+  if(!_carritoCliente)return;
+  var c=_carritoCliente;
+  var ahora=new Date().toISOString();
+  apiPost("pedidos_catalogo",_postVentaClienteFila(c, nroOrden, items, total)).then(function(rows){
     var ped=Array.isArray(rows)&&rows[0];
     if(ped&&ped.id) _logEstadoPedidoV(ped.id,'cobrado','Venta directa cobro único — registrada por '+VENDEDOR_NOMBRE);
     apiPatch("clientes",{ultimo_pedido_at:ahora},"id=eq."+c.id).catch(function(e){console.error('[belle] silencioso:',e);});
@@ -7753,6 +7759,26 @@ function executeVenta(items,reservaDecs){
   }).catch(function(e){console.error("enGuardar error:",e);
     var _btnE=document.getElementById("drawerConfirmBtn");
     if(_btnE){_btnE.disabled=false;_btnE.textContent="Registrar venta";}
+    // 2026-12-05 · VENDER SIN SEÑAL: si lo que falló fue la conexión (no una respuesta del servidor), la venta
+    // queda guardada en el teléfono con su identificador y se manda sola cuando vuelve la señal.
+    try{
+      if(typeof _esFalloDeRed==='function' && _esFalloDeRed(e) && typeof _colaAgregar==='function'){
+        var _itemCola={ token:_reint.token, nroOrden:_nroOrdenVenta, lote:_lote, total:_totalVenta, t:Date.now(),
+          resumen:_itemsVenta.map(function(it){ return (it.qty||1)+'× '+String(it.nombre||'').slice(0,60); }),
+          cliente:_clienteVenta?{ id:_clienteVenta.id, nombre:((_clienteVenta.nombre||'')+' '+(_clienteVenta.apellido||'')).trim() }:null,
+          filaCliente:_clienteVenta?_postVentaClienteFila(_clienteVenta,_nroOrdenVenta,_itemsVenta,_totalVenta):null,
+          depositoIds:(window._pendingDepositoIds&&window._pendingDepositoIds.length)?window._pendingDepositoIds.slice():null };
+        if(_colaAgregar(_itemCola)){
+          window._ventaReintento=null; try{ localStorage.removeItem('belle_venta_reintento'); }catch(_e1){}
+          window._pendingDepositoIds=null;
+          try{ _colaStockLocal(_lote); renderCat(); }catch(_e2){}
+          try{ if(_clienteVenta && typeof _limpiarCarritoCliente==='function') _limpiarCarritoCliente(); }catch(_e3){}
+          toastInfo({titulo:'📶 Sin señal — venta guardada en el teléfono', lineas:[_nroOrdenVenta+' · '+fmt(_totalVenta), 'Se manda sola apenas vuelva la conexión.', 'No hace falta cargarla de nuevo.']}, "twarn");
+          _logAct('venta_carrito', { nro_orden:_nroOrdenVenta, monto:_totalVenta, en_cola:true });
+          return;
+        }
+      }
+    }catch(_eCola){ console.error('[cola] no se pudo guardar la venta sin señal', _eCola); }
     // 🐛 FIX 2026-08-08: restaurar el carrito para que el vendedor pueda reintentar
     // (solo si no empezó a cargar otro en el medio)
     if(!Object.keys(cart).length){ cart=_cartBk; cstate=_cstateBk; decanState=_decanBk; updateCartBar(); try{renderCat();}catch(_e){} }
@@ -25769,6 +25795,183 @@ window._cli360=function(c, hostId){
     host.innerHTML=h;
   }).catch(function(e){ var cg=document.getElementById('c3Carg'); if(cg) cg.textContent='No se pudo cargar el historial.'; try{ console.warn('[ficha 360]',e); }catch(_){} });
 };
+})();
+</script>
+<script id="colaVentasJs">
+/* ═══════════════════════════════════════════════════════════════════════════
+   VENDER SIN SEÑAL (2026-12-05)
+   Si al registrar una venta directa lo que falla es la CONEXIÓN (no una respuesta del servidor), la venta
+   no se pierde ni hay que cargarla de nuevo: queda en una cola en el teléfono (localStorage, una por
+   vendedor) con el mismo identificador que usa venta_directa_atomica. Se manda sola cuando vuelve la
+   señal; como el servidor reconoce el identificador, aunque la primera vez haya llegado y se haya perdido
+   solo la respuesta, NO se duplica.
+   · Un rechazo del servidor (dato inválido, sesión vencida) NO se descarta: queda marcado para revisar.
+   · Solo cubre la venta directa. Cobros de pedidos y cuenta corriente necesitan conexión.
+   ═══════════════════════════════════════════════════════════════════════════ */
+function _esFalloDeRed(e){
+  if(!e) return false;
+  if(e.status) return false;                                  // el servidor contestó: no es la conexión
+  var m=String(e.message||e||'');
+  if(/sesi[oó]n vencida/i.test(m)) return false;
+  if(typeof navigator!=='undefined' && navigator.onLine===false) return true;
+  return e.name==='AbortError' || e.name==='TypeError' || /failed to fetch|networkerror|load failed|network request failed|aborted|timeout|err_internet|err_network/i.test(m);
+}
+function _colaKey(){ return 'belle_ventas_cola_'+((typeof VENDEDOR_ID!=='undefined'&&VENDEDOR_ID)?VENDEDOR_ID:'x'); }
+function _colaLeer(){
+  try{ var a=JSON.parse(localStorage.getItem(_colaKey())||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
+}
+function _colaGrabar(a){
+  try{ localStorage.setItem(_colaKey(), JSON.stringify(a)); return true; }catch(e){ console.error('[cola] no se pudo grabar', e); return false; }
+}
+function _colaAgregar(item){
+  if(!item || !item.token || !item.lote) return false;
+  var a=_colaLeer();
+  if(!a.some(function(x){ return x.token===item.token; })) a.push(item);
+  var ok=_colaGrabar(a);
+  // se vuelve a leer: si el teléfono no dejó guardar, mejor que la venta siga el camino de siempre (carrito restaurado)
+  if(ok) ok=_colaLeer().some(function(x){ return x.token===item.token; });
+  _colaPintar();
+  return ok;
+}
+function _colaQuitar(token){
+  _colaGrabar(_colaLeer().filter(function(x){ return x.token!==token; }));
+  _colaPintar();
+}
+// mientras no hay señal, el stock que ve el vendedor ya descuenta lo vendido (para no vender dos veces lo mismo)
+function _colaStockLocal(lote){
+  if(!lote || !Array.isArray(lote.ajustes) || typeof prods==='undefined') return;
+  lote.ajustes.forEach(function(a){
+    var pm=prods.find(function(p){ return p.id===Number(a.pid); }); if(!pm) return;
+    var q=Number(a.desde_reserva)||0;
+    if(q>0){
+      var r=Math.min(q, Number(pm.reserva)||0);
+      pm.reserva=Math.max(0,(Number(pm.reserva)||0)-r);
+      pm.stock_actual=Math.max(0,(Number(pm.stock_actual)||0)-(q-r));
+    } else {
+      pm.stock_actual=Math.max(0,(Number(pm.stock_actual)||0)+(Number(a.stock_actual)||0));
+      pm.reserva=Math.max(0,(Number(pm.reserva)||0)+(Number(a.reserva)||0));
+    }
+  });
+}
+var _colaEnviando=false;
+function _colaDespues(it, res){
+  try{
+    ((res&&res.stocks)||[]).forEach(function(s){
+      var pm=(typeof prods!=='undefined'?prods:[]).find(function(p){ return p.id===s.pid; });
+      if(pm) ['stock_actual','reserva','vendido_david','vendido_facu','en_viaje'].forEach(function(k){ if(s[k]!==undefined) pm[k]=s[k]; });
+    });
+  }catch(e){}
+  var pasos=[];
+  if(it.filaCliente && it.filaCliente.cliente_id){
+    // el pedido del cliente se crea una sola vez (si un intento anterior ya lo creó, no se repite)
+    pasos.push(apiGet('pedidos_catalogo','select=id&nro_orden=eq.'+encodeURIComponent(it.nroOrden)+'&limit=1').then(function(ya){
+      if(Array.isArray(ya) && ya.length) return;
+      return apiPost('pedidos_catalogo', it.filaCliente).then(function(rows){
+        var ped=Array.isArray(rows)&&rows[0];
+        if(ped&&ped.id&&typeof _logEstadoPedidoV==='function') _logEstadoPedidoV(ped.id,'cobrado','Venta directa cobro único — registrada por '+VENDEDOR_NOMBRE+' (guardada sin señal)');
+        return apiPatch('clientes',{ultimo_pedido_at:new Date().toISOString()},'id=eq.'+it.filaCliente.cliente_id).catch(function(){});
+      });
+    }));
+  }
+  if(Array.isArray(it.depositoIds) && it.depositoIds.length){
+    pasos.push(Promise.all(it.depositoIds.map(function(did){ return apiPatch('ventas',{estado:'reemplazada'},'id=eq.'+did); })));
+  }
+  return Promise.all(pasos);
+}
+function _colaEnviar(manual){
+  if(_colaEnviando) return;
+  if(typeof VENDEDOR_ID==='undefined' || !VENDEDOR_ID || typeof _authToken==='undefined' || !_authToken){ return; }
+  var pend=_colaLeer().filter(function(x){ return manual || !x.error; });
+  if(!pend.length){ _colaPintar(); return; }
+  if(typeof navigator!=='undefined' && navigator.onLine===false){ if(manual) toast('Todavía no hay conexión','twarn'); return; }
+  _colaEnviando=true; _colaPintar();
+  var enviadas=0, idx=0;
+  function fin(){
+    _colaEnviando=false; _colaPintar();
+    if(enviadas){
+      toast(enviadas===1?'✅ Se envió la venta que estaba guardada':'✅ Se enviaron las '+enviadas+' ventas guardadas','tok');
+      try{ renderCat(); }catch(e){}
+      try{ loadDineroData(); }catch(e){}
+      try{ if(typeof _appTuDia==='function' && window._appScreen==='home') _appTuDia(); }catch(e){}
+    }
+    var mo=document.getElementById('_moCola'); if(mo) _colaVer();
+  }
+  (function siguiente(){
+    if(idx>=pend.length){ fin(); return; }
+    var it=pend[idx++];
+    apiPost('rpc/venta_directa_atomica',{ p_token:it.token, p_ventas:it.lote.ventas, p_ajustes:it.lote.ajustes||[], p_movs:it.lote.movs||[] }).then(function(res){
+      if(!res || res.ok!==true) throw Object.assign(new Error((res&&(res.error||res.message))||'respuesta inesperada del servidor'), {status:200});
+      // la venta ya está en el servidor: se saca de la cola ANTES de los pasos que siguen (esos se pueden repetir sin duplicar)
+      var resto=_colaLeer().map(function(x){ if(x.token===it.token){ x.enviada=true; delete x.error; } return x; });
+      _colaGrabar(resto);
+      return _colaDespues(it, res).then(function(){ _colaQuitar(it.token); enviadas++; try{ _logAct('venta_carrito',{ nro_orden:it.nroOrden, monto:it.total, enviada_desde_cola:true, repetida:!!res.repetida }); }catch(e){} });
+    }).then(siguiente, function(e){
+      if(_esFalloDeRed(e) || (e && e.status===401)){ fin(); return; }   // sigue sin señal (o hay que volver a entrar): se prueba más tarde
+      var a=_colaLeer().map(function(x){ if(x.token===it.token) x.error=String((e&&e.message)||e).slice(0,200); return x; });
+      _colaGrabar(a);
+      console.error('[cola] el servidor rechazó la venta guardada', it.nroOrden, e);
+      siguiente();
+    });
+  })();
+}
+function _colaPintar(){
+  var a=_colaLeer(), el=document.getElementById('colaAviso');
+  if(!a.length || typeof _authToken==='undefined' || !_authToken){ if(el) el.remove(); return; }
+  if(!el){
+    el=document.createElement('button'); el.id='colaAviso'; el.type='button';
+    el.onclick=function(){ _colaVer(); };
+    document.body.appendChild(el);
+  }
+  var conError=a.filter(function(x){ return x.error; }).length;
+  el.className=conError?'cola-err':'';
+  el.innerHTML="<span class='cola-ic'>"+(conError?'⚠️':'📶')+"</span><span>"+(_colaEnviando?'Enviando ventas guardadas…':(conError?(conError===1?'1 venta guardada necesita revisión':conError+' ventas guardadas necesitan revisión'):(a.length===1?'1 venta guardada sin señal':a.length+' ventas guardadas sin señal')))+"</span>";
+}
+function _colaVer(){
+  var old=document.getElementById('_moCola'); if(old) old.remove();
+  var a=_colaLeer(); if(!a.length) return;
+  var esc=function(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); };
+  var mo=document.createElement('div'); mo.id='_moCola'; mo.className='mo open'; mo.style.zIndex='10050';
+  var h="<div class='md' style='max-width:480px;width:95%;max-height:88vh;display:flex;flex-direction:column'>";
+  h+="<div class='mh'><div class='mtt'>📶 Ventas guardadas en el teléfono</div><button class='btn btn-g xb' onclick='document.getElementById(\"_moCola\").remove()'>✕</button></div>";
+  h+="<div class='mb' style='overflow-y:auto;display:flex;flex-direction:column;gap:.6rem'>";
+  h+="<div style='font-size:.76rem;color:var(--tx2);line-height:1.45'>Se registraron sin conexión. Se mandan solas cuando vuelve la señal y <b>no hay que cargarlas de nuevo</b>. Hasta que se envíen no figuran en tu plata ni en el historial.</div>";
+  a.forEach(function(it){
+    var hora=new Date(it.t||Date.now()).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Argentina/Buenos_Aires'});
+    h+="<div style='background:var(--sur2);border:1px solid "+(it.error?'var(--red)':'var(--bd)')+";border-radius:10px;padding:.65rem .75rem'>";
+    h+="<div style='display:flex;justify-content:space-between;gap:.5rem;align-items:baseline'><b style='font-size:.84rem;color:var(--tx)'>"+esc(it.nroOrden)+"</b><b style='font-size:.9rem;color:var(--acc)'>"+fmt(it.total||0)+"</b></div>";
+    h+="<div style='font-size:.68rem;color:var(--tx3);margin:.1rem 0 .35rem'>"+hora+(it.cliente&&it.cliente.nombre?' · '+esc(it.cliente.nombre):'')+"</div>";
+    h+="<div style='font-size:.72rem;color:var(--tx2);line-height:1.4'>"+(it.resumen||[]).map(esc).join('<br>')+"</div>";
+    if(it.error){
+      h+="<div style='font-size:.72rem;color:var(--red);margin-top:.4rem;line-height:1.4'>El servidor no la aceptó: "+esc(it.error)+"</div>";
+      h+="<div style='display:flex;gap:.4rem;margin-top:.45rem;flex-wrap:wrap'><button class='btn btn-g' style='font-size:.7rem' onclick='_colaDescartar(\""+esc(it.token)+"\")'>Descartar (la cargo a mano)</button></div>";
+    }
+    h+="</div>";
+  });
+  h+="<button class='btn btn-a' style='width:100%;padding:.7rem;justify-content:center;text-align:center' "+(_colaEnviando?'disabled':'')+" onclick='_colaEnviar(true)'>"+(_colaEnviando?'Enviando…':'Enviar ahora')+"</button>";
+  h+="</div></div>";
+  mo.innerHTML=h; document.body.appendChild(mo);
+  mo.addEventListener('click',function(e){ if(e.target===mo) mo.remove(); });
+}
+function _colaDescartar(token){
+  var it=_colaLeer().filter(function(x){ return x.token===token; })[0]; if(!it) return;
+  bellConfirm('¿Descartar la venta '+it.nroOrden+' de '+fmt(it.total||0)+'?\n\nNo se va a enviar. Si la venta se hizo, cargala de nuevo a mano.', function(){
+    try{ _logAct('venta_carrito',{ nro_orden:it.nroOrden, monto:it.total, descartada_de_cola:true, error:it.error||null, lote:it.lote }); }catch(e){}
+    _colaQuitar(token); var mo=document.getElementById('_moCola'); if(mo){ if(_colaLeer().length) _colaVer(); else mo.remove(); }
+  });
+}
+(function(){
+  var st=document.createElement('style'); st.id='colaCss';
+  st.textContent="#colaAviso{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:10040;display:inline-flex;align-items:center;gap:.45rem;padding:.55rem .95rem;border-radius:999px;border:1px solid rgba(240,180,41,.55);background:#2a2110;color:#f5d98a;font:600 .78rem/1.2 inherit;font-family:inherit;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;max-width:92vw;white-space:nowrap}"+
+    "#colaAviso.cola-err{border-color:rgba(232,84,84,.7);background:#2c1414;color:#ffb4b4}"+
+    "#colaAviso .cola-ic{font-size:.95rem}"+
+    ":root[data-theme='light'] #colaAviso{background:#fff7e0;color:#7a5200;border-color:#e0b64a}"+
+    ":root[data-theme='light'] #colaAviso.cola-err{background:#ffecec;color:#a11d1d;border-color:#e58a8a}"+
+    "@media(min-width:1000px){#colaAviso{bottom:22px}}";
+  document.head.appendChild(st);
+  window.addEventListener('online', function(){ setTimeout(function(){ _colaEnviar(false); }, 1500); });
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) setTimeout(function(){ _colaPintar(); _colaEnviar(false); }, 800); });
+  setInterval(function(){ try{ if(_colaLeer().length){ _colaPintar(); _colaEnviar(false); } }catch(e){} }, 40000);
+  setTimeout(function(){ try{ _colaPintar(); _colaEnviar(false); }catch(e){} }, 5000);
 })();
 </script>
 <script id="clarojsv">
