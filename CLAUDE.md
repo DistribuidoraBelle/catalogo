@@ -305,8 +305,8 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     Editar un pedido ya era atómico (`pedido_editar_atomico`). Con `window._COBRO_ATOMICO=false` vuelve el camino viejo.
     **Lo que sigue en pasos sueltos:** la transferencia de un pedido a otro vendedor (alta con reserva propia, ~línea 17800 de
     `ventas.html`), borrar una venta suelta desde el admin (`adminConfirmarDelVenta`: venta + stock + anotación; se usó por última vez
-    en mayo) y la pantalla de devoluciones de `marcela.html` (`confirmarDevolucion`), que además **está rota**: manda `venta_original_id`,
-    columna que no existe en `ventas` (nunca se registró una devolución por ahí). Editar una venta ya es una sola escritura.
+    en mayo). Editar una venta ya es una sola escritura. La pantalla de Devoluciones de `marcela.html` **se quitó** (2026-12-05, pedido de
+    Ger): nunca se usó y fallaba (mandaba `venta_original_id`, columna que no existe en `ventas`); pestaña, página y código fuera.
     Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
     pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.
