@@ -862,3 +862,36 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #bharara #bhararabeauty #bhararome #mastperfume #rome #valentinodonna #borninroma #borninromaextradose #labomba #carolinaherrera #kayali #yumboujeemarshmallow #pradaparadoxe #prada #perfumes #perfumesmujer #perfumesarabes #perfumesoriginales #fragancias #fraganciasfemeninas #perfumeria #perfumelovers #perfumedulce #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
 ```
+
+## 40. Serie Jean Paul Gaultier · Parte 1 · La familia Le Male (Le Male, Le Parfum, Elixir, Elixir Absolu, Lover, Ultra Male, Fleur du Mâle)
+
+```
+El marinero más famoso del mundo ⚓️
+Parte 1 de la serie Jean Paul Gaultier: la familia Le Male 👇
+⚓️ Le Male → lavanda, menta y vainilla
+🎖️ Le Male Le Parfum → cardamomo, iris y vainilla
+🍯 Le Male Elixir → miel, tabaco y lavanda
+💜 Elixir Absolu → ciruela, tonka y vainilla
+❤️ Le Male Lover → pimienta, lima y ámbar gris
+⚡️ Ultra Male → pera, lavanda y vainilla negra
+🌼 Fleur du Mâle → azahar, bergamota y tonka
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#jeanpaulgaultier #jpg #lemale #lemaleleparfum #lemaleelixir #elixirabsolu #lemalelover #ultramale #fleurdumale #gaultier #perfumes #perfumeshombre #perfumesoriginales #perfumesimportados #fragancias #fraganciasmasculinas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```
+
+## 41. Serie Jean Paul Gaultier · Parte 2 · Le Beau (Le Beau, Le Beau Le Parfum, Paradise Garden, Le Beau Narcisse)
+
+```
+Si Le Male es el marinero, Le Beau es el paraíso 🌴
+Parte 2 de la serie Jean Paul Gaultier: la familia Le Beau 👇
+🥥 Le Beau → coco, bergamota y tonka
+🍍 Le Beau Le Parfum → ananá, jengibre e iris
+🌿 Paradise Garden → agua de coco, higo verde y sándalo
+🌼 Le Beau Narcisse → coco, azahar y vainilla (¡la novedad 2026!)
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#jeanpaulgaultier #jpg #lebeau #lebeauleparfum #paradisegarden #lebeauparadisegarden #lebeaunarcisse #narcisse #gaultier #perfumes #perfumeshombre #perfumesoriginales #perfumesimportados #fragancias #fraganciasmasculinas #perfumedeverano #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```
