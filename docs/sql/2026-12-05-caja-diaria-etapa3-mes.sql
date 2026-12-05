@@ -6,3 +6,6 @@
 -- El texto completo de la función está en la migración `caja_diaria_5_mes` (supabase_migrations.schema_migrations).
 -- Devuelve: vendedor, vendedores (admin), hoy, mes, desde, ultimo_cerrado, tolerancia y
 --   dias[{fecha, abre, entro_efectivo, entro_transferencia, enviado, gastos, entregado, ajustes, cierra, n_movs, estado, diferencia, contado, nota}]
+
+-- caja_resumen(p_vendedor) (migración `caja_diaria_6_resumen`): resumen liviano de la caja de HOY para "Tu día" del inicio de la
+-- app del vendedor: {cierra, abre, n_movs, conteo:{ts,dentro,diferencia,sistema,cambio}|null}. Mismo número que caja_ver, sin listados.
