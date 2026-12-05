@@ -274,7 +274,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `_admFIFOConfirmarPago` (pago de CC repartido). El reparto viejo del admin tenía un error: `vendedorAcreditado` quedaba fuera de
     alcance y, si el pago saldaba un pedido, se cortaba después de grabar el pago (no llegó a pasar: en `cc_pagos` no hay ningún pago
     cargado desde el admin). `_adminRevertirCobro` (anular un cobro) también va en una llamada (sección `anular` del lote).
-    Sigue en pasos sueltos: cancelar / eliminar / reactivar un pedido (`_devolverStockPedido`).
+    **Control de cada noche (`docs/sql/2026-12-05-cobros-chequeo-noche.sql`):** `cobros_chequeo(p_avisar)` por pg_cron
+    (`belle-cobros-chequeo`, 02:45 UTC = 23:45 AR). Revisa los cobros del día: intentos rechazados (el panel anota en `actividad_log`
+    todo lote que el servidor no aceptó: acción `cobro_lote`, `exito=false`, lo hace `_txEnviar` en los dos paneles), pedidos cobrados hoy
+    donde cobrado / total / productos marcados / ventas no coinciden (los financiados no comparan ventas), lotes sin resultado, y además
+    corre `belle_chequeo_diario(false)` y suma lo que encuentre. Guarda en `cobros_chequeos` (con resumen del día aunque esté todo bien) y
+    avisa al admin SOLO si hay algo. Para ver cómo viene el día: `select public.cobros_chequeo(false)`.
+    También van en una llamada: `_finEntregarAhora` (entregar la mercadería de un plan) y el cobro de `_vcContinuarPedido` ("cobrar al
+    toque" un pedido armado desde Mis Clientes: si el cobro no entra, el pedido vuelve a `reservado` y avisa; antes una venta que fallaba
+    pasaba en silencio).
+    **Lo que sigue en pasos sueltos (son anulaciones o altas, no cobros):** cancelar un pedido (`_cancelarPedidoWebEjecutar` en ventas,
+    `_adminCancelarPedido` / `_devolverStockPedido` en admin, `cancelarPedidoWeb` en `marcela.html`), eliminar / reactivar un pedido,
+    borrar un pago (`_admBorrarPago`), borrar o editar una venta suelta, devoluciones de Marcela, y el ALTA de un pedido con su reserva
+    de stock (`_vcContinuarPedido`, reservas del carrito): crear el pedido y apartar la mercadería siguen siendo varias escrituras.
     Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
     pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.

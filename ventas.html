@@ -4713,8 +4713,8 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
           });
       });
     });
-    // Si accion="cobrar", consumir reserva → vendido_david
-    if(accion==="cobrar"){
+    // Si accion="cobrar", consumir reserva → vendido_david (camino viejo; con cobro en un paso va todo junto más abajo)
+    if(accion==="cobrar" && !window._COBRO_ATOMICO){
       items.forEach(function(it){
         reservaChain=reservaChain.then(function(){
           return patchStockFresco(it.producto_id,_dV(VENDEDOR_ID,+it.qty*(it.cajaCant||1),{reserva:-it.qty*(it.cajaCant||1)}),"Cobro pedido cliente "+nroOrden);
@@ -4725,6 +4725,26 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
       // Buscar id del pedido recién creado
       return apiGet("pedidos_catalogo","select=id&nro_orden=eq."+nroOrden+"&limit=1").then(function(rows){
         var pedId=rows&&rows[0]&&rows[0].id;
+        // 2026-12-05: "cobrar al toque" → la salida de la reserva y las ventas van juntas en UNA llamada. Antes eran
+        // escrituras sueltas y un error al crear una venta pasaba en silencio (pedido "cobrado" sin su venta).
+        if(accion==="cobrar" && window._COBRO_ATOMICO){
+          var tx=_txNuevo(pedId||null);
+          if(pedId) tx.guardas.push({ pedido_id:pedId });
+          items.forEach(function(it){
+            var u=it.qty*(it.cajaCant||1);
+            tx.ajustes.push(Object.assign({ pid:it.producto_id, motivo:"Cobro pedido cliente "+nroOrden }, _dV(VENDEDOR_ID,+u,{reserva:-u})));
+            tx.ventas.push({ vendedor_id:VENDEDOR_ID, producto_id:it.producto_id, producto_nombre:it.nombre, cantidad:it.qty, precio_unitario:it.precio,
+              segmento:it.segmento||"x1", total:it.total, periodo:periodoActual, estado:"confirmada", origen:"vendedor", nro_orden:nroOrden,
+              forma_cobro:"efectivo", descuento:0, descuento_motivo:"" });
+          });
+          if(pedId) _txLog(tx, pedId, "entregado", "Cobrado al toque por "+VENDEDOR_NOMBRE);
+          return _txEnviar(tx, _txToken('cli')).catch(function(e){
+            // no se registró el cobro: el pedido vuelve a "reservado" (la mercadería ya está apartada) para cobrarlo después
+            var vuelta = pedId ? apiPatch("pedidos_catalogo",{ estado:"reservado", estado_envio:"en_preparacion", confirmado_cobro:false, confirmado_at:null,
+              cobrado_total:0, cobrado_parcial:0, cobrado_at:null, forma_pago:null, items_cobrados:"[]" },"id=eq."+pedId).catch(function(){}) : Promise.resolve();
+            return vuelta.then(function(){ throw new Error("El pedido "+nroOrden+" quedó RESERVADO pero no se pudo registrar el cobro ("+(_txMsg(e)||"sin conexión")+"). Cobralo desde Pedidos → Gestionar."); });
+          });
+        }
         if(!pedId)return;
         // Si "cobrar" → registrar venta(s) para reportes/comisiones
         if(accion==="cobrar"){
@@ -4784,7 +4804,9 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
     if(typeof loadDineroData==="function")loadDineroData();
   }).catch(function(e){
     console.error("[belle] _vcConfirmarPedido error:",e);
-    toast("Error al crear pedido","terr");
+    var _quedoReservado=!!(e&&e.message&&/RESERVADO/.test(e.message));
+    toast(_quedoReservado?e.message:"Error al crear pedido","terr",_quedoReservado?9000:undefined);
+    if(_quedoReservado){ try{ mo.remove(); loadClientesVendedor(); if(typeof loadPedidosWeb==="function")loadPedidosWeb(); }catch(_e){} }
     _logAct(accion==="cobrar"?'cobro_al_toque':'reserva_pedido', {
       nro_orden: nroOrden, cliente_id: clienteId, monto: total
     }, { exito:false, error_msg: e&&e.message||String(e) });
@@ -5875,6 +5897,14 @@ window._txEnviar = function(tx, token){
       });
     }catch(e){}
     return res;
+  }, function(e){
+    // el servidor no aceptó el cobro (o no hubo conexión): queda anotado para el control de cada noche
+    try{
+      _logAct('cobro_lote', { pedido_id:tx.pedido_id||((tx.guardas[0]||{}).pedido_id)||null, nro_orden:((tx.ventas[0]||{}).nro_orden)||null,
+        monto:tx.pago?(parseFloat(tx.pago.monto)||0):tx.ventas.reduce(function(s,v){ return s+(parseFloat(v.total)||0); },0), token:token||null,
+        cliente_id:tx.pago?tx.pago.cliente_id:null }, { exito:false, error_msg:String((e&&e.message)||e).slice(0,300) });
+    }catch(_e){}
+    throw e;
   });
 };
 // Igual que _pedSaldarItems pero SIN escribir: deja en el lote las ventas, el stock, las anotaciones y items_cobrados.
@@ -10095,10 +10125,21 @@ function _finRefinanciar(finId){
 function _finEntregarAhora(finId){
   var f=window._finVerTmp; if(!f||f.id!==finId)return;
   bellConfirm("¿Entregar la mercadería ahora? El stock reservado pasa a vendido (la plata sigue entrando por cuotas).", function(){
-  _finEntregarStock({id:f.pedido_id,nro_orden:f.nro_orden},finId).then(function(){
-    return apiPatch("financiaciones",{entregado:true},"id=eq."+finId);
-  }).then(function(){ toast("📦 Mercadería entregada ✓","tok"); _finVer(finId); loadPedidosWeb(); })
-  .catch(function(e){toast("Error: "+(e.message||""),"terr");});
+  // 2026-12-05: el stock de todos los productos y la marca de "entregado" van juntos en UNA llamada (antes, producto por producto)
+  var _entrega;
+  if(window._COBRO_ATOMICO){
+    var tx=_txNuevo(f.pedido_id);
+    _entrega=_finEntregarPlan(tx,{id:f.pedido_id,nro_orden:f.nro_orden}).then(function(){
+      tx.financiaciones.push({ id:finId, patch:{ entregado:true } });
+      return _txEnviar(tx,_txToken('fine'));
+    });
+  } else {
+    _entrega=_finEntregarStock({id:f.pedido_id,nro_orden:f.nro_orden},finId).then(function(){
+      return apiPatch("financiaciones",{entregado:true},"id=eq."+finId);
+    });
+  }
+  _entrega.then(function(){ toast("📦 Mercadería entregada ✓","tok"); _finVer(finId); loadPedidosWeb(); })
+  .catch(function(e){toast("No se registró la entrega: "+(_txMsg(e)||""),"terr");});
   });
 }
 function _finAgregarCuota(finId){
