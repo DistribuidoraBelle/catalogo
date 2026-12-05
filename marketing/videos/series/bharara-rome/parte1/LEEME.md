@@ -18,3 +18,6 @@
   el sticker cómic y la placa "dorado berreta". Final: B dorada SIN el punto (`img/B_gold.png`), centrada, con corona de notas alrededor,
   sin rayos y sin banda cruzada; web abajo en blanco con subrayado dorado. Se cortó de la voz "Se vienen los nuevos de Roma"
   (88.45→90.25 s del audio original) y el final quedó 1.4 s después de la última palabra.
+- v5: título de la intro = "LA SERIE" + logo real de Bharara en dorado (`img/bh_gold.png`, sale de la tabla `marcas`, id 8, upscale ×4).
+  Medalla más grande (R 345) con laurel nuevo (`laurel2`: hojas con degradé dorado y nervadura). Final: 40 notas en dos anillos que giran
+  suave en sentidos opuestos alrededor de la B, con vaivén.
