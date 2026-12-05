@@ -182,6 +182,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   UN solo aviso; mientras quede algo sin avisar hay un cartel arriba de Pedidos en viaje. Errores y agregados quedan en `pedidos_stock_log`; `pedidos_stock_vigia()` (cron cada 15 min) avisa si un
   pedido quedó controlado sin agregarse o a medias; el chequeo diario suma los controles 16 (`en_viaje_no_coincide`) y 17
   (`pedido_sin_agregar`). **Si cambia una regla de la recepción, se cambia en `_pedido_stock_aplicar`, no en el panel.**
+- **Reportes PRO** (2026-12-05, `js/reportes-pro.js`, archivo aparte a propósito): motor de gráficos nuevo + pestaña **Resumen** (la que abre
+  por defecto). El archivo **reemplaza** `_repChartXY` / `_repChartBarras` / `_repChartDona` / `_repKPI` de `belle.html` guardando la versión
+  vieja: si una función nueva tira error se usa la vieja, y si el archivo no carga Reportes abre en Financiero como siempre. Los gráficos se
+  dibujan al ancho real del contenedor (`RP.xy` deja un `<div class="rpc">` y lo monta después; se redibuja con `ResizeObserver`), con UN solo
+  eje: lo que las pestañas mandan como `eje:"der"` (%, ticket) va en un panel chico debajo. Paleta de 6 colores validada (`--rp1..6`, oscuro y
+  claro); los colores viejos (`#c9963a`, `#4caf82`…) se traducen solos (`SLOT`). `RP.partes` = barra segmentada (reemplaza a la dona),
+  `RP.ranking`, `RP.kpi`, `RP.cascada`. **El Resumen no calcula plata por su cuenta**: usa `_repCaja`, `_repCostoFactory`, `_repGastos` y
+  `_repAparte` (misma cuenta que Rentabilidad; si falla una consulta clave muestra "No se pudo armar" en vez de números incompletos).
+  Rentabilidad ahora tiene tarjeta "Capital / sueldos del equipo" (antes bruta − gastos operativos no daba la neta a la vista).
+  Banco de pruebas: Playwright sobre `file://…/belle.html` + una base de mentira que pisa `apiGet`/`apiGetAll` (hay que ocultar `#loginScreen`).
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el
   aire", solo íconos. Celular: vidrio cálido, activo con pastilla dorada suave. PC: vidrio blanco bien transparente, lo único dorado es
