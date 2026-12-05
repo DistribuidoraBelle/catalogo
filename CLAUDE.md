@@ -191,6 +191,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `RP.ranking`, `RP.kpi`, `RP.cascada`. **El Resumen no calcula plata por su cuenta**: usa `_repCaja`, `_repCostoFactory`, `_repGastos` y
   `_repAparte` (misma cuenta que Rentabilidad; si falla una consulta clave muestra "No se pudo armar" en vez de números incompletos).
   Rentabilidad ahora tiene tarjeta "Capital / sueldos del equipo" (antes bruta − gastos operativos no daba la neta a la vista).
+  **Auditoría de Reportes (2026-12-05)**, arreglado: comparativa de un período cerrado contra el anterior ENTERO (`_repComparativa`); el tramo
+  anterior incluye los pagos de CC del día de corte cargados antes de esa hora (`_repCaja › _fueraPorCorte`); Financiero resta devoluciones
+  (daba distinto que Rentabilidad); lo vendido dentro de combos cuenta para rotación / qué comprar / muertos / bajo rendimiento
+  (`_repVentasConCombos`: agrega una fila por componente, total $0 — NO usarla en pantallas de plata); "stock crítico / bajo mínimo" ya no
+  compara contra `deposito_m` (**es el depósito de Marcela, no un mínimo; no existe campo de stock mínimo**); sobrestock sin los dormidos;
+  días parado desde el último reingreso; orden único al paginar (`order=…,id.desc`). Pendiente de decidir con Ger: `cc_pagos.fecha` se graba
+  con fecha UTC (`toISOString()`) en `ventas.html` y `belle.html` → un cobro de CC después de las 21 hs queda con fecha del día siguiente
+  (5 de 148 pagos); financiación entra con costo $0; desglose Propias/Web/Transferidas de Rentabilidad mal atribuido.
   Banco de pruebas: Playwright sobre `file://…/belle.html` + una base de mentira que pisa `apiGet`/`apiGetAll` (hay que ocultar `#loginScreen`).
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el

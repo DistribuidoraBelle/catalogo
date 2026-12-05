@@ -38757,6 +38757,36 @@ function _repCostoFactory(productos, combos, cotiz){
     sinCosto: function(v){ var seg=String(v.segmento||"").toLowerCase(); if(seg==="financiacion") return false; return costoUnit(v) <= 0; }
   };
 }
+// 2026-12-05 (auditoría): un combo vendido se graba como UNA venta sin producto_id (segmento 'combo', combo_id).
+// Rotación, cobertura, "qué comprar" y productos parados miraban solo producto_id → lo que salía dentro de combos no
+// contaba como venta del producto (en 90 días: 419 unidades de 9 productos). Esto agrega, a las ventas que se le pasan,
+// una fila por cada componente del combo (cantidad = combos × unidades del componente, total $0 para no tocar la plata).
+// SOLO para contar unidades por producto: NO usar en pantallas de plata (ahí el combo ya está como su propia venta).
+var _repCombosC = null;
+function _repCombosItems(){
+  if(_repCombosC && (Date.now() - _repCombosC.t) < 300000) return Promise.resolve(_repCombosC.d);
+  return apiGet("combos","select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000").then(function(d){
+    d = Array.isArray(d) ? d : []; _repCombosC = { t: Date.now(), d: d }; return d;
+  }).catch(function(){ return []; });
+}
+function _repVentasConCombos(promVentas){
+  return Promise.all([promVentas, _repCombosItems()]).then(function(r){
+    var ventas = Array.isArray(r[0]) ? r[0] : [], porId = {};
+    (r[1]||[]).forEach(function(c){ porId[c.id] = c.combo_items || []; });
+    var extra = [];
+    ventas.forEach(function(v){
+      if(v.producto_id || v.combo_id == null) return;
+      var items = porId[v.combo_id]; if(!items || !items.length) return;
+      var q = parseFloat(v.cantidad) || 1;
+      items.forEach(function(ci){
+        if(!ci || !ci.producto_id) return;
+        extra.push({ producto_id: ci.producto_id, producto_nombre: null, cantidad: q * (parseInt(ci.cantidad) || 1), total: 0, costo_unit: null,
+                     segmento: ci.es_decan ? "decan" : "combo_parte", created_at: v.created_at, _deCombo: true });
+      });
+    });
+    return extra.length ? ventas.concat(extra) : ventas;
+  });
+}
 // Categoría de un gasto: la cargada, o la que se deduce del concepto
 function _repGastoCat(g){
   var c = String(g.categoria||"").trim();
@@ -38784,7 +38814,9 @@ function _repComparativa(periodo){
   var ahora = Date.now();
   var enCurso = r.desde.getTime() <= ahora && ahora < r.hasta.getTime();
   var trans = enCurso ? (ahora - r.desde.getTime()) : (r.hasta - r.desde);
-  var hastaTramo = new Date(Math.min(rAnt.hasta.getTime(), rAnt.desde.getTime() + trans));
+  // 2026-12-05 (auditoría): solo se recorta el anterior si el actual está en curso. Con el período ya cerrado se compara
+  // contra el anterior ENTERO (noviembre de 30 días dejaba afuera el 31/10 de octubre; febrero contra enero perdía 3 días).
+  var hastaTramo = enCurso ? new Date(Math.min(rAnt.hasta.getTime(), rAnt.desde.getTime() + trans)) : new Date(rAnt.hasta.getTime());
   var diasTot = Math.max(1, Math.round((r.hasta - r.desde)/86400000));
   var diasTrans = enCurso ? Math.max(0.5, trans/86400000) : diasTot;
   // 2026-09-25: un período de un solo día (hoy) se compara contra el día anterior COMPLETO
@@ -39249,9 +39281,9 @@ function _repObtenerCobrosPeriodo(){
   // ventas: cobros DIRECTOS solamente — excluye 'pendiente' (esas ya cuentan como cc_pagos)
   // FIX: filtrar forma_cobro != 'pendiente' para evitar double counting de ventas a crédito
   return Promise.all([
-    apiGetAll("cc_pagos", "select=*&fecha=gte."+desdeISO+"&fecha=lt."+hastaISO+"&order=fecha.desc&limit=5000").catch(function(){return [];}),
+    apiGetAll("cc_pagos", "select=*&fecha=gte."+desdeISO+"&fecha=lt."+hastaISO+"&order=fecha.desc,id.desc&limit=5000").catch(function(){return [];}),
     // incluye las ventas archivadas al cerrar período: son cobros reales igual (antes los meses cerrados daban $0)
-    apiGetAll("ventas", "select=*&"+_REP_ESTADOS_V+"&forma_cobro=neq.pendiente&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()+"&order=created_at.desc&limit=5000").catch(function(){return [];})
+    apiGetAll("ventas", "select=*&"+_REP_ESTADOS_V+"&forma_cobro=neq.pendiente&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()+"&order=created_at.desc,id.desc&limit=5000").catch(function(){return [];})
   ]).then(function(res){
     var cc = res[0]||[];
     var ids = cc.map(function(p){ return p.id; }).filter(Boolean);
@@ -39336,7 +39368,7 @@ function _repCaja(apps, ventas, rango, cf){
     var pg=a.cc_pagos||{};
     var o = porNro[pd.nro_orden] || (porNro[pd.nro_orden]={ ped:pd, apps:[], sumApps:0 });
     var monto=parseFloat(a.monto_aplicado)||0;
-    o.apps.push({ fecha:(pg.fecha||String(a.created_at||"").slice(0,10)), monto:monto, vendedor_id:(pg.vendedor_id||pd.vendedor_id||0), forma:(pg.forma_pago||""), cubrio:!!a.cubrio_pedido_completo, cliente_id:(pg.cliente_id||pd.cliente_id||null) });
+    o.apps.push({ ts:(a.created_at ? new Date(a.created_at).getTime() : 0), fecha:(pg.fecha||String(a.created_at||"").slice(0,10)), monto:monto, vendedor_id:(pg.vendedor_id||pd.vendedor_id||0), forma:(pg.forma_pago||""), cubrio:!!a.cubrio_pedido_completo, cliente_id:(pg.cliente_id||pd.cliente_id||null) });
     o.sumApps += monto;
   });
   // parte de la venta registrada que NO vino como pago registrado en cc_pagos.
@@ -39360,11 +39392,14 @@ function _repCaja(apps, ventas, rango, cf){
   var extras=[], extraMonto=0, extraCosto=0, extraPed={}, extraDet={};
   if(rango){
     var dK=_repDiaKey(rango.desde), hK=_repDiaKey(rango.hasta);
+    // 2026-12-05 (auditoría): si el rango corta a media tarde (tramo del período anterior), el día de corte entra hasta esa hora
+    var _hT=rango.hasta.getTime(), _hParcial=(rango.hasta.getHours()+rango.hasta.getMinutes()+rango.hasta.getSeconds()+rango.hasta.getMilliseconds())>0;
+    function _fueraPorCorte(a){ if(a.fecha!==hK) return a.fecha>hK; if(!_hParcial) return true; return !!(a.ts && a.ts>=_hT && _repDiaKey(new Date(a.ts))===a.fecha); }
     Object.keys(porNro).forEach(function(n){
       var o=porNro[n], T=parseFloat(o.ped.total)||0, costoPed=null, seg=null;
       o.apps.forEach(function(a){
         if(a.fecha<dK){ if(extraDet[n]) extraDet[n].previo+=a.monto; else extraDet[n]={nro:n, monto:0, previo:a.monto, pedTotal:T, saldado:false}; }
-        if(a.fecha<dK || a.fecha>=hK) return;
+        if(a.fecha<dK || _fueraPorCorte(a)) return;
         if(!extraDet[n]) extraDet[n]={nro:n, monto:0, previo:0, pedTotal:T, saldado:false};
         extraDet[n].monto+=a.monto; if(a.cubrio) extraDet[n].saldado=true;
         if(costoPed===null){
@@ -39648,7 +39683,7 @@ function _repCargarStock(){
   var hoy=new Date(); var d90=new Date(hoy.getTime()-90*864e5), d30=new Date(hoy.getTime()-30*864e5), d7=new Date(hoy.getTime()-7*864e5);
   Promise.all([
     apiGetAll("productos","select=id,nombre,empresa,tipo,cat_catalogo,stock_actual,reserva,en_viaje,deposito_m,costo_ind,costo_log,costo_ars,precio_may_ars,precio_med_ars,precio_min_ars,ml,activo,oculto,created_at,ultimo_ingreso_at,reingreso_at&activo=is.true&limit=5000").catch(function(){return [];}),
-    apiGetAll("ventas","select=producto_id,producto_nombre,cantidad,total,costo_unit,segmento,created_at&"+_REP_ESTADOS_V+"&created_at=gte."+d90.toISOString()+"&limit=20000").catch(function(){return [];}),
+    _repVentasConCombos(apiGetAll("ventas","select=producto_id,producto_nombre,cantidad,total,costo_unit,segmento,created_at,combo_id&"+_REP_ESTADOS_V+"&created_at=gte."+d90.toISOString()+"&limit=20000")).catch(function(){return [];}),
     apiGetAll("movimientos_stock","select=producto_id,tipo,cantidad,stock_antes,stock_despues,created_at&created_at=gte."+d90.toISOString()+"&limit=20000").catch(function(){return [];}),
     apiGet("combos","select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=1000").catch(function(){return [];}),
     // 2026-11-21: historial exacto (lo escribe la base). Desde su primer registro reemplaza a las anotaciones de la app.
@@ -39669,7 +39704,9 @@ function _repCargarStock(){
     // ── KPIs unidades ──
     var fis=_v2Sum(PR,function(p){return p._fis;}), disp=_v2Sum(PR,function(p){return p._disp;}), res=_v2Sum(PR,function(p){return p._res;}), viaje=_v2Sum(PR,function(p){return p._viaje;});
     var nCon=PR.filter(function(p){return p._disp>0;}).length, nSin=PR.filter(function(p){return p._disp<=0;}).length, nCrit=PR.filter(function(p){return p._disp>0&&p._disp<=3;}).length;
-    var nMin=PR.filter(function(p){ var m=parseInt(p.deposito_m)||0; return m>0&&p._disp<=m; }).length;
+    // 2026-12-05 (auditoría): acá se contaba "por debajo del mínimo" comparando contra deposito_m, que NO es un mínimo
+    // (son las unidades en el depósito de Marcela). Ahora: críticos que además se están vendiendo (los que conviene reponer ya).
+    var nMin=PR.filter(function(p){ return p._disp>0&&p._disp<=3&&p._v30>0; }).length;
     var nSinCosto=PR.filter(function(p){ return p._fis>0&&!(p._cu>0); }).length;
     // ── KPIs valor ──
     var vc=_v2Sum(PR,function(p){return p._vc;}), v10=_v2Sum(PR,function(p){return p._v10;}), v3=_v2Sum(PR,function(p){return p._v3;}), v1=_v2Sum(PR,function(p){return p._v1;});
@@ -39680,7 +39717,8 @@ function _repCargarStock(){
     var velDia=v90/90, cobGlobal=velDia>0?fis/velDia:Infinity;
     var velDia30=v30/30, cobGlobal30=velDia30>0?fis/velDia30:Infinity;
     var agotan=PR.filter(function(p){ return p._fis>0&&p._vd>0&&p._cob<14; }).sort(function(a,b){ return a._cob-b._cob; });
-    var sobre=PR.filter(function(p){ return p._fis>=3&&p._cob>180; }).sort(function(a,b){ return b._vc-a._vc; });
+    // sobrestock = se vende, pero hay para más de 180 días. Lo que no vendió nada en 90 d va en "dormidos" (antes figuraba en los dos)
+    var sobre=PR.filter(function(p){ return p._fis>=3&&p._v90>0&&p._cob>180; }).sort(function(a,b){ return b._vc-a._vc; });
     var dormidos=PR.filter(function(p){ return p._fis>0&&p._v90===0; }).sort(function(a,b){ return b._vc-a._vc; });
     var vcDorm=_v2Sum(dormidos,function(p){return p._vc;}), vcSobre=_v2Sum(sobre,function(p){return p._vc;});
     var rotando=PR.filter(function(p){ return p._v90>0; }).length;
@@ -39722,7 +39760,7 @@ function _repCargarStock(){
     h+=_stkKpi('🔒 Apartadas (pedidos)',_repMiles(res)+' u.',_v2Fmt(vcRes)+' al costo','rgba(107,156,245,.16)');
     h+=_stkKpi('✈️ En viaje',_repMiles(viaje)+' u.',enViaje.length+' productos · '+_v2Fmt(vcViaje)+' al costo','rgba(242,185,74,.16)');
     h+=_stkKpi('🔴 Sin stock',nSin+' prod.',Math.round(nSin/Math.max(1,PR.length)*100)+'% del catálogo activo','rgba(239,107,123,.16)');
-    h+=_stkKpi('🟠 Críticos (1 a 3 u.)',nCrit+' prod.',nMin+' por debajo del mínimo de reposición','rgba(242,185,74,.16)');
+    h+=_stkKpi('🟠 Críticos (1 a 3 u.)',nCrit+' prod.',nMin+' con ventas en los últimos 30 días','rgba(242,185,74,.16)');
     h+="</div>";
     // 2) valor
     h+="<div style='font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--acc);font-weight:700;margin:.5rem 0 .45rem'>Valor de la mercadería (físico: disponible + apartado)</div><div class='v2-kpis' style='grid-template-columns:repeat(auto-fit,minmax(165px,1fr))'>";
@@ -39763,7 +39801,7 @@ function _repCargarStock(){
     h+="<div class='v2-grid' style='grid-template-columns:1fr 1fr 1fr'>";
     h+=_stkCard('🔥 Se agotan pronto','cobertura < 14 días · reponer',agotan.length?agotan.slice(0,15).map(function(p){ return _stkFila(nomCorto(p),p._fis+' u. · vende '+p._v30+' u./30 d',_stkDias(p._cob),null,p._cob/14*100,'')+''; }).join(''):"<div class='empty'>Nada por agotarse</div>");
     h+=_stkCard('💤 Dormidos (sin ventas 90 d)','ordenados por plata inmovilizada',dormidos.length?dormidos.slice(0,15).map(function(p){ return _stkFila(nomCorto(p),p._fis+' u.',_v2Fmt(p._vc),null,p._vc/Math.max(1,dormidos[0]._vc)*100); }).join('')+(dormidos.length>15?"<div style='font-size:.62rem;color:var(--tx3);margin-top:.3rem'>+"+(dormidos.length-15)+" más</div>":''):"<div class='empty'>Todo rota 👏</div>");
-    h+=_stkCard('🧊 Sobrestock','más de 180 días de cobertura',sobre.length?sobre.slice(0,15).map(function(p){ return _stkFila(nomCorto(p),p._fis+' u. · '+_stkDias(p._cob),_v2Fmt(p._vc),null,p._vc/Math.max(1,sobre[0]._vc)*100); }).join(''):"<div class='empty'>Sin sobrestock</div>");
+    h+=_stkCard('🧊 Sobrestock','se vende, pero hay para más de 180 días',sobre.length?sobre.slice(0,15).map(function(p){ return _stkFila(nomCorto(p),p._fis+' u. · '+_stkDias(p._cob),_v2Fmt(p._vc),null,p._vc/Math.max(1,sobre[0]._vc)*100); }).join(''):"<div class='empty'>Sin sobrestock</div>");
     h+="</div>";
     // 6) edad + catálogo + marcas
     var edadT=edad.a+edad.b+edad.c+edad.d+edad.x;
@@ -39880,11 +39918,12 @@ function _repPanoRender(){
   _REP_PANO_VARS.forEach(function(v){
     if(!window._repPanoVars[v.k]) return;
     var s={nombre:v.lbl, color:v.color, datos:serieData[v.k], fmt:v.fmt};
+    if(v.k==="ticket") s.promedio=true;   // un ticket no se suma: en la leyenda y en la tabla va el promedio
     if(v.eje==="der") seriesDer.push(s); else seriesIzq.push(s);
   });
   var totalActivas = seriesIzq.length+seriesDer.length;
   if(!totalActivas) h += "<div style='text-align:center;color:var(--tx3);padding:2rem;font-size:.8rem;font-style:italic'>Activá al menos una variable arriba ↑</div>";
-  else if(!raw.ventas.length) h += "<div style='text-align:center;color:var(--tx3);padding:2rem;font-size:.8rem;font-style:italic'>No hay ventas en este período</div>";
+  else if(!raw.ventas.length && !buckets.some(function(b){ return (b.ing||0)!==0 || (b.gasto||0)!==0; })) h += "<div style='text-align:center;color:var(--tx3);padding:2rem;font-size:.8rem;font-style:italic'>No hay movimientos en este período</div>";
   else h += _repChartMulti(buckets.map(function(b){return b.label;}), seriesIzq, seriesDer);
   h += "</div>";
 
@@ -39994,15 +40033,20 @@ function _repCargarFinanciero(){
     // Saldo a favor de clientes
     apiGetAll("clientes", "select=id,nombre,apellido,saldo_cc&saldo_cc=gt.0&order=saldo_cc.desc&limit=2000").catch(function(){return [];}),
     // Período anterior para comparar (mismo tramo si el período está en curso)
-    _repObtenerPeriodoAnterior()
+    _repObtenerPeriodoAnterior(),
+    // devoluciones del período (se restan de lo cobrado, igual que en Panorama y Rentabilidad)
+    _repGastos("&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()).catch(function(){return [];})
   ]).then(function(data){
     var cobros = data[0]; var pendientes = data[1]; var aFavor = data[2]; var anterior = data[3];
+    var _apFin = _repAparte(r);
     var cmp = _repComparativa(window._repPeriodo);
 
     // Cálculos
     var totalCCPagos = (cobros.ccPagos||[]).reduce(function(s,p){return s+(parseFloat(p.monto)||0);}, 0);
     var totalVentas = (cobros.ventas||[]).reduce(function(s,v){return s+(parseFloat(v.total)||0);}, 0);
-    var totalIngresos = totalCCPagos + totalVentas;
+    var totalIngresos = totalCCPagos + totalVentas - (_apFin.devol||0);
+    // cobros directos = pedidos distintos (una venta de 5 productos son 5 renglones, pero es UN cobro)
+    var nDirectos = (function(){ var m={}; (cobros.ventas||[]).forEach(function(v){ m[v.nro_orden||("#"+v.id)]=1; }); return Object.keys(m).length; })();
 
     // Forma de pago: combinar formas de cc_pagos y ventas.forma_cobro
     var porForma = {efectivo:0, transferencia:0, tarjeta:0, otro:0};
@@ -40050,7 +40094,7 @@ function _repCargarFinanciero(){
     h += "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.7rem;margin-bottom:1rem'>";
 
     h += _repKPI("💵 Cobrado en el período (caja)", fmt(totalIngresos), {
-      sub: cobros.ccPagos.length + cobros.ventas.length + " cobros · contado + cuenta corriente, sin contar dos veces los pedidos saldados",
+      sub: (cobros.ccPagos.length + nDirectos) + " cobros · contado + cuenta corriente, sin contar dos veces los pedidos saldados" + (_apFin.devol>0 ? " · ya restados "+fmt(_apFin.devol)+" devueltos a clientes ("+_apFin.nDev+")" : ""),
       delta: (anterior.totalIngresos>0 ? deltaPct : undefined),
       deltaSub: cmp.etiqueta + " · antes " + fmt(anterior.totalIngresos)
     });
@@ -40066,8 +40110,8 @@ function _repCargarFinanciero(){
       color: "var(--yel)"
     });
 
-    h += _repKPI("📊 Cobros del período", String(cobros.ccPagos.length + cobros.ventas.length), {
-      sub: cobros.ccPagos.length + " CC + " + cobros.ventas.length + " directos"
+    h += _repKPI("📊 Cobros del período", String(cobros.ccPagos.length + nDirectos), {
+      sub: cobros.ccPagos.length + " de cuenta corriente + " + nDirectos + " pedidos cobrados en el momento"
     });
 
     h += _repKPI("💵 Pagos a cuenta", fmt(aCuentaTot), {
@@ -40245,7 +40289,7 @@ function _repCargarProyeccion(){
     apiGet("combos", "select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000").catch(function(){return [];}),
     apiGetAll("pedidos_catalogo", "select=cliente_id,total,created_at&estado=neq.cancelado&limit=20000").catch(function(){return [];}),
     apiGetAll("clientes", "select=id,nombre,apellido,telefono_principal,vendedor_asignado_id&limit=6000").catch(function(){return [];}),
-    apiGetAll("ventas", "select=producto_id&estado=in.(confirmada,archivada_periodo)&created_at=gte."+hace60.toISOString()).catch(function(){return [];}),
+    _repVentasConCombos(apiGetAll("ventas", "select=producto_id,cantidad,created_at,combo_id&estado=in.(confirmada,archivada_periodo)&created_at=gte."+hace60.toISOString())).catch(function(){return [];}),
     _repObtenerAplicaciones()
   ]).then(function(data){
     var vAct=data[0]||[], vAnt=data[1]||[], gAct=data[2]||[], gAnt=data[3]||[], productos=data[4]||[], combos=data[5]||[], pedidos=data[6]||[], clientes=data[7]||[], ventas60=data[8]||[], apps=data[9]||[];
@@ -40355,9 +40399,10 @@ function _repCargarProyeccion(){
 
     // ── ALERTA: Gastos (detallada) ──
     if(gastoAct>0){
-      var dG=gastoAnt>0?(gastoAct-gastoAnt)/gastoAnt*100:0;
+      var _frG=(typeof frac==="number" && frac>0 && frac<1) ? frac : 1, gastoAntRef=gastoAnt*_frG;
+      var dG=gastoAntRef>0?(gastoAct-gastoAntRef)/gastoAntRef*100:0;
       var colG=dG>=20?"yel":"blue";
-      var resuG = gastoAnt>0 ? ("Gastaste <b>"+fmt(gastoAct)+"</b> ("+(dG>=0?"+":"")+dG.toFixed(0)+"% vs "+fmt(gastoAnt)+" del anterior).") : ("Llevás <b>"+fmt(gastoAct)+"</b> en gastos (operativos + capital de socios).");
+      var resuG = gastoAnt>0 ? ("Gastaste <b>"+fmt(gastoAct)+"</b> ("+(dG>=0?"+":"")+dG.toFixed(0)+"% vs "+fmt(gastoAntRef)+(_frG<1?" que iba el anterior a esta altura (prorrateado de "+fmt(gastoAnt)+")":" del anterior")+").") : ("Llevás <b>"+fmt(gastoAct)+"</b> en gastos (operativos + capital de socios).");
       var cuerpoG="";
       if(gastoCatArr.length){
         var maxG=gastoCatArr[0].monto||1;
@@ -40471,7 +40516,7 @@ function _repCargarCompra(){
   var desde90=new Date(hoy-90*864e5).toISOString();
   Promise.all([
     apiGetAll("productos","select=id,nombre,empresa,tipo,ml,activo,oculto,stock_actual,reserva,en_viaje,deposito_m,compra_minima,min_cantidad,costo_ind,costo_log,costo_ars,ultimo_ingreso_at,reingreso_at,created_at").catch(function(){return [];}),
-    apiGetAll("ventas","select=producto_id,cantidad,segmento,created_at&estado=in.(confirmada,archivada_periodo)&created_at=gte."+desde90+"&limit=40000").catch(function(){return [];})
+    _repVentasConCombos(apiGetAll("ventas","select=producto_id,cantidad,segmento,created_at,combo_id&estado=in.(confirmada,archivada_periodo)&created_at=gte."+desde90+"&limit=40000")).catch(function(){return [];})
   ]).then(function(data){
     var productos=data[0]||[], ventas=data[1]||[];
     var cotiz=(typeof cotizActual!=="undefined" && cotizActual)?cotizActual:1550;
@@ -40912,11 +40957,13 @@ function _repMgRender(){
   var bajoCosto={};
   f.forEach(function(x){
     if(x.gan>=0 || x.cu<=0 || x.fin)return;
+    // 2026-12-05 (auditoría): un regalo bonificado (total $0) no es una "venta por debajo del costo" ni un precio viejo
+    if(!(x.fact>0) || String(x.seg||"").toLowerCase()==="bonificado")return;
     var k=x.pid||x.nombre;
     if(!bajoCosto[k])bajoCosto[k]={nombre:x.nombre, marca:x.marca, q:0, perdida:0, seg:{}, pu:x.pu, cu:x.cu};
     var b=bajoCosto[k];
     b.q+=x.q; b.perdida+=Math.abs(x.gan); b.seg[x.seg]=1;
-    if(x.pu<b.pu)b.pu=x.pu;
+    if(x.pu<b.pu){ b.pu=x.pu; b.cu=x.cu; }   // el precio más bajo va con el costo de ESA venta (frasco y decant comparten producto)
   });
   var bcList=Object.keys(bajoCosto).map(function(k){return bajoCosto[k];}).sort(function(a,b){return b.perdida-a.perdida;});
   var perdidaTot=bcList.reduce(function(a,b){return a+b.perdida;},0);
@@ -41138,7 +41185,7 @@ function _repCargarMuertos(){
   }catch(e){}
   Promise.all([
     apiGetAll("productos","select=id,nombre,empresa,tipo,ml,activo,oculto,stock_actual,reserva,costo_ind,costo_log,costo_ars,precio_min_ars,precio_may_ars,ultimo_ingreso_at,reingreso_at,created_at").catch(function(){return [];}),
-    apiGetAll("ventas","select=producto_id,cantidad,created_at&estado=in.(confirmada,archivada_periodo)&limit=60000").catch(function(){return [];})
+    _repVentasConCombos(apiGetAll("ventas","select=producto_id,cantidad,created_at,combo_id&estado=in.(confirmada,archivada_periodo)&limit=60000")).catch(function(){return [];})
   ]).then(function(d){
     var productos=d[0]||[], ventas=d[1]||[];
     var cotiz=(typeof cotizActual!=="undefined" && cotizActual)?cotizActual:1550;
@@ -41156,7 +41203,10 @@ function _repCargarMuertos(){
       var stock=parseFloat(p.stock_actual)||0;
       if(stock<cfg.minStock)return;
       var u=ult[p.id]||0;
-      var dias = u? Math.floor((hoy-u)/864e5) : null;   // null = nunca vendió
+      // 2026-12-05 (auditoría): si estuvo agotado y reingresó, los días parado corren desde el reingreso (antes un producto
+      // vendido hace 185 días, agotado y repuesto hace 46, figuraba "muerto" y quedaba tildado para liquidar)
+      var _reing=Math.max(p.ultimo_ingreso_at?new Date(p.ultimo_ingreso_at).getTime():0, p.reingreso_at?new Date(p.reingreso_at).getTime():0);
+      var dias = u? Math.floor((hoy-Math.max(u,_reing))/864e5) : null;   // null = nunca vendió
       if(dias!=null && dias<cfg.dias)return;
       var _cu0=(parseFloat(p.costo_ind)||0)+(parseFloat(p.costo_log)||0); var costoU=_cu0>0?Math.ceil(_cu0):0; // mismo redondeo que Stock y precios
       var ingreso=Math.max(
@@ -41394,7 +41444,7 @@ function _liqAbrir(origen){
   toast('Buscando productos parados...','tok');
   Promise.all([
     apiGetAll("productos","select=id,nombre,empresa,tipo,activo,oculto,stock_actual,costo_ind,costo_log,costo_ars,precio_min_ars").catch(function(){return [];}),
-    apiGetAll("ventas","select=producto_id,created_at&estado=in.(confirmada,archivada_periodo)&limit=60000").catch(function(){return [];})
+    _repVentasConCombos(apiGetAll("ventas","select=producto_id,cantidad,created_at,combo_id&estado=in.(confirmada,archivada_periodo)&limit=60000")).catch(function(){return [];})
   ]).then(function(d){
     var productos=d[0]||[], ventas=d[1]||[], ult={}, hoy=Date.now();
     ventas.forEach(function(v){ if(!v.producto_id)return; var t=new Date(v.created_at).getTime(); if(!ult[v.producto_id]||t>ult[v.producto_id])ult[v.producto_id]=t; });
@@ -41595,7 +41645,7 @@ function _repCargarBajoRend(){
   var UMBRAL = 30; // días para considerar "dormido" (los más nuevos quedan en gracia)
   Promise.all([
     apiGetAll("productos", "select=id,nombre,empresa,ml,activo,oculto,costo_ind,costo_log,costo_ars,stock_actual,created_at,ultimo_ingreso_at,reingreso_at,gan_usd_may,gan_usd_med,precio_may_ars,precio_med_ars,precio_min_ars,precio_ml,precio_decan&limit=6000").catch(function(){return [];}),
-    apiGetAll("ventas", "select=producto_id,producto_nombre,cantidad,total,costo_unit,segmento,created_at&estado=in.(confirmada,archivada_periodo)&limit=20000").catch(function(){return [];}),
+    _repVentasConCombos(apiGetAll("ventas", "select=producto_id,producto_nombre,cantidad,total,costo_unit,segmento,created_at,combo_id&estado=in.(confirmada,archivada_periodo)&limit=20000")).catch(function(){return [];}),
     apiGet("combos", "select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000").catch(function(){return [];})
   ]).then(function(data){
     var productos = data[0]||[], ventas = data[1]||[], combos = data[2]||[];
@@ -41640,7 +41690,8 @@ function _repCargarBajoRend(){
 
       if(dias < UMBRAL){
         if(nunca && stock>0){ kNuevos++; plataNuevos += inmov; }
-      } else {
+      } else if(stock>0){
+        // 2026-12-05 (auditoría): sin stock no hay nada "dormido" (antes los agotados viejos llenaban los primeros lugares)
         if(nunca) kNunca++;
         kQuietos++;
         dormidos.push({ id:p.id, nombre:p.nombre, marca:marca, ml:p.ml, dias:dias, nunca:nunca, ultima:a.ultima, stock:stock, inmov:inmov, unidHist:a.unid });
@@ -42315,14 +42366,21 @@ function _repObtenerPeriodoAnterior(){
   var cmp = _repComparativa(window._repPeriodo);
   var desdeAnt = cmp.rAnt.desde, hastaAnt = cmp.hastaTramo;
   var desdeISO = _repDiaKey(desdeAnt), hastaISO = _repDiaKey(hastaAnt);
+  // 2026-12-05 (auditoría): con el período en curso el tramo anterior corta a media tarde; los pagos de cuenta corriente de ese
+  // día entran si se cargaron antes de esa hora (antes quedaban todos afuera). Y las devoluciones se restan, igual que en el actual.
+  var _parcial = (hastaAnt.getHours()+hastaAnt.getMinutes()+hastaAnt.getSeconds()+hastaAnt.getMilliseconds())>0, _hT = hastaAnt.getTime();
   return Promise.all([
-    apiGetAll("cc_pagos", "select=monto&fecha=gte."+desdeISO+"&fecha=lt."+hastaISO+"&limit=5000").catch(function(){return [];}),
-    apiGetAll("ventas", "select=total,nro_orden&"+_REP_ESTADOS_V+"&forma_cobro=neq.pendiente&created_at=gte."+desdeAnt.toISOString()+"&created_at=lt."+hastaAnt.toISOString()+"&limit=5000").catch(function(){return [];}),
-    _repObtenerAplicaciones()
+    apiGetAll("cc_pagos", "select=id,monto,fecha,created_at&fecha=gte."+desdeISO+"&fecha="+(_parcial?"lte":"lt")+"."+hastaISO+"&limit=5000").then(function(rows){
+      return (rows||[]).filter(function(p){ if(!_parcial || p.fecha!==hastaISO) return true; var t=p.created_at?new Date(p.created_at).getTime():0; return !(t && t>=_hT && _repDiaKey(new Date(t))===p.fecha); });
+    }).catch(function(){return [];}),
+    apiGetAll("ventas", "select=id,total,nro_orden,combo_id&"+_REP_ESTADOS_V+"&forma_cobro=neq.pendiente&created_at=gte."+desdeAnt.toISOString()+"&created_at=lt."+hastaAnt.toISOString()+"&limit=5000").catch(function(){return [];}),
+    _repObtenerAplicaciones(),
+    _repGastos("&created_at=gte."+desdeAnt.toISOString()+"&created_at=lt."+hastaAnt.toISOString()).catch(function(){return [];})
   ]).then(function(res){
     var t1 = (res[0]||[]).reduce(function(s,p){return s+(parseFloat(p.monto)||0);}, 0);
     var t2 = _repCaja(res[2]||[], res[1]||[], null, null).ventasNeto().reduce(function(s,v){return s+(parseFloat(v.total)||0);}, 0);
-    return { totalIngresos: t1 + t2, desde: desdeAnt, hasta: hastaAnt };
+    var dev = _repAparte({desde:desdeAnt, hasta:hastaAnt}).devol || 0;
+    return { totalIngresos: t1 + t2 - dev, desde: desdeAnt, hasta: hastaAnt };
   });
 }
 
@@ -42359,12 +42417,12 @@ function _repNombreVendedor(id){
   if(!id) return "<span style='color:var(--tx3)'>—</span>";
   // Buscar en VENDEDORES_CFG (config global de la app)
   if(typeof VENDEDORES_CFG !== 'undefined' && Array.isArray(VENDEDORES_CFG)){
-    var v = VENDEDORES_CFG.find(function(x){return x.id === id;});
+    var v = VENDEDORES_CFG.find(function(x){return String(x.id) === String(id);});
     if(v) return v.nombre;
   }
   // Buscar en el cache de vendedores cargado por la pestaña Pedidos/Clientes
   if(window._adminVendedoresCache && Array.isArray(window._adminVendedoresCache)){
-    var v2 = window._adminVendedoresCache.find(function(x){return x.id === id;});
+    var v2 = window._adminVendedoresCache.find(function(x){return String(x.id) === String(id);});
     if(v2) return v2.nombre;
   }
   return "ID "+id;
@@ -42818,12 +42876,14 @@ function _repCargarProductos(){
     var sinMov = productos.filter(function(p){return !idsConVentas.has(p.id);});
 
     // Stock crítico (deposito_m es el mínimo de stock para reposición)
+    // 2026-12-05 (auditoría): antes comparaba contra deposito_m, que NO es un mínimo (son las unidades en el depósito de
+    // Marcela). Crítico = se vendió en el período y quedan 3 o menos para vender.
     var stockCritico = productos.filter(function(p){
-      var sa = parseInt(p.stock_actual)||0; var sm = parseInt(p.deposito_m)||0;
-      return sm > 0 && sa <= sm;
+      var sa = parseInt(p.stock_actual)||0;
+      return sa <= 3 && statsProd[p.id] && statsProd[p.id].cantidad > 0;
     }).sort(function(a,b){
-      var diffA = (parseInt(a.stock_actual)||0) - (parseInt(a.deposito_m)||0);
-      var diffB = (parseInt(b.stock_actual)||0) - (parseInt(b.deposito_m)||0);
+      var diffA = (parseInt(a.stock_actual)||0)*1000 - statsProd[a.id].cantidad;
+      var diffB = (parseInt(b.stock_actual)||0)*1000 - statsProd[b.id].cantidad;
       return diffA - diffB;
     });
 
@@ -42896,11 +42956,11 @@ function _repCargarProductos(){
     // Stock crítico
     if(stockCritico.length){
       h += "<div style='background:var(--sur);border:1px solid var(--bd);border-radius:10px;padding:1rem;margin-bottom:1rem'>";
-      h += "<div style='font-size:.85rem;font-weight:700;margin-bottom:.7rem'>🚨 Stock crítico (≤ mínimo)</div>";
+      h += "<div style='font-size:.85rem;font-weight:700;margin-bottom:.7rem'>🚨 Stock crítico <span style='font-weight:500;color:var(--tx3);font-size:.72rem'>· se vendió en el período y quedan 3 o menos</span></div>";
       stockCritico.slice(0, 20).forEach(function(p){
         h += "<div style='display:flex;justify-content:space-between;align-items:center;padding:.5rem .75rem;background:rgba(217,72,72,.05);border:1px solid rgba(217,72,72,.2);border-radius:7px;margin-bottom:.3rem;font-size:.78rem'>";
         h += "<div>"+_admEsc(_prodMl(p)||"—")+"</div>";
-        h += "<div style='font-size:.7rem'><b style='color:var(--red)'>"+(p.stock_actual||0)+"</b><span style='color:var(--tx3)'> / mín "+(p.deposito_m||0)+"</span></div>";
+        h += "<div style='font-size:.7rem'><b style='color:var(--red)'>"+(p.stock_actual||0)+"</b><span style='color:var(--tx3)'> disponibles · vendió "+((statsProd[p.id]&&statsProd[p.id].cantidad)||0)+" en el período</span></div>";
         h += "</div>";
       });
       if(stockCritico.length > 20) h += "<div style='text-align:center;color:var(--tx3);font-size:.7rem'>Y "+(stockCritico.length-20)+" más...</div>";
