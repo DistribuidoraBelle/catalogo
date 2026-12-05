@@ -182,6 +182,29 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   precios y fechas de la base. Se activa desde el panel (Ofertas → "Campaña activa"); si se activa antes de la hora, el inicio
   muestra la cuenta regresiva y la pestaña/precios arrancan solos. Vista previa: `index.html?vista=blackfriday`.
   `black-friday-prueba.html` es la maqueta vieja (datos inyectados a mano), no la toca nadie.
+- **Navidad 2026** (EN CURSO, armada el 2026-12-05; campaña creada y **pausada**, todavía sin productos): temática navideña de TODO el
+  catálogo + pestaña con el árbol de ofertas. Vive aparte, en `navidad/` (`arte.js` = dibujos vectoriales: trineo con Papá Noel y 3 renos,
+  duendes, cascanueces, bolitas, gorro, acebo, bastón, moño, estrella, rama; `navidad.js` = lógica; `navidad.css` = estilos). Prefijo
+  **`xm-`** (el `nv-` ya es del diseño "nuevo"). `index.html` solo tiene el cargador `#xmCarga` al final: trae la carpeta si la campaña
+  `navidad` está al aire o en la vista previa **`index.html?vista=navidad`**; con la campaña pausada no se pide ni se dibuja nada
+  (verificado). Se apaga sola cuando la campaña termina o se pausa (limpia todo y, si el cliente estaba en la pestaña, vuelve al inicio).
+  - Base: `ofertas_campanias` slug `navidad` (id `9a69bcaa-217c-4bc0-89ba-2d49ea7d9748`), pestaña id 14 (`navidad`, orden -1), oferta
+    `precio_unico` sin fecha de inicio y con fin el **25/12 00:00 AR** (a confirmar con Ger).
+  - De dónde salen los productos: `ofertas_campania_productos` (precio_unico + **orden**: 1 a 5 = bolitas del árbol, 6 a 10 = regalos al
+    pie; el resto va a la lista de abajo) y las **ofertas de cada día** = ofertas SUELTAS de un producto (sin campaña) con fechas y la
+    etiqueta con la palabra "Navidad" (ej. "OFERTA DE NAVIDAD"): van primero en el árbol y en el inicio, con cuenta regresiva.
+    El precio que se ve es el que cobra el carrito (lo aplica el motor de ofertas de siempre; probado: campaña y oferta del día).
+  - Qué dibuja: luces de colores bajo la barra de pestañas (`#xmLuces`), bolitas colgando en los márgenes de PC (`#xmColgantes`), nieve y
+    el trineo que cruza cada 30 s (`#xmCielo` / `#xmVuelo`), pestaña "Navidad" roja, portada verde con ramas, monte de nieve y gorro en
+    el logo (`#xmPortada`, `#xmGorroLogo`, `#xmKicker`), bloque "Ofertas de Navidad" en el inicio (`#xmPromo`), nieve sobre las tarjetas
+    de categorías, tira con duende en las otras pestañas (`#xmTira`), el árbol (`#xmEscena`: copa calculada según el ancho, guirnaldas,
+    5 bolitas `.xm-pb` y 5 regalos `.xm-pr` con producto) y la ficha rápida (`#xmFicha`, suma al carrito con `addCart`).
+    Respeta `html.lite` y `prefers-reduced-motion`. Anda en modo claro y oscuro, PC y celular.
+  - En la vista previa, si la campaña no tiene productos muestra 10 **de ejemplo** (no se guardan ni se cobran así).
+  - Para poner la pestaña como la quiere la web hay que ganarle a reglas con `!important` del diseño "nuevo": el fondo de la pestaña
+    va en línea (`tabNav`) y la portada usa `html.xm.nv:not(.cyber) #hbFoto`.
+  - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
+    `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
   cuentan **todo lo pedido con productos de la campaña**: renglones de `pedidos_catalogo` (web y vendedores, cobrados o no, sin
   cancelados) + `ventas` que NO vienen de un pedido (venta directa). Antes miraban solo `ventas`, que se llena recién al cobrar,

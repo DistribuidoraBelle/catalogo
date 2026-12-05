@@ -1,0 +1,406 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   NAVIDAD BELLE · lógica (2026-12)
+   Campaña REAL: ofertas_campanias.slug = "navidad" (con su pestaña "navidad").
+   · No hace nada mientras la campaña esté pausada: la carga index.html solo si la campaña está al aire o en
+     la vista previa (index.html?vista=navidad). Se apaga sola cuando la campaña termina o se pausa.
+   · Productos, precios y fechas salen de la base (no están escritos acá):
+       - ofertas_campania_productos (precio_unico + orden)  → las bolitas (1 a 5) y los regalos (6 a 10) del árbol
+       - ofertas sueltas de un producto cuya etiqueta dice "Navidad" → "ofertas de hoy" (van primero en el árbol)
+   · El precio que se muestra es el que cobra el carrito (lo aplica el motor de ofertas de siempre).
+   Dibujos: navidad/arte.js · Estilos: navidad/navidad.css · Prefijo xm-.
+   ═══════════════════════════════════════════════════════════════════════════ */
+(function(){
+  if (window.__XM_CARGADO) return; window.__XM_CARGADO = 1;
+  var A = window.XM_ARTE; if (!A) return;
+  var SLUG = 'navidad', NAVIDAD = new Date('2026-12-25T00:00:00-03:00').getTime();
+  var on = false, fue = false, firma = '', LIST = [], HOY = [], INI = 0, FIN = 0, DEMO = false, ultimoRepaso = 0, refProds = null, nProds = 0;
+  var anchoLuces = 0, firmaEscena = '', firmaPromo = '';
+
+  // ── utilidades ──────────────────────────────────────────────────────────────────────────────
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function plata(n){ try { return '$' + Math.round(n).toLocaleString('es-AR'); } catch (e) { return '$' + n; } }
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+  function previa(){ try { return window._catVistaPrevia === SLUG; } catch (e) { return false; } }
+  function camp(){ try { var cs = window._ofertaCampanias || []; for (var i = 0; i < cs.length; i++) { if (cs[i] && cs[i].slug === SLUG) return cs[i]; } } catch (e) {} return null; }
+  function prod(id){ try { var ps = window.allProds || []; for (var i = 0; i < ps.length; i++) { if (Number(ps[i].id) === Number(id)) return ps[i]; } } catch (e) {} return null; }
+  function foto(p){ var u = p.imagen_url || ''; try { if (window.fixImgUrl) u = fixImgUrl(u) || u; } catch (e) {} return u; }
+  function nombre(p){ var nm = p.nombre || '', br = ''; try { br = (window.getBrand && getBrand(p.nombre)) || ''; } catch (e) {}
+    if (!br) { var i = nm.indexOf(' - '); if (i > 0) br = nm.slice(0, i); }
+    if (br && nm.indexOf(br + ' - ') === 0) nm = nm.slice((br + ' - ').length);
+    var partes = nm.split('|'), chips = []; for (var k = 1; k < partes.length; k++) { var c = partes[k].replace(/^\s+|\s+$/g, ''); if (c) chips.push(c); }
+    return { marca: br, nombre: partes[0].replace(/\s{2,}/g, ' ').replace(/^\s+|\s+$/g, ''), chips: chips }; }
+  function pct(antes, ahora){ return (antes > ahora && antes > 0) ? Math.round((antes - ahora) / antes * 100) : 0; }
+  function movil(){ return (window.innerWidth || 1200) <= 820; }
+  function enTab(t){ return typeof curTab !== 'undefined' && curTab === t; }
+  function enInicio(){ return typeof curTab === 'undefined' || curTab === 'inicio'; }
+  function vigente(o){ if (!o || o.activa === false) return false; var ah = Date.now();
+    if (o.fecha_desde && new Date(o.fecha_desde).getTime() > ah) return false;
+    if (o.fecha_hasta && new Date(o.fecha_hasta).getTime() <= ah) return false; return true; }
+
+  // ── qué hay para mostrar: lee lo que ya cargó el catálogo. Devuelve true si la temática va prendida ──
+  function sync(){
+    var prods = window.allProds || []; if (!prods.length) return on;             // el catálogo todavía está cargando
+    var c = camp();
+    if (!c) { if (!previa()) return false; }                                       // sin campaña al aire y sin vista previa: apagado
+    if (firma && refProds === prods && nProds === prods.length && Date.now() - ultimoRepaso < 8000) return true;
+    refProds = prods; nProds = prods.length; ultimoRepaso = Date.now();
+    var lista = [], hoy = [], vistos = {}, i, p;
+    INI = 0; FIN = 0;
+    if (c) {
+      var of = null, ofs = window._ofertas || [];
+      for (i = 0; i < ofs.length; i++) { if (ofs[i] && ofs[i].campania_id === c.id) { of = ofs[i]; break; } }
+      if (of) {
+        INI = of.fecha_desde ? new Date(of.fecha_desde).getTime() : 0; FIN = of.fecha_hasta ? new Date(of.fecha_hasta).getTime() : 0;
+        // vista previa: se muestra como va a quedar en vivo, sin esperar la fecha de inicio
+        if (previa() && of.fecha_desde && INI > Date.now()) { of.fecha_desde = null; INI = 0; try { if (typeof applyFilters === 'function') applyFilters(); } catch (e) {} }
+      }
+      if (!previa()) { if (!of || !vigente(of)) return false; }                    // pausada, sin empezar o terminada
+      var ov = (window._ofertaCampaniaProductosOv || {})[c.id] || {};
+      for (var pid in ov) { if (!Object.prototype.hasOwnProperty.call(ov, pid)) continue;
+        p = prod(pid); if (!p || p.activo === false || p.oculto || !((p.stock_actual || 0) > 0) || !/^http/.test(p.imagen_url || '')) continue;
+        var antes = parseFloat(p.precio_min_ars) || 0, pu = parseFloat(ov[pid].precio_unico) || 0, dp = parseFloat(ov[pid].descuento_pct) || 0, ahora = 0;
+        if (pu > 0) ahora = pu; else if (dp > 0 && antes > 0) ahora = Math.round(antes * (1 - dp / 100));
+        if (!(ahora > 0)) continue;
+        lista.push({ id: Number(pid), antes: antes, ahora: ahora, o: parseInt(ov[pid].orden, 10) > 0 ? parseInt(ov[pid].orden, 10) : 9999 });
+      }
+      lista.sort(function(a, b){ return a.o - b.o || a.id - b.id; });
+    }
+    // ofertas de hoy: ofertas sueltas de un producto, vigentes, con etiqueta "Navidad"
+    try { var todas = window._ofertas || [];
+      for (i = 0; i < todas.length; i++) { var o = todas[i];
+        if (!o || o.campania_id || !o.producto_id || !vigente(o) || !/navid/i.test(o.etiqueta || '')) continue;
+        p = prod(o.producto_id); if (!p || p.activo === false || p.oculto || !((p.stock_actual || 0) > 0) || !/^http/.test(p.imagen_url || '')) continue;
+        var a2 = parseFloat(p.precio_min_ars) || 0, n2 = 0;
+        try { if (typeof calcP === 'function') { var r = calcP(p); if (r && r.oferta) { n2 = (r.oferta_tipo === 'precio_unico') ? (parseFloat(r.precio_unico) || r.pi) : r.pi; if (r.pi_orig) a2 = r.pi_orig; } } } catch (e) {}
+        if (!(n2 > 0)) { if (parseFloat(o.precio_unico) > 0) n2 = parseFloat(o.precio_unico); else if (parseFloat(o.descuento_pct) > 0 && a2 > 0) n2 = Math.round(a2 * (1 - parseFloat(o.descuento_pct) / 100)); }
+        if (!(n2 > 0) || vistos[o.producto_id]) continue; vistos[o.producto_id] = 1;
+        hoy.push({ id: Number(o.producto_id), antes: a2, ahora: n2, hasta: o.fecha_hasta ? new Date(o.fecha_hasta).getTime() : 0, hoy: true });
+      } } catch (e) {}
+    DEMO = false;
+    if (!lista.length && !hoy.length) {
+      if (!previa()) return false;
+      // vista previa sin productos cargados: 10 de EJEMPLO para ver el diseño (no se guardan ni se cobran así)
+      DEMO = true;
+      var cand = prods.filter(function(x){ return x.activo !== false && !x.oculto && (x.stock_actual || 0) > 0 && /^http/.test(x.imagen_url || '') && (parseFloat(x.precio_min_ars) || 0) > 20000; });
+      cand.sort(function(a, b){ return (b.stock_actual || 0) - (a.stock_actual || 0) || a.id - b.id; });
+      for (i = 0; i < cand.length && lista.length < 10; i += 3) { var l = parseFloat(cand[i].precio_min_ars) || 0; lista.push({ id: Number(cand[i].id), antes: l, ahora: Math.round(l * 0.8 / 500) * 500, o: lista.length + 1 }); }
+    }
+    var f = (c ? c.id : 'demo') + '|' + INI + '|' + FIN + '|' + lista.map(function(x){ return x.id + ':' + x.ahora; }).join(',') + '|' + hoy.map(function(x){ return x.id + ':' + x.ahora; }).join(',');
+    if (f !== firma) { firma = f; LIST = lista; HOY = hoy; }
+    return true;
+  }
+  // lo que va en el árbol: primero las de hoy, después la selección de la campaña (sin repetir)
+  function seleccion(){ var out = [], v = {}, i;
+    for (i = 0; i < HOY.length; i++) { if (!v[HOY[i].id]) { v[HOY[i].id] = 1; out.push(HOY[i]); } }
+    for (i = 0; i < LIST.length; i++) { if (!v[LIST[i].id]) { v[LIST[i].id] = 1; out.push(LIST[i]); } }
+    return out; }
+
+  // ── cuenta regresiva ────────────────────────────────────────────────────────────────────────
+  function cuenta(){
+    var ah = Date.now(), fin = 0, txt;
+    if (HOY.length) { for (var i = 0; i < HOY.length; i++) { if (HOY[i].hasta && (!fin || HOY[i].hasta < fin)) fin = HOY[i].hasta; } }
+    if (fin > ah) txt = 'Las ofertas de hoy terminan en';
+    else if (FIN > ah && FIN - ah < 3 * 864e5) { fin = FIN; txt = 'Las ofertas de Navidad terminan en'; }
+    else if (NAVIDAD > ah) { var d = Math.ceil((NAVIDAD - ah) / 864e5); return { txt: d === 1 ? 'Mañana es' : 'Faltan', val: d === 1 ? 'Navidad' : d + ' días', pos: d === 1 ? '' : 'para Navidad' }; }
+    else return { txt: '¡Feliz', val: 'Navidad!', pos: '' };
+    var r = fin - ah, h = Math.floor(r / 36e5), m = Math.floor(r % 36e5 / 6e4), s = Math.floor(r % 6e4 / 1e3);
+    return { txt: txt, val: pad(h) + ':' + pad(m) + ':' + pad(s), pos: '' };
+  }
+  function tic(){ if (!on) return; var c = cuenta(), xs = document.querySelectorAll('[data-xmcd]');
+    for (var i = 0; i < xs.length; i++) { var h = esc(c.txt) + ' <b>' + esc(c.val) + '</b>' + (c.pos ? ' ' + esc(c.pos) : ''); if (xs[i].__h !== h) { xs[i].__h = h; xs[i].innerHTML = h; } } }
+
+  // ── barra de pestañas: luces, bolitas colgando y la pestaña Navidad ─────────────────────────
+  function fila(){ return document.querySelector('.bmTabsFila'); }
+  function luces(){
+    var f = fila(); if (!f) return;
+    var l = $('xmLuces'); if (!l) { l = document.createElement('div'); l.id = 'xmLuces'; l.setAttribute('aria-hidden', 'true'); f.appendChild(l); anchoLuces = 0; }
+    var w = f.clientWidth || 0; if (!w || Math.abs(w - anchoLuces) < 30) return; anchoLuces = w;
+    var n = Math.ceil(w / 52) + 1, h = ''; for (var i = 0; i < n; i++) h += '<i style="left:' + (26 + i * 52) + 'px"></i>'; l.innerHTML = h;
+    var c = $('xmColgantes'); if (!c) { c = document.createElement('div'); c.id = 'xmColgantes'; c.setAttribute('aria-hidden', 'true'); f.appendChild(c);
+      var def = [[16, 74, 44, 'rojo', 0, 4.8, 0, 'iz'], [70, 32, 32, 'oro', 3, 4.1, -1.2, 'iz'], [116, 96, 38, 'verde', 1, 5.3, -2.1, 'iz'],
+                 [-60, 62, 44, 'verde', 2, 4.6, -.8, ''], [-108, 112, 36, 'blanco', 0, 5.1, -1.9, ''], [-152, 40, 32, 'rojo', 3, 4.3, -2.6, '']], hh = '';
+      for (var k = 0; k < def.length; k++) { var d = def[k];
+        hh += '<div class="xm-cg ' + d[7] + '" style="' + (d[0] >= 0 ? 'left:' + d[0] + 'px' : 'right:' + (-d[0] - d[2]) + 'px') + ';--h:' + d[1] + 'px;--w:' + d[2] + 'px;--t:' + d[5] + 's;--d:' + d[6] + 's">' + A.bolita(d[3], d[4]) + '</div>'; }
+      c.innerHTML = hh; }
+  }
+  var TAB_AR = '<svg class="xm-tab-ar" viewBox="0 0 40 46" aria-hidden="true"><path d="M20 6 L30 20 H25 L34 32 H26 L36 42 H4 L14 32 H6 L15 20 H10 Z" fill="#2fd27f" stroke="#1d1a3a" stroke-width="2.4" stroke-linejoin="round"/><rect x="17" y="42" width="6" height="4" fill="#8a5a33"/><path class="e" d="M20 0 L21.8 4.6 L26.6 5 L23 8.2 L24.2 13 L20 10.4 L15.8 13 L17 8.2 L13.4 5 L18.2 4.6 Z" fill="#ffd866" stroke="#1d1a3a" stroke-width="1.4" stroke-linejoin="round"/><circle cx="16" cy="26" r="2" fill="#ff3b4b"/><circle cx="24" cy="34" r="2" fill="#ffd866"/><circle cx="14" cy="37" r="2" fill="#6fc3ff"/></svg>';
+  function tabEl(){ try { var ts = document.querySelectorAll('.tabs .tab'); for (var i = 0; i < ts.length; i++) { if (new RegExp('switchTab\\([\'"]' + SLUG + '[\'"]').test(ts[i].getAttribute('onclick') || '')) return ts[i]; } } catch (e) {} return null; }
+  function tabNav(){ var t = tabEl(); if (!t) return null;
+    if (!t.classList.contains('xmTab')) { t.classList.remove('catTabPulse'); t.classList.add('tab-camp', 'xmTab'); t.removeAttribute('style'); t.innerHTML = TAB_AR + '<span>Navidad</span>'; }
+    // el fondo va en línea y con !important: le gana a los colores que el catálogo le pone a cada pestaña
+    var act = t.classList.contains('act'), fondo = act ? 'linear-gradient(180deg,#1fa468,#0f6b43)' : 'linear-gradient(180deg,#ee2b3a,#c4101f)';
+    if (t.__xmf !== fondo) { t.__xmf = fondo; t.style.setProperty('background', fondo, 'important'); t.style.setProperty('color', '#fff', 'important');
+      t.style.setProperty('border', '1.5px solid #1d1a3a', 'important'); t.style.setProperty('box-shadow', '1.5px 2px 0 #1d1a3a', 'important'); }
+    return t; }
+  function irNavidad(){ var t = tabNav(); if (t) { t.click(); try { window.scrollTo(0, 0); } catch (e) {} } }
+  // quien tenía el catálogo abierto desde antes no tiene cargada la pestaña: se la trae sin recargar
+  var _pestT = 0;
+  function traerPestana(){ try {
+    if (typeof apiGet !== 'function' || typeof pestanasCatalogo === 'undefined') return;
+    if (pestanasCatalogo.some(function(t){ return t && t.slug === SLUG; })) return;
+    var ah = Date.now(); if (ah - _pestT < 20000) return; _pestT = ah;
+    apiGet('pestanas_catalogo', 'select=*&slug=eq.' + SLUG + '&activa=is.true').then(function(r){
+      if (Array.isArray(r) && r[0] && !pestanasCatalogo.some(function(t){ return t.id === r[0].id; })) {
+        pestanasCatalogo.push(r[0]); pestanasCatalogo.sort(function(a, b){ return (parseInt(a.orden, 10) || 0) - (parseInt(b.orden, 10) || 0); });
+        try { if (typeof buildTabs === 'function') buildTabs(); } catch (e) {} } }).catch(function(){});
+  } catch (e) {} }
+
+  // ── cielo: nieve y el trineo ────────────────────────────────────────────────────────────────
+  function cielo(){
+    if ($('xmCielo')) return;
+    var c = document.createElement('div'); c.id = 'xmCielo'; c.setAttribute('aria-hidden', 'true');
+    var n = movil() ? 14 : 28, h = '', sem = 7;
+    function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
+    for (var i = 0; i < n; i++) { var copo = i % 4 === 0, s = copo ? 14 + az() * 10 : 4 + az() * 6;
+      h += '<div class="xm-nv' + (copo ? '' : ' p') + '" style="--x:' + (az() * 100).toFixed(1) + 'vw;--s:' + s.toFixed(1) + 'px;--o:' + (0.55 + az() * 0.4).toFixed(2) + ';--t:' + (11 + az() * 12).toFixed(1) + 's;--d:-' + (az() * 20).toFixed(1) + 's;--dx:' + ((az() - 0.5) * 16).toFixed(1) + 'vw">' + (copo ? A.copo() : '') + '</div>'; }
+    h += '<div id="xmVuelo">' + A.vuelo() + '</div>';
+    c.innerHTML = h; document.body.appendChild(c);
+  }
+
+  // ── tarjetas de oferta (inicio) ─────────────────────────────────────────────────────────────
+  function ofHTML(it){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora);
+    return '<button type="button" class="xm-of" data-xmid="' + it.id + '">' + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '')
+      + '<span class="im"><img loading="lazy" decoding="async" src="' + esc(foto(p)) + '" alt=""></span>'
+      + '<span class="bd">' + (n.marca ? '<span class="br">' + esc(n.marca) + '</span>' : '') + '<span class="nm">' + esc(n.nombre) + '</span>'
+      + '<span class="px">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span></span></button>'; }
+
+  // ── inicio navideño ─────────────────────────────────────────────────────────────────────────
+  function portada(){
+    var hf = $('hbFoto'), hw = $('hbWrap'); if (!hf || !hw) return;
+    if (!$('xmPortada')) {
+      var d = document.createElement('div'); d.id = 'xmPortada'; d.setAttribute('aria-hidden', 'true');
+      var h = '', bk = [[8, 18, 150, '#ff5a67', 0], [22, 62, 110, '#ffd866', -1.4], [41, 12, 90, '#6fd4a0', -2.6], [63, 22, 130, '#ffd866', -.7], [80, 58, 160, '#ff5a67', -3.1], [92, 14, 100, '#6fc3ff', -1.9], [50, 70, 120, '#6fd4a0', -2.2]];
+      for (var i = 0; i < bk.length; i++) h += '<i class="xm-bokeh" style="left:' + bk[i][0] + '%;top:' + bk[i][1] + '%;width:' + bk[i][2] + 'px;height:' + bk[i][2] + 'px;margin:-' + (bk[i][2] / 2) + 'px;--c:' + bk[i][3] + ';--d:' + bk[i][4] + 's"></i>';
+      var es = [[14, 30, 12, 2.2, 0], [30, 14, 8, 3, -.8], [72, 12, 10, 2.6, -1.5], [88, 34, 14, 2, -.4], [58, 8, 7, 3.2, -2], [6, 58, 9, 2.8, -1.1], [95, 62, 8, 2.4, -1.8]];
+      for (i = 0; i < es.length; i++) h += '<i class="xm-est" style="left:' + es[i][0] + '%;top:' + es[i][1] + '%;--s:' + es[i][2] + 'px;--t:' + es[i][3] + 's;--d:' + es[i][4] + 's">' + A.destello(i % 2 ? '#fff' : '#ffe08a') + '</i>';
+      function rama(l){ return '<div class="xm-rama ' + l + '">' + A.rama()
+        + '<div class="xm-rb" style="left:22%;top:38%;--h:26px">' + A.bolita('rojo', 0) + '</div><div class="xm-rb" style="left:48%;top:52%;--h:38px;animation-delay:-1.3s">' + A.bolita('oro', 3) + '</div><div class="xm-rb" style="left:72%;top:66%;--h:20px;animation-delay:-2.2s">' + A.bolita('blanco', 2) + '</div></div>'; }
+      h += rama('i') + rama('d');
+      h += '<svg class="xm-monte" viewBox="0 0 1440 118" preserveAspectRatio="none"><path d="M0 118 V62 Q180 8 420 46 Q620 78 800 40 Q1040 -8 1250 44 Q1360 70 1440 50 V118 Z" fill="#dcefe6" opacity=".55"/><path d="M0 118 V84 Q220 34 470 72 Q700 106 930 66 Q1180 24 1440 78 V118 Z" fill="var(--bg-body,#faf8f4)"/></svg>';
+      d.innerHTML = h; hf.appendChild(d);
+    }
+    var m2 = hw.querySelector('.hb-marca .m2'); if (m2 && !$('xmGorroLogo')) { var g = document.createElement('span'); g.id = 'xmGorroLogo'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = A.gorro(); m2.appendChild(g); }
+    var marca = hw.querySelector('.hb-marca');
+    if (marca && !$('xmKicker')) { var k = document.createElement('div'); k.id = 'xmKicker'; k.innerHTML = '<span>Navidad en Belle <b data-xmcd-corto="1"></b></span>'; marca.parentNode.insertBefore(k, marca); }
+    var kb = document.querySelector('#xmKicker b'); if (kb) { var c = cuenta(), t = (c.txt === 'Faltan' ? c.val + ' ' + c.pos : (HOY.length ? 'ofertas nuevas hoy' : 'ofertas todos los días')); if (kb.textContent !== t) kb.textContent = t; }
+    // nieve sobre las tarjetas de categorías
+    var rs = hw.querySelectorAll('.hb-rect:not([data-xmn])'); for (var q = 0; q < rs.length; q++) { rs[q].setAttribute('data-xmn', '1'); var sn = document.createElement('i'); sn.className = 'xm-rn'; sn.setAttribute('aria-hidden', 'true'); rs[q].appendChild(sn); }
+    promo();
+  }
+  function promo(){
+    var hw = $('hbWrap'), rects = $('hbRects'); if (!hw || !rects) return;
+    var sel = seleccion().slice(0, 3), f = firma + '|' + sel.length + '|' + (movil() ? 'm' : 'p');
+    var pr = $('xmPromo');
+    if (!sel.length) { if (pr && pr.parentNode) pr.parentNode.removeChild(pr); firmaPromo = ''; return; }
+    if (pr && f === firmaPromo) { if (pr.nextElementSibling !== rects) rects.parentNode.insertBefore(pr, rects); return; }
+    firmaPromo = f;
+    if (!pr) { pr = document.createElement('section'); pr.id = 'xmPromo'; pr.setAttribute('aria-label', 'Ofertas de Navidad'); }
+    var tiles = ''; for (var i = 0; i < sel.length; i++) tiles += ofHTML(sel[i]);
+    pr.innerHTML = '<div class="xm-duende" style="--d:-2s">' + A.duende('verde') + '</div>'
+      + '<div class="xm-casca" style="--d:-1s">' + A.cascanueces('verde') + '</div>'
+      + '<div class="xm-pm"><div class="xm-pm-nieve"></div><div class="xm-casca xm-casca-m" style="--d:-1s">' + A.cascanueces('verde') + '</div>'
+      + '<div class="xm-pm-tx"><span class="xm-pm-k">' + (HOY.length ? 'Ofertas de hoy' : 'Todos los días, ofertas nuevas') + '</span>'
+      + '<h2>Ofertas de <em>Navidad</em></h2>'
+      + '<p class="xm-pm-p">Elegí tu regalo del árbol: perfumes originales con precio especial de Navidad.</p>'
+      + '<span class="xm-pm-cd" data-xmcd="1"></span>'
+      + '<button type="button" class="xm-btn" id="xmIrArbol">Ver el árbol de ofertas <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>'
+      + '<div class="xm-pm-ofs">' + tiles + '</div></div>';
+    rects.parentNode.insertBefore(pr, rects);
+    var b = $('xmIrArbol'); if (b) b.onclick = irNavidad;
+    tic();
+  }
+
+  // ── pestaña Navidad: el árbol ───────────────────────────────────────────────────────────────
+  function copaSVG(W, H, m){
+    var cx = W / 2, n = m ? 6 : 4, out = '', defs = '', k;
+    var tonos = [['#0c4a33', '#16774f'], ['#0e5239', '#1a8659'], ['#0c4a33', '#178152'], ['#0f5a3e', '#1d9160'], ['#0c4a33', '#17804f'], ['#10603f', '#1f9a63']];
+    function tier(k){
+      var yb = m ? H * (0.2 + 0.16 * k) : H * (0.34 + 0.22 * k), hw = m ? W * (0.56 + 0.085 * k) : W * (0.3 + 0.105 * k), yt = yb - H * (m ? 0.4 : 0.62);
+      var lob = Math.max(4, Math.round(hw * 2 / (m ? 112 : 150))), paso = hw * 2 / lob, drop = m ? 26 : 34, i;
+      function base(x){ var u = (x - cx) / hw; return yb - (m ? 20 : 34) * u * u; }
+      var d = 'M' + (cx - hw).toFixed(1) + ' ' + base(cx - hw).toFixed(1) + ' Q' + (cx - hw * 0.55).toFixed(1) + ' ' + (yb - (yb - yt) * 0.42).toFixed(1) + ' ' + (cx - hw * 0.1).toFixed(1) + ' ' + yt.toFixed(1)
+        + ' L' + (cx + hw * 0.1).toFixed(1) + ' ' + yt.toFixed(1) + ' Q' + (cx + hw * 0.55).toFixed(1) + ' ' + (yb - (yb - yt) * 0.42).toFixed(1) + ' ' + (cx + hw).toFixed(1) + ' ' + base(cx + hw).toFixed(1);
+      var brillo = '', puntas = [];
+      for (i = 0; i < lob; i++) { var x1 = cx + hw - (i + 0.5) * paso, x2 = cx + hw - (i + 1) * paso;
+        d += ' Q' + x1.toFixed(1) + ' ' + (base(x1) + drop).toFixed(1) + ' ' + x2.toFixed(1) + ' ' + base(x2).toFixed(1);
+        puntas.push([x1, base(x1) + drop * 0.5]);
+        brillo += 'M' + (x1 + paso * 0.3).toFixed(1) + ' ' + (base(x1 + paso * 0.3) - 6).toFixed(1) + ' Q' + x1.toFixed(1) + ' ' + (base(x1) + drop - 16).toFixed(1) + ' ' + (x1 - paso * 0.3).toFixed(1) + ' ' + (base(x1 - paso * 0.3) - 6).toFixed(1) + ' '; }
+      d += ' Z';
+      return { d: d, brillo: brillo, puntas: puntas, yb: yb, hw: hw };
+    }
+    var ts = []; for (k = 0; k < n; k++) ts.push(tier(k));
+    for (k = n - 1; k >= 0; k--) {
+      defs += '<linearGradient id="xmT' + k + '" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="' + tonos[k % 6][0] + '"/><stop offset="1" stop-color="' + tonos[k % 6][1] + '"/></linearGradient><clipPath id="xmTc' + k + '"><path d="' + ts[k].d + '"/></clipPath>';
+      out += '<path d="' + ts[k].d + '" fill="url(#xmT' + k + ')" stroke="#1d1a3a" stroke-width="3" stroke-linejoin="round"/>';
+      out += '<path d="' + ts[k].brillo + '" fill="none" stroke="#5fd9a0" stroke-width="3" stroke-linecap="round" opacity=".42"/>';
+      if (k > 0) out += '<g clip-path="url(#xmTc' + k + ')"><path d="' + ts[k - 1].d + '" transform="translate(0 ' + (m ? 18 : 26) + ')" fill="#04170f" opacity=".42"/></g>';
+    }
+    return { svg: '<svg class="xm-copa" width="' + W + '" height="' + (H + 60) + '" viewBox="0 0 ' + W + ' ' + (H + 60) + '" aria-hidden="true"><defs>' + defs + '</defs>' + out + '</svg>', tiers: ts };
+  }
+  var POS_PC = [[14, 372], [27, 250], [50, 404], [73, 250], [86, 372]], POS_M = [[27, 268], [73, 420], [27, 624], [73, 776], [50, 968]];
+  function pbHTML(it, i, pos, m){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora);
+    return '<button type="button" class="xm-pb c' + (i % 5) + '" data-xmid="' + it.id + '" style="left:' + pos[0] + '%;top:' + pos[1] + 'px;--t:' + (4.6 + (i % 3) * 0.5) + 's;--d:-' + (i * 0.9) + 's" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
+      + '<span class="hilo"></span><span class="tapa"></span>' + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '')
+      + '<span class="esf"><span class="in"><img loading="lazy" decoding="async" src="' + esc(foto(p)) + '" alt=""></span></span>'
+      + '<span class="eti"><span class="nm">' + esc(n.nombre) + '</span><span class="px">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span></span></button>'; }
+  var MONO_C = ['#f2b93b', '#d81e2c', '#d81e2c', '#178a55', '#f2b93b'];   // color del moño de cada regalo
+  function prHTML(it, i){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora);
+    return '<button type="button" class="xm-pr g' + (i % 5) + '" data-xmid="' + it.id + '" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
+      + '<span class="mono">' + A.mono(MONO_C[i % 5]) + '</span><span class="tapa"></span>'
+      + '<span class="caja">' + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '') + '<span class="vent"><img loading="lazy" decoding="async" src="' + esc(foto(p)) + '" alt=""></span>'
+      + '<span class="inf"><span class="nm">' + esc(n.nombre) + '</span><span class="px">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span></span></span></button>'; }
+  function escena(){
+    var lc = $('listContainer'); if (!lc || !lc.parentNode) return;
+    var sel = seleccion(), bolas = sel.slice(0, 5), regalos = sel.slice(5, 10), m = movil(), W = document.documentElement.clientWidth || window.innerWidth || 1200;
+    var f = firma + '|' + W + '|' + (m ? 'm' : 'p');
+    var es = $('xmEscena');
+    if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; return; }
+    firmaEscena = f;
+    if (!es) { es = document.createElement('section'); es.id = 'xmEscena'; es.setAttribute('aria-label', 'Árbol de ofertas de Navidad'); lc.parentNode.insertBefore(es, lc); }
+    var pos = m ? POS_M : POS_PC, H = m ? 1250 : 760, i;
+    if (bolas.length < 5) { var ult = pos[Math.max(0, bolas.length - 1)][1]; H = Math.max(m ? 560 : 640, ult + (m ? 290 : 330)); }
+    var copa = copaSVG(W, H, m);
+    var tw = m ? 96 : 150, th = m ? 150 : 190;
+    var filas = m ? Math.ceil(regalos.length / 2) : (regalos.length ? 1 : 0), altoReg = m ? filas * 318 + 10 : (regalos.length ? 372 : 0);
+    var total = H + (regalos.length ? altoReg + (m ? 110 : 96) : 150);
+    var h = '<div class="xm-fondo-est">';
+    var sem = 3; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
+    for (i = 0; i < 26; i++) h += '<i style="left:' + (az() * 100).toFixed(1) + '%;top:' + (az() * 100).toFixed(1) + '%;--t:' + (2 + az() * 3).toFixed(1) + 's;--d:-' + (az() * 4).toFixed(1) + 's"></i>';
+    h += '</div>';
+    h += '<div class="xm-tronco" style="top:' + (H - 34) + 'px;width:' + tw + 'px;height:' + (th + 40) + 'px"></div>';
+    h += copa.svg;
+    // luces del árbol: una guirnalda por piso, colgando entre las puntas
+    var col = ['#ff3b4b', '#ffc83a', '#6fc3ff', '#ff8ad1', '#fff3c4'], nl = 0;
+    for (var k = (m ? 1 : 0); k < copa.tiers.length; k++) { var t = copa.tiers[k], x0 = Math.max(-20, W / 2 - t.hw * 0.9), x1 = Math.min(W + 20, W / 2 + t.hw * 0.9), y0 = t.yb - (m ? 92 : 120), cmb = m ? 56 : 84, paso = m ? 46 : 58, cnt = Math.max(4, Math.round((x1 - x0) / paso));
+      for (var j = 0; j <= cnt; j++) { var u = j / cnt, x = x0 + (x1 - x0) * u, y = y0 + cmb * 4 * u * (1 - u) - (m ? 14 : 24) * Math.pow(2 * u - 1, 2);
+        if (x < -6 || x > W + 6) continue;
+        h += '<i class="xm-luzar" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--c:' + col[nl % 5] + ';--d:-' + ((nl % 4) * 0.55).toFixed(2) + 's"></i>'; nl++; } }
+    // adornos chicos en las puntas (lejos de las bolitas con producto)
+    var ad = ['rojo', 'oro', 'blanco', 'rojo', 'oro'], na = 0;
+    for (k = 0; k < copa.tiers.length; k++) { var pu = copa.tiers[k].puntas;
+      for (j = 0; j < pu.length; j++) { var px = pu[j][0], py = pu[j][1]; if (px < 24 || px > W - 24 || (j + k) % 2) continue;
+        var lejos = true; for (i = 0; i < bolas.length; i++) { var bx = pos[i][0] / 100 * W, by = pos[i][1]; if (Math.abs(px - bx) < (m ? 92 : 124) && py > by - 40 && py < by + (m ? 300 : 340)) lejos = false; }
+        if (Math.abs(px - W / 2) < Math.min(300, W * 0.46) && py < (m ? 250 : 240)) lejos = false;       // debajo del cartel
+        if (!lejos) continue;
+        var tipo = na % 5 === 4 ? 'b' : (na % 7 === 3 ? 'e' : 'o');
+        h += '<div class="xm-ador" style="left:' + px.toFixed(0) + 'px;top:' + (py - 6).toFixed(0) + 'px;--w:' + (tipo === 'o' ? (m ? 28 : 36) : (m ? 24 : 30)) + 'px;--t:' + (3.8 + (na % 4) * 0.5) + 's;--d:-' + (na * 0.7).toFixed(1) + 's">'
+          + (tipo === 'b' ? A.baston() : tipo === 'e' ? A.estrella() : A.bolita(ad[na % 5], na % 4)) + '</div>'; na++; } }
+    // cartel
+    h += '<div id="xmCartel"><div class="xm-duende" style="left:50%;margin-left:-55px;bottom:calc(100% - 100px);--w:110px;--d:-3s">' + A.duende('rojo') + '</div>'
+      + '<div class="xm-ct-sogas" style="height:' + (m ? 86 : 96) + 'px"><i></i><i></i></div>'
+      + '<div class="xm-ct"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2>'
+      + '<p>Tocá una bolita o un regalo para verlo. <span data-xmcd="1"></span></p></div></div>';
+    for (i = 0; i < bolas.length; i++) h += pbHTML(bolas[i], i, pos[i], m);
+    h += '<svg class="xm-piso" style="height:' + (m ? 170 : 190) + 'px" viewBox="0 0 1440 190" preserveAspectRatio="none" aria-hidden="true"><path d="M0 190 V70 Q200 10 480 52 Q720 92 960 46 Q1220 0 1440 60 V190 Z" fill="#e4f1ea"/><path d="M0 190 V112 Q260 56 560 98 Q800 132 1040 90 Q1260 54 1440 104 V190 Z" fill="var(--bg-body,#faf8f4)"/></svg>';
+    if (regalos.length) { h += '<div id="xmRegalos" style="top:' + (H + (m ? 62 : 34)) + 'px">'; for (i = 0; i < regalos.length; i++) h += prHTML(regalos[i], i); h += '</div>'; }
+    if (!m && W >= 1180) { h += '<div class="xm-casca" style="left:' + Math.max(8, W * 0.035) + 'px;bottom:44px;--w:124px">' + A.cascanueces('rojo') + '</div><div class="xm-casca" style="right:' + Math.max(8, W * 0.035) + 'px;bottom:44px;--w:124px;--d:-1.7s">' + A.cascanueces('verde') + '</div>'; }
+    else if (m && regalos.length % 2 === 1) { h += '<div class="xm-casca" style="left:5%;bottom:70px;--w:70px">' + A.cascanueces('rojo') + '</div><div class="xm-casca" style="right:5%;bottom:70px;--w:70px;--d:-1.7s">' + A.cascanueces('verde') + '</div>'; }
+    else if (m) { h += '<div class="xm-casca" style="left:6%;top:' + (H - 96) + 'px;--w:58px">' + A.cascanueces('rojo') + '</div><div class="xm-casca" style="right:6%;top:' + (H - 96) + 'px;--w:58px;--d:-1.7s">' + A.cascanueces('verde') + '</div>'; }
+    es.style.height = total + 'px'; es.innerHTML = h;
+    var cab = $('xmListaCab'); if (!cab) { cab = document.createElement('div'); cab.id = 'xmListaCab'; lc.parentNode.insertBefore(cab, lc); }
+    cab.style.display = '';
+    cab.innerHTML = '<h3>Todas las ofertas de Navidad</h3><p>Los mismos precios del árbol, en lista. Sumá lo que quieras a tu pedido.</p>';
+    if (es.nextElementSibling !== cab) lc.parentNode.insertBefore(cab, lc);
+    tic();
+  }
+  // tira arriba de las listas de las otras pestañas: lleva al árbol
+  function tira(){ var lc = $('listContainer'), t = $('xmTira');
+    var va = !enInicio() && !enTab(SLUG) && lc && lc.parentNode && lc.offsetParent !== null && seleccion().length > 0;
+    if (!va) { if (t && t.parentNode) t.parentNode.removeChild(t); return; }
+    if (!t) { t = document.createElement('button'); t.type = 'button'; t.id = 'xmTira';
+      t.innerHTML = '<span class="xm-duende" style="--w:74px;--d:-1s">' + A.duende('rojo') + '</span><span class="tx"><b>Ofertas de Navidad</b><i data-xmcd="1"></i></span><span class="ir">Ver el árbol <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>';
+      t.onclick = irNavidad; }
+    if (t.nextElementSibling !== lc) { lc.parentNode.insertBefore(t, lc); tic(); } }
+  function ocultarEscena(){ var es = $('xmEscena'); if (es && es.style.display !== 'none') es.style.display = 'none'; var cab = $('xmListaCab'); if (cab && cab.style.display !== 'none') cab.style.display = 'none'; }
+
+  // ── ficha rápida ────────────────────────────────────────────────────────────────────────────
+  function itemDe(id){ var s = seleccion(); for (var i = 0; i < s.length; i++) { if (s[i].id === Number(id)) return s[i]; } return null; }
+  function cerrarFicha(){ var f = $('xmFicha'); if (f && f.parentNode) f.parentNode.removeChild(f); }
+  function ficha(id){
+    var it = itemDe(id), p = prod(id); if (!it || !p) return; cerrarFicha();
+    var n = nombre(p), d = pct(it.antes, it.ahora), q = 1, max = Math.max(1, p.stock_actual || 1);
+    var v = document.createElement('div'); v.id = 'xmFicha'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', n.nombre);
+    var chips = ''; for (var i = 0; i < n.chips.length && i < 3; i++) chips += '<span>' + esc(n.chips[i]) + '</span>';
+    v.innerHTML = '<div class="xm-fi"><button type="button" class="xm-fi-x" aria-label="Cerrar">&times;</button>'
+      + '<div class="xm-fi-im">' + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '') + '<img src="' + esc(foto(p)) + '" alt=""></div>'
+      + '<span class="xm-fi-k">' + (it.hoy ? 'Oferta de hoy' : 'Oferta de Navidad') + '</span>'
+      + (n.marca ? '<div class="xm-fi-br">' + esc(n.marca) + '</div>' : '') + '<h3>' + esc(n.nombre) + '</h3>' + (chips ? '<div class="xm-fi-tg">' + chips + '</div>' : '')
+      + '<div class="xm-fi-px">' + (it.antes > it.ahora ? '<div class="a">Precio de lista<s>' + plata(it.antes) + '</s></div>' : '') + '<div class="n">Precio de Navidad<b>' + plata(it.ahora) + '</b></div></div>'
+      + '<div class="xm-fi-ac"><div class="xm-fi-q"><button type="button" data-q="-1" aria-label="Menos">&minus;</button><span id="xmFiQ">1</span><button type="button" data-q="1" aria-label="Más">+</button></div>'
+      + '<button type="button" class="xm-btn" id="xmFiAdd">Agregar a mi pedido</button></div>'
+      + '<div class="xm-fi-pie">100% original · Pagás al recibir · <a id="xmFiVer">Ver en la lista</a></div></div>';
+    document.body.appendChild(v);
+    v.addEventListener('click', function(ev){ var t = ev.target;
+      if (t === v || (t.className && String(t.className).indexOf('xm-fi-x') >= 0)) { cerrarFicha(); return; }
+      var dq = t.getAttribute && t.getAttribute('data-q'); if (dq) { q = Math.min(max, Math.max(1, q + parseInt(dq, 10))); var s = $('xmFiQ'); if (s) s.textContent = q; } });
+    $('xmFiAdd').onclick = function(){
+      if (DEMO) { try { showToast('Vista previa: todavía no hay ofertas de Navidad cargadas'); } catch (e) {} return; }
+      try { if (typeof cstate === 'undefined' || typeof addCart !== 'function') return; var st = cstate[it.id] || {}; st.qty = q; cstate[it.id] = st; addCart(it.id); } catch (e) {}
+      cerrarFicha(); };
+    $('xmFiVer').onclick = function(){ cerrarFicha(); try { if (!enTab(SLUG)) irNavidad(); setTimeout(function(){ try { if (typeof scrollToProduct === 'function') scrollToProduct(it.id); } catch (e) {} }, enTab(SLUG) ? 60 : 700); } catch (e) {} };
+  }
+  document.addEventListener('click', function(ev){ if (!on) return; var t = ev.target;
+    while (t && t !== document.body) { if (t.getAttribute && t.getAttribute('data-xmid')) { ev.preventDefault(); ficha(t.getAttribute('data-xmid')); return; } t = t.parentNode; } });
+  document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape') cerrarFicha(); });
+
+  // ── tarjetas del catálogo que están en oferta de Navidad ────────────────────────────────────
+  function marcar(){ try { var lc = $('listContainer'); if (!lc) return; var mapa = {}, s = seleccion(), i; for (i = 0; i < s.length; i++) mapa[s[i].id] = 1;
+    var cs = lc.querySelectorAll('.card:not([data-xmv="' + firma.length + '"])');
+    for (i = 0; i < cs.length; i++) { var mm = (cs[i].id || '').match(/card_(\d+)/); cs[i].setAttribute('data-xmv', firma.length); if (mm && mapa[Number(mm[1])] && !DEMO) cs[i].setAttribute('data-xm', '1'); else cs[i].removeAttribute('data-xm'); } } catch (e) {} }
+
+  // ── aviso de vista previa ───────────────────────────────────────────────────────────────────
+  function avisoPrevia(){ if (!previa() || $('xmPrevia') || window.__xmPreviaCerrada) return; var c = camp(), viva = c && c.activa !== false && !DEMO;
+    var d = document.createElement('div'); d.id = 'xmPrevia';
+    d.innerHTML = '<b>Vista previa de Navidad</b> · ' + (DEMO ? 'productos y precios de EJEMPLO (tocá para cerrar).' : (viva ? 'la campaña ya está al aire.' : 'así la van a ver los clientes cuando la actives.'));
+    d.onclick = function(){ window.__xmPreviaCerrada = 1; if (d.parentNode) d.parentNode.removeChild(d); }; document.body.appendChild(d); }
+
+  // ── prender / apagar ────────────────────────────────────────────────────────────────────────
+  var _rec = '';
+  function recordar(si){ try { if (previa()) return; var v = si ? String(FIN > Date.now() ? FIN : NAVIDAD + 864e5) : '';
+    if (v === _rec) return; _rec = v; if (si) localStorage.setItem('belle_xm_hasta', v); else localStorage.removeItem('belle_xm_hasta'); } catch (e) {} }
+  function apagar(){ try {
+    recordar(false); document.documentElement.classList.remove('xm-pre');
+    document.documentElement.classList.remove('xm'); document.body.removeAttribute('data-xmtab'); document.body.removeAttribute('data-xmdemo');
+    var ids = ['xmLuces', 'xmColgantes', 'xmCielo', 'xmPortada', 'xmGorroLogo', 'xmKicker', 'xmPromo', 'xmEscena', 'xmListaCab', 'xmFicha', 'xmPrevia', 'xmTira'];
+    for (var i = 0; i < ids.length; i++) { var e = $(ids[i]); if (e && e.parentNode) e.parentNode.removeChild(e); }
+    var t = document.querySelector('.tabs .tab.xmTab'); if (t) { t.classList.remove('xmTab'); t.removeAttribute('style'); t.__xmf = ''; t.textContent = 'Navidad'; }
+    var rn = document.querySelectorAll('.hb-rect[data-xmn]'); for (i = 0; i < rn.length; i++) { rn[i].removeAttribute('data-xmn'); var x = rn[i].querySelector('.xm-rn'); if (x) rn[i].removeChild(x); }
+    var cs = document.querySelectorAll('#listContainer .card[data-xmv]'); for (i = 0; i < cs.length; i++) { cs[i].removeAttribute('data-xmv'); cs[i].removeAttribute('data-xm'); }
+    anchoLuces = 0; firmaEscena = ''; firmaPromo = ''; firma = '';
+  } catch (e) {} }
+  // terminó con el catálogo abierto: si el cliente estaba parado en la pestaña, vuelve al inicio
+  function termino(){ try { if (enTab(SLUG) && typeof switchTab === 'function') { var ts = document.querySelectorAll('.tabs .tab'), ini = null;
+    for (var i = 0; i < ts.length; i++) { if (/switchTab\(['"]inicio['"]/.test(ts[i].getAttribute('onclick') || '')) ini = ts[i]; }
+    if (ini) ini.click(); try { window.scrollTo(0, 0); } catch (e2) {} } } catch (e) {} }
+  function asegurar(){
+    try {
+      if (!sync()) { if (on) { on = false; apagar(); if (fue) termino(); }
+        else if ((window.allProds || []).length && Array.isArray(window._ofertaCampaniasTodas)) { recordar(false); document.documentElement.classList.remove('xm-pre'); }   // la base dice que no está al aire
+        return; }
+      if (!on) { on = true; fue = true; document.documentElement.classList.add('xm'); }
+      recordar(true);
+      luces(); cielo(); avisoPrevia();
+      var t = tabNav(); if (!t) traerPestana();
+      var enNav = enTab(SLUG);
+      document.body.setAttribute('data-xmtab', enNav ? '1' : '0');
+      if (DEMO) document.body.setAttribute('data-xmdemo', '1'); else document.body.removeAttribute('data-xmdemo');
+      if (enInicio() && $('homePage')) portada();
+      if (enNav) escena(); else ocultarEscena();
+      tira();
+      marcar();
+    } catch (e) { try { console.error('[navidad]', e); } catch (e2) {} }
+  }
+  // al cambiar de pestaña o al rearmar la barra se acomoda en el momento (sin esperar el repaso)
+  try { if (typeof switchTab === 'function') { var _st = switchTab; switchTab = function(){ var r = _st.apply(this, arguments); try { if (on) asegurar(); } catch (e) {} return r; }; window.switchTab = switchTab; } } catch (e) {}
+  try { if (typeof buildTabs === 'function') { var _bt = buildTabs; buildTabs = function(){ var r = _bt.apply(this, arguments); try { if (on) tabNav(); } catch (e) {} return r; }; window.buildTabs = buildTabs; } } catch (e) {}
+  // en la pestaña Navidad se muestra solo lo que hay
+  try { if (typeof getTabProds === 'function') { var _gtp = getTabProds; getTabProds = function(){ var r = _gtp.apply(this, arguments);
+    try { if (on && enTab(SLUG) && r && r.filter) { var out = r.filter(function(p){ return (p.stock_actual || 0) > 0; }), ya = {}, i, hp;
+      for (i = 0; i < out.length; i++) ya[out[i].id] = 1;
+      for (i = HOY.length - 1; i >= 0; i--) { hp = prod(HOY[i].id); if (hp && !ya[hp.id]) { out.unshift(hp); ya[hp.id] = 1; } }      // las de hoy van primero
+      return out; } } catch (e) {} return r; }; window.getTabProds = getTabProds; } } catch (e) {}
+  var _rz = 0; window.addEventListener('resize', function(){ clearTimeout(_rz); _rz = setTimeout(function(){ if (on) asegurar(); }, 180); });
+  setInterval(asegurar, 700); setInterval(tic, 1000); setTimeout(asegurar, 60);
+  window.XM = { ficha: ficha, apagar: apagar, estado: function(){ return { on: on, demo: DEMO, lista: LIST.length, hoy: HOY.length, ini: INI, fin: FIN }; } };
+})();
