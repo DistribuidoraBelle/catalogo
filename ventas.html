@@ -4689,12 +4689,29 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
     pedidoData.estado_envio="en_preparacion";
   }
 
+  // 2026-12-05: crear el pedido + apartar la mercadería en UNA llamada (antes: el pedido y después 2 escrituras por producto)
+  var _unPaso=!!window._COBRO_ATOMICO, _altaProm;
+  if(_unPaso){
+    var _idn=_altaIdent('cliente|'+clienteId+'|'+accion+'|'+JSON.stringify(items), nroOrden);
+    nroOrden=_idn.nro; pedidoData.nro_orden=nroOrden;
+    var _aj=[], _mv=[];
+    items.forEach(function(it){
+      var _pid=parseInt(it.producto_id,10), _u=it.qty*(it.cajaCant||1);
+      if(!_pid) return;
+      _aj.push({ pid:_pid, stock_actual:-_u, reserva:+_u, motivo:"Reserva pedido cliente "+nroOrden });
+      _mv.push({ producto_id:_pid, producto_nombre:it.nombre, tipo:"reserva", cantidad:it.qty, motivo:"Reserva pedido "+nroOrden+" - cliente "+clienteNombre,
+        usuario:VENDEDOR_NOMBRE||"vendedor", periodo:periodoActual });
+    });
+    _altaProm=_pedidoCrearEnviar(pedidoData, _aj, _mv, _idn.token);
+  } else {
+    _altaProm=apiPost("pedidos_catalogo",pedidoData);
+  }
   // Retornar la promesa para que _lockBtn pueda esperarla
-  return apiPost("pedidos_catalogo",pedidoData).then(function(){
+  return _altaProm.then(function(){
     // SIEMPRE reservar primero (luego, si "cobrar", consumir reserva en una segunda pasada)
     // Esto unifica el flujo y deja trazabilidad en movimientos_stock
     var reservaChain=Promise.resolve();
-    items.forEach(function(it){
+    if(!_unPaso) items.forEach(function(it){
       reservaChain=reservaChain.then(function(){
         return patchStockFresco(it.producto_id,{stock_actual:-it.qty*(it.cajaCant||1),reserva:+it.qty*(it.cajaCant||1)},"Reserva pedido cliente "+nroOrden)
           .then(function(){
@@ -5906,6 +5923,55 @@ window._txEnviar = function(tx, token){
     }catch(_e){}
     throw e;
   });
+};
+// ── Alta de pedido en UN paso (2026-12-05) — ver docs/sql/2026-12-05-pedido-crear-atomico.sql ──
+// Crear el pedido + apartar la mercadería + anotar los movimientos va en UNA llamada (antes: el pedido y después
+// 2 escrituras por producto). _altaIdent guarda el identificador mientras el carrito sea el mismo: si se corta la
+// señal y se vuelve a tocar "Reservar", el servidor devuelve el pedido que ya creó y no lo duplica.
+window._altaPend = null;
+window._altaIdent = function(firma, nroNuevo){
+  var p=window._altaPend;
+  if(p && p.firma===firma && (Date.now()-p.t)<20*60000) return p;
+  return (window._altaPend={ firma:firma, token:_txToken('ped'), nro:nroNuevo, t:Date.now() });
+};
+window._pedidoCrearEnviar = function(pedidoData, ajustes, movs, token, log){
+  return apiPost('rpc/pedido_crear_atomico',{ p_token:token, p_pedido:pedidoData, p_ajustes:ajustes||[], p_movs:movs||[], p_log:log||null }).then(function(res){
+    if(!res || res.ok!==true) throw new Error((res&&(res.error||res.message))||'el servidor no confirmó el pedido');
+    window._altaPend=null;
+    try{
+      (res.stocks||[]).forEach(function(st){
+        var pm=(typeof prods!=='undefined'&&Array.isArray(prods)?prods:[]).find(function(x){ return x.id===st.pid; });
+        if(pm) ['stock_actual','reserva','vendido_david','vendido_facu','en_viaje','reingreso_at'].forEach(function(k){ if(st[k]!==undefined) pm[k]=st[k]; });
+      });
+    }catch(e){}
+    return res;
+  }, function(e){
+    // el servidor no aceptó el pedido: queda anotado (si fue por falta de señal, el reintento usa el mismo identificador)
+    try{ if(!(typeof _esFalloDeRed==='function' && _esFalloDeRed(e))) _logAct('pedido_lote', { nro_orden:pedidoData.nro_orden, cliente_id:pedidoData.cliente_id||null, monto:parseFloat(pedidoData.total)||0, token:token }, { exito:false, error_msg:String((e&&e.message)||e).slice(0,300) }); }catch(_e){}
+    throw e;
+  });
+};
+// Lo que hay que apartar por un carrito (perfumes, cajas de cosmética y frascos de cada combo): mismas reglas que antes.
+window._altaPlanCarrito = function(perfs, cosms, items, nroOrden){
+  var aj=[], mv=[], motivoRes="Reserva pedido "+nroOrden, usr=VENDEDOR_NOMBRE||"vendedor";
+  function sumar(pid, cant, nombre, motivoStock, motivoMov){
+    pid=parseInt(pid,10); if(!pid || !(cant>0)) return;
+    aj.push({ pid:pid, stock_actual:-cant, reserva:+cant, motivo:motivoStock });
+    mv.push({ producto_id:pid, producto_nombre:nombre||"", tipo:"reserva", cantidad:cant, motivo:motivoMov, usuario:usr, periodo:periodoActual });
+  }
+  perfs.forEach(function(item){ sumar(item.isBonificado?item.prodId:item.id, item.qty, item.nombre, 'Reserva pedido', motivoRes); });
+  cosms.forEach(function(cs){ sumar(cs.prodId, (cs.qty||1)*(cs.cajaCant||1), cs.nombre, 'Reserva cosmética', motivoRes+" (cajas)"); });
+  var cadena=Promise.resolve();
+  items.forEach(function(combo){
+    if(!combo.isCombo||!combo.comboId) return;
+    cadena=cadena.then(function(){ return _comboComponentes(combo.comboId, combo); }).then(function(ci){
+      if(!Array.isArray(ci)) return;
+      ci.filter(function(it){return it.producto_id;}).forEach(function(it){
+        sumar(it.producto_id, (it.cantidad||1)*(combo.qty||1), it.producto_nombre||"", 'Reserva combo', "Reserva combo "+combo.nombre+" en "+nroOrden);
+      });
+    });
+  });
+  return cadena.then(function(){ return { ajustes:aj, movs:mv }; });
 };
 // Igual que _pedSaldarItems pero SIN escribir: deja en el lote las ventas, el stock, las anotaciones y items_cobrados.
 window._pedSaldarPlan = function(tx, pedidoId, opts){
@@ -11970,6 +12036,7 @@ function _confirmarReservarPedContinuar(){
   var _editId=window._editandoPedidoId;
   var _ordenEd=window._editandoPedidoOrden||(_editId?('#'+_editId):'');
   var savePromise;
+  var _altaUnPaso=false, _altaId=null;   // 2026-12-05: pedido NUEVO → crear + apartar en una sola llamada
   if(_editId){
     // EDITAR — leer ítems originales ANTES de actualizar para hacer diff de stock
     savePromise=apiGet("pedidos_catalogo","select=items&id=eq."+_editId).then(function(origData){
@@ -11997,6 +12064,12 @@ function _confirmarReservarPedContinuar(){
     // acá, en seco: si el PATCH fallaba, el siguiente clic creaba un pedido NUEVO duplicado.
   } else {
     // NUEVO pedido
+    _altaUnPaso=(window._COBRO_ATOMICO!==false);
+    if(_altaUnPaso){
+      // mismo carrito reintentado (se cortó la señal) → mismo identificador y mismo número: el servidor no lo duplica
+      _altaId=_altaIdent('carrito|'+cliente+'|'+tel+'|'+JSON.stringify(itemsData), nroOrden);
+      nroOrden=_altaId.nro;
+    }
     // Bug 9 fix: si hay cliente registrado asignado al carrito, vincularlo
     var pedidoData={
       items:JSON.stringify(itemsData),total:total,
@@ -12014,7 +12087,11 @@ function _confirmarReservarPedContinuar(){
         pedidoData.es_cc=true;
       }
     }
-    savePromise=apiPost("pedidos_catalogo",pedidoData).then(function(rows){
+    var _altaProm=_altaUnPaso
+      ? _altaPlanCarrito(perfs, cosms, items, nroOrden).then(function(pl){ return _pedidoCrearEnviar(pedidoData, pl.ajustes, pl.movs, _altaId.token); })
+          .then(function(res){ return [{ id:res.id, nro_orden:res.nro_orden }]; })
+      : apiPost("pedidos_catalogo",pedidoData);
+    savePromise=_altaProm.then(function(rows){
       // FEAT CC v2 (2026-05-14): si es CC modalidad cuotas, abrir selector de plan
       var pedCreado = Array.isArray(rows) && rows.length ? rows[0] : null;
       if(pedCreado && pedCreado.id && _carritoCliente && _carritoCliente.id 
@@ -12040,6 +12117,8 @@ function _confirmarReservarPedContinuar(){
     var _motivoRes="Reserva pedido "+(_editId?_ordenEd+" (edición)":nroOrden);
     if(_editId){
       // Edición: el stock ya se apartó/liberó dentro de la transacción de pedido_editar_atomico, nada que hacer acá
+    } else if(_altaUnPaso){
+      // Pedido nuevo en un paso: el stock ya quedó apartado junto con el pedido (pedido_crear_atomico)
     } else {
       // Pedido nuevo: reservar perfumes (los bonificados también: el regalo sale del stock al entregarse)
       perfs.forEach(function(item){
@@ -12135,7 +12214,11 @@ function _confirmarReservarPedContinuar(){
       toast("⚠️ El pedido se guardó pero NO se pudo apartar todo el stock: "+((e&&e.message)||"ver consola")+". Revisalo en Pedidos.","terr",8000);
       loadPedidosWeb();
     });
-  }).catch(function(e){window._reservandoPed=false;console.error("[reservar]",e);toast("Error al reservar: "+((e&&e.message)||"ver consola"),"terr");});
+  }).catch(function(e){
+    window._reservandoPed=false;console.error("[reservar]",e);
+    if(_altaUnPaso && typeof _esFalloDeRed==='function' && _esFalloDeRed(e)) toast("Sin conexión: no se pudo confirmar el pedido. Cuando tengas señal tocá Reservar de nuevo (no se duplica).","terr",9000);
+    else toast("Error al reservar: "+((e&&e.message)||"ver consola")+(_altaUnPaso?" — no se guardó nada":""),"terr",_altaUnPaso?8000:undefined);
+  });
 }
 
 // ── PRESUPUESTO ──────────────────────────────────────────────────────

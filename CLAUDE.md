@@ -296,9 +296,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     los ajustes de stock). Los caminos viejos quedan en `*Antes`. **Cambio a propósito:** reactivar deja el pedido SIN nada cobrado
     (`cobrado_parcial:0`, `items_cobrados:'[]'`, fechas de cobro en nulo); antes quedaban marcados los productos del cobro anterior y al
     cobrarlo de nuevo se salteaban. El control de la noche suma `cancelado_con_restos` (pedido cancelado con ventas, pagos o cuotas vivas).
-    **Lo que sigue en pasos sueltos:** borrar o editar una venta suelta (`adminConfirmarDelVenta`, `_adminSaveEditVentaEjecutar`),
-    devoluciones de Marcela (`confirmarDevolucion`) y el ALTA de un pedido con su reserva de stock (`_vcContinuarPedido`, reservas del
-    carrito): crear el pedido y apartar la mercadería siguen siendo varias escrituras.
+    **Alta de pedido en un solo paso (2026-12-05, `docs/sql/2026-12-05-pedido-crear-atomico.sql`, aplicado y probado en seco):** tabla
+    `pedidos_lotes` + `pedido_crear_atomico(p_token, p_pedido, p_ajustes, p_movs, p_log)`: crea el pedido (solo los campos de su lista),
+    aparta el stock y anota los movimientos en UNA transacción, con identificador. En `ventas.html`: `_pedidoCrearEnviar`,
+    `_altaPlanCarrito` (qué apartar: perfumes, cajas, frascos de combos) y `_altaIdent` (mientras el carrito sea el mismo se reusa el
+    identificador y el número de orden: si se corta la señal y se toca "Reservar" otra vez, no se duplica). Lo usan reservar desde el
+    carrito (`_confirmarReservarPedContinuar`, antes 1 + 2 escrituras por producto) y el pedido desde Mis Clientes (`_vcContinuarPedido`).
+    Editar un pedido ya era atómico (`pedido_editar_atomico`). Con `window._COBRO_ATOMICO=false` vuelve el camino viejo.
+    **Lo que sigue en pasos sueltos:** la transferencia de un pedido a otro vendedor (alta con reserva propia, ~línea 17800 de
+    `ventas.html`), borrar una venta suelta desde el admin (`adminConfirmarDelVenta`: venta + stock + anotación; se usó por última vez
+    en mayo) y la pantalla de devoluciones de `marcela.html` (`confirmarDevolucion`), que además **está rota**: manda `venta_original_id`,
+    columna que no existe en `ventas` (nunca se registró una devolución por ahí). Editar una venta ya es una sola escritura.
     Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
     pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.
