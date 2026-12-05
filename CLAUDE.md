@@ -159,7 +159,11 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     movimientos no contó; `caja_recordar_conteo` (cron `belle-caja-recordatorio`, 21:30 AR) le recuerda al vendedor. `caja_ver` devuelve
     `conteos` y `tolerancia`. Para probar un cierre sin guardar: copiar `_caja_cerrar` como `_caja_cerrar_prueba` con `v_hoy := 1 + …` dentro
     de un `DO … raise exception`.
-    Falta: etapa 3 (calendario/mes, semana = suma de 7 cajas).
+    **Etapa 3 (2026-12-05):** vista de **mes** en el panel (Caja diaria → "📅 Ver el mes"; `cajaMes` / `cajaDia` / `cajaMesVend` en
+    `js/caja-admin.js`, estado `ST.vista`). `caja_mes(vendedor, mes)` (solo lectura; admin cualquiera, vendedor la suya) devuelve los días
+    cerrados del mes ±6 días. El calendario es de lunes a domingo y debajo de cada semana va la suma de sus cajas
+    (abrió + entró − salió ± correcciones = cerró, con "✔ la suma cierra" o cuánto difiere) y cuántas se contaron / con diferencia /
+    sin contar. Tocar un día abre su detalle. Pendiente opcional: la misma vista de mes en "Mi caja" del vendedor.
   - **Período cerrado**: el trigger `belle_set_periodo_actual` (ventas, gastos, rendiciones) pasa al período abierto todo
     lo que una app desactualizada mande etiquetado con un período ya cerrado. Una venta `confirmada` = abierta = del período en curso.
 - **Black Friday 2026** (campaña creada 2026-11-26; **se activa sola el 27/11 00:00 AR** por el cron `belle-bf2026-activar` →

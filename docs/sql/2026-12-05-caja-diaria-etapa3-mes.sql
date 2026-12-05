@@ -1,0 +1,8 @@
+-- CAJA DIARIA · ETAPA 3 (2026-12-05) — el mes en calendario; cada semana (lunes a domingo) es la suma de sus cajas.
+-- Solo lectura: caja_mes(p_vendedor, p_mes) devuelve los días CERRADOS del mes, con 6 días de margen a cada lado para
+-- completar las semanas que cruzan de mes. El admin ve la de cualquiera; el vendedor solo la suya.
+-- El panel (js/caja-admin.js › cargarMes / pintarMes) arma el calendario y suma cada semana:
+--   abrió (lunes) + entró − salió ± correcciones = cerró (domingo)   → muestra "✔ la suma de N cajas cierra" o cuánto difiere.
+-- El texto completo de la función está en la migración `caja_diaria_5_mes` (supabase_migrations.schema_migrations).
+-- Devuelve: vendedor, vendedores (admin), hoy, mes, desde, ultimo_cerrado, tolerancia y
+--   dias[{fecha, abre, entro_efectivo, entro_transferencia, enviado, gastos, entregado, ajustes, cierra, n_movs, estado, diferencia, contado, nota}]

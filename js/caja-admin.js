@@ -6,7 +6,7 @@
    panel sigue funcionando igual.
    ═══════════════════════════════════════════════════════════════════════ */
 (function(){
-  var ST = { vid:null, fecha:null, data:null, abiertas:{} };
+  var ST = { vid:null, fecha:null, data:null, abiertas:{}, vista:'dia', mes:null, mesData:null };
   var DC = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
   var DL = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
   var EST = {
@@ -77,6 +77,7 @@
   function cargar(vid, fecha){
     css();
     var box=caja(); if(!box) return;
+    ST.vista='dia';
     if(vid!==undefined) ST.vid=vid;
     if(fecha!==undefined) ST.fecha=fecha;
     if(!ST.data) box.innerHTML="<div class='loading'><div class='spin'></div>Cargando la caja...</div>";
@@ -115,7 +116,119 @@
     return t;
   }
 
+  // ════════ ETAPA 3 (2026-12-05): el mes en calendario; cada semana (lunes a domingo) es la suma de sus cajas ════════
+  var MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  function corto(n){ n=Math.round(num(n)); var s=n<0?'−':'', a=Math.abs(n); if(a>=1e6) return s+'$'+(Math.round(a/1e5)/10).toString().replace('.',',')+'M'; if(a>=1e4) return s+'$'+Math.round(a/1e3)+'K'; return s+'$'+a.toLocaleString('es-AR'); }
+  function cssMes(){
+    if(document.getElementById('cjCssMes')) return;
+    var s=document.createElement('style'); s.id='cjCssMes';
+    s.textContent=
+      '.cj-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.4rem}'+
+      '.cj-cal .dh{font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--tx3);font-weight:700;text-align:center;padding:.2rem 0}'+
+      '.cj-c{background:var(--sur);border:1px solid var(--bd);border-radius:12px;padding:.5rem .55rem;min-height:86px;text-align:left;color:var(--tx);font-family:inherit;cursor:pointer;display:flex;flex-direction:column;gap:.18rem;min-width:0}'+
+      '.cj-c:hover{border-color:var(--acc)}.cj-c.fuera{opacity:.45}.cj-c.vac{cursor:default;background:transparent;border-style:dashed}.cj-c.vac:hover{border-color:var(--bd)}'+
+      '.cj-c.hoy{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue) inset}'+
+      '.cj-c .d{display:flex;align-items:center;justify-content:space-between;font-size:.72rem;color:var(--tx2);font-weight:700}'+
+      '.cj-c .v{font-size:.9rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cj-c .m{font-size:.64rem;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+      '.cj-sem{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;align-items:center;background:var(--sur2);border-radius:10px;padding:.5rem .75rem;font-size:.74rem;color:var(--tx2);margin-bottom:.35rem}'+
+      '.cj-sem b{color:var(--tx)}.cj-sem .t{font-weight:800;color:var(--tx);margin-right:.2rem}'+
+      '.cj-ley{display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:.68rem;color:var(--tx3);margin:.7rem 0 0}.cj-ley span{display:inline-flex;align-items:center;gap:.35rem}'+
+      '@media(max-width:760px){.cj-cal{gap:.25rem}.cj-c{min-height:64px;padding:.35rem .3rem;border-radius:9px}.cj-c .v{font-size:.7rem}.cj-c .m{display:none}.cj-c .d{font-size:.66rem}}';
+    document.head.appendChild(s);
+  }
+  function cargarMes(mes){
+    var box=caja(); if(!box) return; css(); cssMes();
+    ST.vista='mes'; if(mes!==undefined) ST.mes=mes;
+    if(!ST.mesData) box.innerHTML="<div class='loading'><div class='spin'></div>Cargando el mes...</div>"; else box.style.opacity='.55';
+    Promise.resolve().then(function(){ return apiPost('rpc/caja_mes',{ p_vendedor: ST.vid||null, p_mes: ST.mes||null }); }).then(function(o){
+      box.style.opacity='';
+      if(!o || typeof o!=='object' || Array.isArray(o) || o.code || (o.message && !o.vendedor && !o.sin_caja)) throw new Error((o && o.message) || 'respuesta vacía');
+      ST.mesData=o; if(o.vendedor) ST.vid=o.vendedor.id; ST.mes=String(o.mes||'').slice(0,10)||ST.mes;
+      pintarMes();
+    }).catch(function(e){
+      box.style.opacity=''; console.error('[caja mes]', e);
+      box.innerHTML="<div style='color:var(--red);padding:1.5rem;text-align:center'>No se pudo cargar el mes<br><small style='color:var(--tx3)'>"+esc(e && e.message || e)+"</small><br><br><button class='btn btn-g' onclick='cajaMes()'>Reintentar</button> <button class='btn btn-g' onclick='cajaDia()'>Volver al día</button></div>";
+    });
+  }
+  function pintarMes(){
+    var M=ST.mesData, box=caja(); if(!M||!box) return; css(); cssMes();
+    var h="<div class='cj'>";
+    if(M.sin_caja){ box.innerHTML=h+"<div class='cj-b'>Este vendedor no tiene caja.</div></div>"; return; }
+    var nom=(M.vendedor&&M.vendedor.nombre)||'el vendedor', mes=String(M.mes).slice(0,10), m0=fObj(mes), hoy=String(M.hoy).slice(0,10), tol=num(M.tolerancia)||1000;
+    var porF={}; (M.dias||[]).forEach(function(d){ porF[String(d.fecha).slice(0,10)]=d; });
+    var antes=iso(new Date(m0.getFullYear(),m0.getMonth()-1,1)), despues=iso(new Date(m0.getFullYear(),m0.getMonth()+1,1));
+    var puedeAntes=String(M.desde||'').slice(0,7)<mes.slice(0,7), puedeDesp=mes.slice(0,7)<hoy.slice(0,7);
+    h+="<div class='cj-top'><p><b style='color:var(--tx)'>"+MESES[m0.getMonth()].charAt(0).toUpperCase()+MESES[m0.getMonth()].slice(1)+" "+m0.getFullYear()+" · caja de "+esc(nom)+"</b><br>Cada día muestra con cuánto cerró y cuánto entró o salió. Cada semana (lunes a domingo) es la suma de sus cajas. Tocá un día para ver el detalle.</p><div class='cj-ctl'>";
+    (M.vendedores||[]).forEach(function(v){ h+="<button class='cj-chip"+(v.id===M.vendedor.id?' on':'')+"' onclick='cajaMesVend("+v.id+")'>👤 "+esc(v.nombre)+"</button>"; });
+    h+="<button class='cj-chip' "+(puedeAntes?'':'disabled')+" onclick='cajaMes(\""+antes+"\")'>◀</button>";
+    h+="<button class='cj-chip' "+(puedeDesp?'':'disabled')+" onclick='cajaMes(\""+despues+"\")'>▶</button>";
+    h+="<button class='cj-chip' onclick='cajaMes(null)'>Este mes</button>";
+    h+="<button class='cj-chip on' onclick='cajaDia()'>← Volver al día</button></div></div>";
+
+    // totales del mes (solo días del mes)
+    var T={ef:0,tr:0,env:0,gas:0,ent:0,aj:0,n:0,ok:0,dif:0,sin:0,rec:0,sumDif:0,pri:null,ult:null};
+    (M.dias||[]).forEach(function(d){ var f=String(d.fecha).slice(0,10); if(f.slice(0,7)!==mes.slice(0,7)) return;
+      T.ef+=num(d.entro_efectivo); T.tr+=num(d.entro_transferencia); T.env+=num(d.enviado); T.gas+=num(d.gastos); T.ent+=num(d.entregado); T.aj+=num(d.ajustes); T.n++;
+      if(d.estado==='conteo_ok') T.ok++; else if(d.estado==='con_diferencia'){ T.dif++; T.sumDif+=num(d.diferencia); } else if(d.estado==='sin_conteo') T.sin++; else T.rec++;
+      if(!T.pri) T.pri=d; T.ult=d; });
+    h+="<div class='cj-b'><h3>El mes en números <span class='cj-tag'>"+T.n+" día"+(T.n===1?'':'s')+" cerrado"+(T.n===1?'':'s')+"</span></h3>";
+    if(!T.n) h+="<div class='cj-nota'>Todavía no hay días cerrados en este mes.</div>";
+    else h+="<div class='cj-k'>"
+      +"<div><span>Cobró en efectivo</span><b class='n'>"+plata(T.ef)+"</b></div>"
+      +"<div><span>Le transfirieron</span><b class='n'>"+plata(T.tr)+"</b></div>"
+      +"<div><span>Gastos</span><b class='n'>"+plata(T.gas)+"</b></div>"
+      +"<div><span>Entregó a la empresa</span><b class='n'>"+plata(T.ent)+"</b></div>"
+      +"<div><span>Abrió / cerró</span><b class='n'>"+corto(T.pri.abre)+" → "+corto(T.ult.cierra)+"</b><small>"+fCorta(String(T.pri.fecha).slice(0,10))+" al "+fCorta(String(T.ult.fecha).slice(0,10))+"</small></div>"
+      +"<div><span>Conteos</span><b class='n'>"+T.ok+" bien"+(T.dif?" · "+T.dif+" con dif.":"")+"</b><small>"+(T.sin?T.sin+" sin contar":"ninguno sin contar")+(T.dif?" · diferencias: "+signo(T.sumDif):"")+"</small></div>"
+      +"</div>";
+    h+="</div>";
+
+    // calendario: semanas de lunes a domingo
+    h+="<div class='cj-b'><div class='cj-cal'>";
+    ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].forEach(function(x){ h+="<div class='dh'>"+x+"</div>"; });
+    var ini=lunesDe(mes), finMes=iso(new Date(m0.getFullYear(),m0.getMonth()+1,0)), f=ini, guard=0;
+    while(f<=finMes && guard++<7){
+      var S={n:0,ef:0,tr:0,env:0,gas:0,ent:0,aj:0,abre:null,cierra:null,ok:0,dif:0,sin:0,sumDif:0}, lunes=f;
+      for(var k=0;k<7;k++){
+        var d=porF[f], dia=fObj(f), fuera=f.slice(0,7)!==mes.slice(0,7), esHoy=(f===hoy);
+        if(d){
+          var e=EST[d.estado]||['var(--tx3)',d.estado], neto=num(d.cierra)-num(d.abre);
+          S.n++; S.ef+=num(d.entro_efectivo); S.tr+=num(d.entro_transferencia); S.env+=num(d.enviado); S.gas+=num(d.gastos); S.ent+=num(d.entregado); S.aj+=num(d.ajustes);
+          if(S.abre===null) S.abre=num(d.abre); S.cierra=num(d.cierra);
+          if(d.estado==='conteo_ok') S.ok++; else if(d.estado==='con_diferencia'){ S.dif++; S.sumDif+=num(d.diferencia); } else if(d.estado==='sin_conteo') S.sin++;
+          h+="<button class='cj-c"+(fuera?' fuera':'')+"' onclick='cajaDia(\""+f+"\")' title='"+esc(fLarga(f)+' · '+e[1]+' · abrió '+plata(d.abre)+', cerró '+plata(d.cierra)+(d.diferencia!=null?' · diferencia del conteo '+signo(d.diferencia):''))+"'>"
+            +"<span class='d'><span>"+dia.getDate()+"</span><i class='cj-dot' style='background:"+e[0]+"'></i></span>"
+            +"<span class='v n'>"+corto(d.cierra)+"</span>"
+            +"<span class='m n' style='color:"+(neto>=0?'var(--green)':'var(--acc)')+"'>"+(neto>=0?'+':'−')+corto(Math.abs(neto)).replace('−','')+"</span></button>";
+        } else if(esHoy || (f>String(M.ultimo_cerrado||'').slice(0,10) && f<hoy && f>=String(M.desde||'').slice(0,10))){
+          h+="<button class='cj-c hoy"+(fuera?' fuera':'')+"' onclick='cajaDia(null)' title='Caja abierta'><span class='d'><span>"+dia.getDate()+"</span><i class='cj-dot' style='background:var(--blue)'></i></span><span class='v' style='font-size:.72rem;color:var(--blue)'>"+(esHoy?'Hoy':'Abierta')+"</span><span class='m'>abierta</span></button>";
+        } else {
+          h+="<div class='cj-c vac"+(fuera?' fuera':'')+"'><span class='d'><span>"+dia.getDate()+"</span></span></div>";
+        }
+        f=mover(f,1);
+      }
+      if(S.n){
+        var entro=S.ef+S.tr+S.env, salio=S.gas+S.ent;
+        h+="<div class='cj-sem'><span class='t'>Semana del "+fObj(lunes).getDate()+"/"+(fObj(lunes).getMonth()+1)+"</span>"
+          +"<span>abrió <b class='n'>"+plata(S.abre)+"</b></span><span>+ entró <b class='n' style='color:var(--green)'>"+plata(entro)+"</b></span><span>− salió <b class='n'>"+plata(salio)+"</b></span>"
+          +(S.aj?"<span>± correcciones <b class='n'>"+signo(S.aj)+"</b></span>":"")
+          +"<span>= cerró <b class='n'>"+plata(S.cierra)+"</b></span>"
+          +(Math.abs((S.abre+entro-salio+S.aj)-S.cierra)>=1?"<span style='color:var(--red)'>⚠ la suma no cierra por "+signo((S.abre+entro-salio+S.aj)-S.cierra)+"</span>":"<span style='color:var(--green)'>✔ la suma de "+S.n+" caja"+(S.n===1?'':'s')+" cierra</span>")
+          +"<span style='margin-left:auto'>"+(S.ok?S.ok+" contada"+(S.ok===1?'':'s'):"")+(S.dif?(S.ok?' · ':'')+"<b style='color:var(--red)'>"+S.dif+" con diferencia ("+signo(S.sumDif)+")</b>":"")+(S.sin?((S.ok||S.dif)?' · ':'')+S.sin+" sin contar":"")+"</span></div>";
+      }
+    }
+    h+="</div><div class='cj-ley'>";
+    ['conteo_ok','con_diferencia','sin_conteo','reconstruida'].forEach(function(k){ h+="<span><i class='cj-dot' style='background:"+EST[k][0]+"'></i>"+EST[k][1]+"</span>"; });
+    h+="<span><i class='cj-dot' style='background:var(--blue)'></i>Abierta</span><span>· el número grande es con cuánto cerró el día; abajo, cuánto subió o bajó la caja ese día</span></div></div>";
+    h+="</div>";
+    box.innerHTML=h;
+  }
+  window.cajaMes=function(mes){ cargarMes(mes); };
+  window.cajaMesVend=function(vid){ ST.vid=vid; ST.mesData=null; cargarMes(); };
+  window.cajaDia=function(fecha){ ST.vista='dia'; cargar(ST.vid, fecha===undefined?ST.fecha:fecha); };
+
   function pintar(){
+    if(ST.vista==='mes'){ pintarMes(); return; }
     var D=ST.data, box=caja(); if(!D||!box) return;
     var h="<div class='cj'>";
 
@@ -135,6 +248,7 @@
     h+="<button class='cj-chip' "+(String(D.fecha)<=String(D.desde)?'disabled':'')+" onclick='cajaCargar(undefined,\""+mover(D.fecha,-1)+"\")'>◀</button>";
     h+="<button class='cj-chip' "+(D.abierta?'disabled':'')+" onclick='cajaCargar(undefined,\""+mover(D.fecha,1)+"\")'>▶</button>";
     h+="<button class='cj-chip"+(D.abierta?' on':'')+"' onclick='cajaCargar(undefined,null)'>Hoy</button>";
+    h+="<button class='cj-chip' onclick='cajaMes()'>📅 Ver el mes</button>";
     h+="<button class='cj-chip' onclick='cajaCargar()'>↻ Actualizar</button></div></div>";
 
     // ── tira de días + semana ──
