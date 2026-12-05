@@ -812,3 +812,53 @@ Los 4 en 👉 distribuidorabelle.com
 
 #perfumes #perfumeshombre #perfumesarabes #perfumesoriginales #fragancias #perfumeria #perfumelovers #perfumeaddict #fraganciasarabes #vibes #lujo #bhararaking #bharara #amberoudgold #amberoud #alharamain #mandarinsky #odyssey #armaf #hawasverde #hawas #rasasi #perfumedulce #perfumefresco #perfumedenoche #perfumesargentina #reelsargentina #reelsinstagram #distribuidorabelle
 ```
+
+## 37. Serie Bharara Rome · Parte 1 · La familia Born in Roma (Pour Homme, Extradose, Intense, Ivory, Melancholia)
+
+```
+Bharara se fue a Roma… y volvió con una familia entera 🏛️
+Parte 1: los inspirados en Valentino Born in Roma 👇
+🖤 Rome Pour Homme → Valentino Uomo Born in Roma
+💥 Rome Extradose → Born in Roma Extradose
+🌙 Rome Intense → Born in Roma Intense
+🤍 Rome Ivory → Born in Roma Ivory
+💜 Rome Melancholia → Born in Roma Purple Melancholia
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#bharara #bhararabeauty #bhararome #mastperfume #rome #valentino #borninroma #valentinouomo #borninromaintense #borninromaextradose #perfumes #perfumeshombre #perfumesarabes #perfumesoriginales #fragancias #fraganciasmasculinas #perfumeria #perfumelovers #perfumeaddict #perfumeshombre #inspiraciones #perfumesargentina #perfumedulce #perfumedenoche #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```
+
+## 38. Serie Bharara Rome · Parte 2 · Los nuevos de Roma (My Spirit, Elixir, Imagine, Lucky, Fantasmagory)
+
+```
+Roma no se terminó en Valentino 🏛️
+Parte 2: los nuevos de la colección Rome 👇
+🌊 Rome My Spirit → YSL MYSLF
+🏆 Rome Elixir → Invictus Victory Elixir
+💎 Rome Imagine → Louis Vuitton Imagination
+🍀 Rome Lucky → 1 Million Lucky
+🖤 Rome Fantasmagory → Louis Vuitton Fantasmagory
+¿Cuál querés probar primero? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#bharara #bhararabeauty #bhararome #mastperfume #rome #myslf #ysl #invictusvictoryelixir #invictus #louisvuitton #lvimagination #fantasmagory #1millionlucky #pacorabanne #perfumes #perfumeshombre #perfumesarabes #perfumesunisex #fragancias #perfumeria #perfumelovers #perfumeaddict #inspiraciones #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```
+
+## 39. Serie Bharara Rome · Parte 3 · Las romanas (Pour Femme, Extradose, Ivory, Melancholia, La Bomba, Yum Yum, Paradox)
+
+```
+Y Roma también es mujer 🏛️💖
+Parte 3: las romanas de Bharara 👇
+💖 Rome Pour Femme → Valentino Donna Born in Roma
+❤️ Rome Extradose → Donna Born in Roma Extradose
+🤍 Rome Ivory → Donna Born in Roma Ivory
+💜 Rome Melancholia → Donna Born in Roma Purple Melancholia
+💣 Rome La Bomba → La Bomba de Carolina Herrera
+🍬 Rome Yum Yum → Kayali Yum Boujee Marshmallow
+🎁 Rome Paradox → Prada Paradoxe
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#bharara #bhararabeauty #bhararome #mastperfume #rome #valentinodonna #borninroma #borninromaextradose #labomba #carolinaherrera #kayali #yumboujeemarshmallow #pradaparadoxe #prada #perfumes #perfumesmujer #perfumesarabes #perfumesoriginales #fragancias #fraganciasfemeninas #perfumeria #perfumelovers #perfumedulce #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```
