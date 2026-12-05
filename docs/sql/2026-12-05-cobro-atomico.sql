@@ -1,5 +1,8 @@
 -- ESTADO: APLICADO el 2026-12-05 (migración cobro_atomico_2026_12_05) y probado en seco como David
 --   (cobro completo, reintento sin duplicar, pedido que cambió, campo no permitido, falla a mitad, cuotas y saldo).
+-- AGREGADOS del mismo día (anular cobro, cuotas de financiación, encargo con seña): ver
+--   2026-12-05-cobro-atomico-extras.sql. En la base, cobro_atomico llama además a _cobro_pre(p_lote) después de
+--   las guardas y a _cobro_post(p_lote) antes de devolver el resultado (ese archivo hace el enganche).
 -- ═══════════════════════════════════════════════════════════════════════════
 -- COBROS EN UN SOLO PASO (2026-12-05)
 --

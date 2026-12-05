@@ -261,13 +261,20 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `_ecEjecutar` (entrega + cobro en ruta; `_ecFifoPlan` = reparto entre cuotas del cliente) y `_vcFIFOConfirmarPago` (pago de cuenta
     corriente repartido entre pedidos: el que falló el 24/11). Cuando un pedido se consolida por cuotas, la comisión de Marcela se crea
     después de guardar (`_txComision`). El camino viejo quedó en `*Antes` y se vuelve con `window._COBRO_ATOMICO=false`.
-    **Si cambia una regla de cobro, se cambia en el flujo NUEVO** (los `*Antes` son solo respaldo). Lo que sigue en pasos sueltos:
-    seña al reservar y cuotas de financiación (`_finCobrarCuota`).
+    **Si cambia una regla de cobro, se cambia en el flujo NUEVO** (los `*Antes` son solo respaldo).
+    **Agregados (`docs/sql/2026-12-05-cobro-atomico-extras.sql`, aplicado):** `cobro_atomico` llama a `_cobro_pre` (después de las guardas) y
+    `_cobro_post` (al final) y el lote puede llevar además: `anular {pedido_id, nro_orden}` (SOLO admin: borra ventas del pedido, sus
+    aplicaciones de pago —y el pago si queda sin aplicaciones— y deja las cuotas en pendiente), `guardas_fin [{cuota_id, monto}]` +
+    `fin_cuotas` + `financiaciones` (financiación) y `encargos` (alta de encargo). En `ventas.html` ya van en una llamada el encargo con
+    seña (`enGuardar`), el cobro de una cuota (`_finCobrarCuota`), el adelanto (`_finAdelantar`) y, al crear un plan, la entrega + el pago
+    inicial (`_finGuardarLote`; el plan y sus cuotas se crean antes, aparte). Ayudantes: `_finEntregarPlan`, `_finAvancePlan`,
+    `_finQuedanImpagas`, `_finCompletarPlan` (devuelve la función que avisa, para llamarla después de guardar).
     **Panel admin (`belle.html`, mismo día):** mismos ayudantes (`_txNuevo` / `_txEnviar` / `_pedSaldarPlan` / `_ccCuotasPlan` /
     `_txConsolidar` / `_txComision`) y ya van en una llamada `_pedSaldarItems`, `_adminGuardarCobro` (cobro desde el pedido) y
     `_admFIFOConfirmarPago` (pago de CC repartido). El reparto viejo del admin tenía un error: `vendedorAcreditado` quedaba fuera de
     alcance y, si el pago saldaba un pedido, se cortaba después de grabar el pago (no llegó a pasar: en `cc_pagos` no hay ningún pago
-    cargado desde el admin). `_adminRevertirCobro` (anular un cobro) sigue en pasos sueltos.
+    cargado desde el admin). `_adminRevertirCobro` (anular un cobro) también va en una llamada (sección `anular` del lote).
+    Sigue en pasos sueltos: cancelar / eliminar / reactivar un pedido (`_devolverStockPedido`).
     Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
     pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.

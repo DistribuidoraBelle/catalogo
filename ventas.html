@@ -5844,11 +5844,11 @@ window._pedSinReserva = function(ped){ return !!ped && ped.origen==='transferenc
 // ═══════════════════════════════════════════════════════════════════════
 window._COBRO_ATOMICO = true;
 window._txNuevo = function(pedidoId){
-  return { vendedor_id:VENDEDOR_ID, pedido_id:pedidoId||null, guardas:[], pago:null, aplicaciones:[], ventas:[], ajustes:[], movs:[], cuotas:[], pedidos:[], saldos:[], logs:[] };
+  return { vendedor_id:VENDEDOR_ID, pedido_id:pedidoId||null, guardas:[], guardas_fin:[], pago:null, aplicaciones:[], ventas:[], ajustes:[], movs:[], cuotas:[], pedidos:[], saldos:[], logs:[], fin_cuotas:[], financiaciones:[], encargos:[] };
 };
 window._txToken = function(pref){ return (pref||'cob')+'-'+VENDEDOR_ID+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10); };
 window._txVacio = function(tx){
-  return !tx.pago && !tx.aplicaciones.length && !tx.ventas.length && !tx.ajustes.length && !tx.movs.length && !tx.cuotas.length && !tx.pedidos.length && !tx.saldos.length && !tx.logs.length;
+  return !tx.pago && !tx.aplicaciones.length && !tx.ventas.length && !tx.ajustes.length && !tx.movs.length && !tx.cuotas.length && !tx.pedidos.length && !tx.saldos.length && !tx.logs.length && !(tx.fin_cuotas||[]).length && !(tx.financiaciones||[]).length && !(tx.encargos||[]).length;
 };
 window._txMsg = function(e){ return String((e&&e.message)||e||'').replace(/^PEDIDO_CAMBIO:\s*/,''); };
 window._txLog = function(tx, pedidoId, estado, nota){
@@ -9495,6 +9495,8 @@ function _finGuardar(){
     var cuotas=montos.map(function(m,i){return {financiacion_id:fin.id,nro:i+1,monto:m,vencimiento:fechas[i]};});
     return apiPost("financiacion_cuotas",cuotas).then(function(cuotasIns){ return {fin:fin, cuotasIns:Array.isArray(cuotasIns)?cuotasIns.sort(function(a,b){return a.nro-b.nro;}):[]}; });
   }).then(function(ctx){
+    // 2026-12-05: la entrega y el pago inicial van juntos en UNA llamada (cobro_atomico); lo de abajo es el camino viejo
+    if(window._COBRO_ATOMICO) return _finGuardarLote(ctx, { ped:ped, refiDe:refiDe, entregar:entregar, montos:montos, suma:suma });
     var fin=ctx.fin;
     var post=Promise.resolve();
     var entregadoFinal=refiDe?!!(window._finRefiEntregado):entregar;
@@ -9541,6 +9543,60 @@ function _finGuardar(){
       loadPedidosWeb();
     });
   }).catch(function(e){ console.error("[fin crear]",e); toast("Error: "+(e.message||""),"terr"); window._finGuardando=false; });
+}
+// Plan recién creado: entrega de la mercadería y/o pago inicial, en un solo lote (2026-12-05).
+function _finGuardarLote(ctx, o){
+  var fin=ctx.fin, ped=o.ped, refiDe=o.refiDe, entregar=o.entregar, montos=o.montos, suma=o.suma;
+  var tx=_txNuevo(ped.id), despues=null;
+  var entregadoFinal=refiDe?!!(window._finRefiEntregado):entregar;
+  var plan=Promise.resolve();
+  if(!refiDe && entregar) plan=_finEntregarPlan(tx, ped);
+  // 💵 COBRO INICIAL: el cliente paga YA (1ª cuota o monto libre) → se aplica a las cuotas recién creadas, en orden
+  var pagoIni=Math.min(_finPagoIniMonto(montos), suma);
+  var formaIni=(document.getElementById('finPagoIniForma')||{}).value||'efectivo';
+  if(pagoIni>0){
+    plan=plan.then(function(){
+      var resta=pagoIni, full=[], parcial=null;
+      ctx.cuotasIns.forEach(function(c){
+        if(resta<=0)return; var m=parseFloat(c.monto)||0;
+        if(resta>=m){full.push(c);resta-=m;} else if(!parcial){parcial={c:c,aplica:resta};resta=0;}
+      });
+      var det=full.map(function(c){return c.nro;}).join(",")+(parcial?(full.length?"+":"")+"parte de "+parcial.c.nro:"");
+      tx.ventas.push({
+        vendedor_id:VENDEDOR_ID, producto_id:null, // 💰 la plata es de QUIEN COBRA
+        producto_nombre:"💵 Pago inicial (cuotas "+det+"/"+montos.length+") — "+(ped.nro_orden||('#'+ped.id))+(ped.cliente_nombre?" ("+ped.cliente_nombre+")":""),
+        cantidad:1, precio_unitario:pagoIni, segmento:"financiacion", total:pagoIni,
+        periodo:periodoActual, estado:"confirmada", origen:"financiacion", forma_cobro:formaIni, nro_orden:ped.nro_orden||null
+      });
+      full.forEach(function(c){
+        tx.guardas_fin.push({ cuota_id:c.id, monto:parseFloat(c.monto)||0 });
+        tx.fin_cuotas.push({ id:c.id, patch:{pagada:true,pagada_at:new Date().toISOString(),pagada_monto:c.monto,forma_cobro:formaIni} });
+      });
+      if(parcial){
+        tx.guardas_fin.push({ cuota_id:parcial.c.id, monto:parseFloat(parcial.c.monto)||0 });
+        tx.fin_cuotas.push({ id:parcial.c.id, patch:{monto:(parseFloat(parcial.c.monto)||0)-parcial.aplica} });
+      }
+      return _finAvancePlan(tx, ped.id, pagoIni, false).then(function(){
+        // ¿el pago inicial saldó TODO el plan? (raro pero posible)
+        if(full.length===ctx.cuotasIns.length && !parcial){
+          return _finCompletarPlan(tx, {id:fin.id,pedido_id:ped.id,nro_orden:ped.nro_orden,entregado:entregadoFinal,total_plan:suma}).then(function(fn){ despues=fn; });
+        }
+      });
+    });
+  }
+  return plan.then(function(){
+    return _txEnviar(tx, _txToken('finc'));
+  }).then(function(){
+    if(despues) despues();
+    toast((refiDe?"♻️ Refinanciado: ":"💳 Financiación creada: ")+montos.length+" cuotas por "+fmt(suma)+(pagoIni>0?" · pagó AHORA "+fmt(pagoIni)+" ✓":" ✓"),"tok",5500);
+    var _moF=document.getElementById("moFinCrear"); if(_moF)_moF.classList.remove("open");
+    var mv=document.getElementById("moFinVer"); if(mv)mv.classList.remove("open");
+    window._finGuardando=false; window._finRefiDe=null;
+    loadPedidosWeb();
+  }, function(e){
+    // el plan ya quedó creado; lo que no entró es la entrega / el pago inicial (no se guardó nada de eso)
+    throw new Error("El plan se creó, pero NO se registró "+(pagoIni>0?"el pago inicial":"la entrega")+": "+(_txMsg(e)||"")+". Abrí el plan y cargalo desde ahí.");
+  });
 }
 // Entrega financiada: el stock reservado pasa a vendido (la plata entra después, por cuotas)
 function _finEntregarStock(ped, finId){
@@ -9714,7 +9770,8 @@ function _finAdelPreview(){
   if(r.sobra>0)partes.push("<span style='color:var(--yel)'>sobran "+fmt(r.sobra)+" (el plan queda saldado — no se cobra de más)</span>");
   el.innerHTML="→ "+partes.join(" · ");
 }
-function _finAdelantar(finId){
+// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
+function _finAdelantarAntes(finId){
   if(window._finCobrando)return; window._finCobrando=true;
   var f=window._finVerTmp||{};
   var monto=Math.round(parseFloat((document.getElementById('finAdelMonto')||{}).value)||0);
@@ -9776,7 +9833,161 @@ function _finGuardarCuota(cuotaId){
     toast("Cuota actualizada ✓","tok"); _finVer(window._finVerTmp.id); loadPedidosWeb();
   }).catch(function(e){toast("Error: "+(e.message||""),"terr");});
 }
+// ── Financiación, para el lote (2026-12-05) ──────────────────────────
+// Lo que antes escribía _finEntregarStock (la mercadería reservada pasa a vendida), sin escribir.
+function _finEntregarPlan(tx, ped){
+  return apiGet("pedidos_catalogo","select=items,estado_envio&id=eq."+ped.id).then(function(rows){
+    if(!Array.isArray(rows)) throw new Error("No se pudo leer el pedido. Probá de nuevo.");
+    var p=rows[0]; if(!p)return;
+    var items=_txArr(p.items), esperas=[];
+    tx.guardas.push({ pedido_id:ped.id });
+    items.forEach(function(it){
+      if(!it||it.isDecan)return;
+      var qty=(it.qty||1)*(it.cajaCant||1);
+      var _cid=comboIdDeItem(it);
+      if(_cid){
+        esperas.push(_comboComponentes(_cid, it).then(function(ci){
+          if(!Array.isArray(ci)) return;
+          ci.filter(function(c){return c.producto_id;}).forEach(function(c){
+            var cant=(c.cantidad||1)*(it.qty||1);
+            tx.ajustes.push(Object.assign({ pid:c.producto_id, motivo:"Entrega financiada combo "+(ped.nro_orden||'') }, _dV(VENDEDOR_ID,+cant,{reserva:-cant})));
+            tx.movs.push({ producto_id:c.producto_id, producto_nombre:c.producto_nombre||('Prod #'+c.producto_id), tipo:'venta', cantidad:cant,
+              motivo:'Entrega financiada '+(ped.nro_orden||'')+' (combo)', usuario:VENDEDOR_NOMBRE||'sistema', periodo:periodoActual });
+          });
+        }));
+        return;
+      }
+      if(!_esProductoNumerico(it.producto_id))return;
+      tx.ajustes.push(Object.assign({ pid:parseInt(it.producto_id,10), motivo:"Entrega financiada "+(ped.nro_orden||'') }, _dV(VENDEDOR_ID,+qty,{reserva:-qty})));
+      tx.movs.push({ producto_id:parseInt(it.producto_id,10), producto_nombre:it.nombre||'', tipo:"venta", cantidad:qty,
+        motivo:"Entrega financiada "+(ped.nro_orden||'')+" (se cobra por cuotas)", usuario:VENDEDOR_NOMBRE||"vendedor", periodo:periodoActual });
+    });
+    return Promise.all(esperas).then(function(){
+      tx.pedidos.push({ id:ped.id, patch:{ estado_envio:'entregado', entregado_at:new Date().toISOString() } });
+    });
+  });
+}
+// Avance de lo cobrado en el pedido. conTope: la mora no infla lo cobrado del pedido.
+function _finAvancePlan(tx, pedidoId, monto, conTope){
+  return apiGet("pedidos_catalogo","select=cobrado_parcial,cobrado_total,total&id=eq."+pedidoId).then(function(pr){
+    if(!Array.isArray(pr)) throw new Error("No se pudo leer el pedido. Probá de nuevo.");
+    var p=pr[0]||{};
+    var antes=Math.max(parseFloat(p.cobrado_parcial)||0,parseFloat(p.cobrado_total)||0);
+    var nuevo=antes+monto;
+    if(conTope && parseFloat(p.total)>0) nuevo=Math.min(nuevo, parseFloat(p.total));
+    if(pr[0]) tx.guardas.push({ pedido_id:pedidoId, cobrado:antes });
+    tx.pedidos.push({ id:pedidoId, patch:{ cobrado_parcial:nuevo, cobrado_total:nuevo } });
+  });
+}
+// ¿Cuántas cuotas quedan impagas además de las que se están pagando en este lote?
+function _finQuedanImpagas(finId, pagandose){
+  return apiGet("financiacion_cuotas","select=id&financiacion_id=eq."+finId+"&pagada=eq.false").then(function(rest){
+    if(!Array.isArray(rest)) throw new Error("No se pudieron leer las cuotas del plan. Probá de nuevo.");
+    return rest.filter(function(r){ return pagandose.indexOf(r.id)<0; }).length;
+  });
+}
+// Lo que antes escribía _finCompletar. Devuelve la función que avisa, para llamarla DESPUÉS de guardar.
+function _finCompletarPlan(tx, f){
+  tx.financiaciones.push({ id:f.id, patch:{ estado:'completada' } });
+  tx.pedidos.push({ id:f.pedido_id, patch:{ estado:'cobrado', confirmado_cobro:true, confirmado_at:new Date().toISOString() } });
+  var p=Promise.resolve();
+  if(!f.entregado){
+    p=_finEntregarPlan(tx, {id:f.pedido_id,nro_orden:f.nro_orden}).then(function(){ tx.financiaciones.push({ id:f.id, patch:{ entregado:true } }); });
+  }
+  return p.then(function(){
+    tx.logs.push({ pedido_id:f.pedido_id, pedido_tabla:'pedidos_catalogo', estado:'cobrado', nota:'Financiación completada: todas las cuotas pagadas. Pedido saldado.' });
+    return function(){
+      toast("🎉 ¡Financiación COMPLETA! El pedido quedó cobrado y saldado.","tok",6000);
+      try{ _avisoPropio('financiacion','🎉 Financiación completa','Se pagaron todas las cuotas de '+(f.nro_orden||'')+'. El pedido quedó saldado.', f.id); }catch(e){}
+    };
+  });
+}
+function _finAdelantar(finId){
+  // 2026-12-05: el adelanto va entero en UNA llamada (cobro_atomico). El camino viejo queda en _finAdelantarAntes.
+  if(!window._COBRO_ATOMICO) return _finAdelantarAntes(finId);
+  if(window._finCobrando)return; window._finCobrando=true;
+  var f=window._finVerTmp||{};
+  var monto=Math.round(parseFloat((document.getElementById('finAdelMonto')||{}).value)||0);
+  if(monto<=0){toast("Poné el monto del adelanto","twarn");window._finCobrando=false;return;}
+  var r=_finAdelCalcular(monto);
+  var aplicado=monto-r.sobra;
+  if(aplicado<=0){toast("No hay cuotas impagas a las que aplicar","twarn");window._finCobrando=false;return;}
+  var forma=(document.getElementById('finFormaCobro')||{}).value||'efectivo';
+  var totC=(f.cuotas||[]).length||'?';
+  var det=r.full.map(function(c){return c.nro;}).join(",")+(r.parcial?(r.full.length?"+":"")+"parte de "+r.parcial.c.nro:"");
+  var tx=_txNuevo(f.pedido_id), despues=null;
+  // 1) Plata → venta de QUIEN COBRA
+  tx.ventas.push({
+    vendedor_id:VENDEDOR_ID, producto_id:null,
+    producto_nombre:"⚡ Adelanto cuotas "+det+"/"+totC+" — "+(f.nro_orden||('fin#'+finId))+(f.cliente_nombre?" ("+f.cliente_nombre+")":""),
+    cantidad:1, precio_unitario:aplicado, segmento:"financiacion", total:aplicado,
+    periodo:periodoActual, estado:"confirmada", origen:"financiacion", forma_cobro:forma, nro_orden:f.nro_orden||null
+  });
+  // 2) Cuotas: enteras pagadas + parcial reducida
+  r.full.forEach(function(c){
+    var _mo=_finMoraDe(c,f);
+    tx.guardas_fin.push({ cuota_id:c.id, monto:parseFloat(c.monto)||0 });
+    tx.fin_cuotas.push({ id:c.id, patch:{pagada:true,pagada_at:new Date().toISOString(),pagada_monto:(parseFloat(c.monto)||0)+_mo,forma_cobro:forma,recargo_aplicado:(parseFloat(c.recargo_aplicado)||0)+_mo} });
+  });
+  if(r.parcial){
+    tx.guardas_fin.push({ cuota_id:r.parcial.c.id, monto:parseFloat(r.parcial.c.monto)||0 });
+    tx.fin_cuotas.push({ id:r.parcial.c.id, patch:{monto:(parseFloat(r.parcial.c.monto)||0)-r.parcial.aplica} });
+  }
+  // 3) Avance en el pedido · 4) ¿quedó saldado?
+  _finAvancePlan(tx, f.pedido_id, aplicado, true).then(function(){
+    return _finQuedanImpagas(finId, r.full.map(function(c){return c.id;}));
+  }).then(function(quedan){
+    if(quedan===0) return _finCompletarPlan(tx, f).then(function(fn){ despues=fn; });
+  }).then(function(){
+    return _txEnviar(tx, _txToken('fina'));
+  }).then(function(){
+    if(despues) despues();
+    toast("⚡ Adelanto aplicado: "+fmt(aplicado)+" ✓","tok",4500);
+    window._finCobrando=false; _finVer(finId); loadPedidosWeb();
+  }).catch(function(e){console.error("[fin adelanto]",e);toast("No se guardó nada del adelanto: "+(_txMsg(e)||""),"terr",7000);window._finCobrando=false;});
+}
 function _finCobrarCuota(finId, cuotaId){
+  // 2026-12-05: el cobro de la cuota va entero en UNA llamada (cobro_atomico). El camino viejo queda en _finCobrarCuotaAntes.
+  if(!window._COBRO_ATOMICO) return _finCobrarCuotaAntes(finId, cuotaId);
+  if(window._finCobrando)return; window._finCobrando=true;
+  var forma=(document.getElementById('finFormaCobro')||{}).value||'efectivo';
+  apiGet("financiacion_cuotas","select=*&id=eq."+cuotaId).then(function(rows){
+    var c=rows&&rows[0];
+    if(!c||c.pagada){toast(c?"Esa cuota ya está pagada":"Cuota no encontrada","twarn");window._finCobrando=false;return;}
+    var f=window._finVerTmp||{};
+    var totC=(f.cuotas||[]).length||'?';
+    // ⚖️ mora acumulada de esta cuota (calculada por la config del plan)
+    var mora=_finMoraDe(c,f);
+    var totalCobrar=(parseFloat(c.monto)||0)+mora;
+    var _pMora = mora>0 ? bellConfirmP("Cuota "+c.nro+": "+fmt(c.monto)+"\n⚖️ Mora por atraso: +"+fmt(mora)+"\n─────────────\nTOTAL A COBRAR: "+fmt(totalCobrar)+"\n\n¿Confirmás el cobro con la mora incluida?\n(Cancelá si querés perdonarle la mora: configurá 'Sin mora' o poné días de gracia)") : Promise.resolve(true);
+    return _pMora.then(function(ok){
+      if(!ok){ window._finCobrando=false; return; }
+      var tx=_txNuevo(f.pedido_id), despues=null;
+      tx.guardas_fin.push({ cuota_id:cuotaId, monto:parseFloat(c.monto)||0 });
+      tx.ventas.push({
+        vendedor_id:VENDEDOR_ID, producto_id:null, // 💰 la plata es de QUIEN COBRA (asignación = informativa)
+        producto_nombre:"💳 Cuota "+c.nro+"/"+totC+" — "+(f.nro_orden||('fin#'+finId))+(f.cliente_nombre?" ("+f.cliente_nombre+")":"")+(mora>0?" [+"+fmt(mora)+" mora]":""),
+        cantidad:1, precio_unitario:totalCobrar, segmento:"financiacion", total:totalCobrar,
+        periodo:periodoActual, estado:"confirmada", origen:"financiacion", forma_cobro:forma, nro_orden:f.nro_orden||null
+      });
+      tx.fin_cuotas.push({ id:cuotaId, patch:{pagada:true,pagada_at:new Date().toISOString(),pagada_monto:totalCobrar,forma_cobro:forma,recargo_aplicado:(parseFloat(c.recargo_aplicado)||0)+mora} });
+      return _finAvancePlan(tx, f.pedido_id, totalCobrar, true).then(function(){
+        return _finQuedanImpagas(finId, [cuotaId]);
+      }).then(function(quedan){
+        if(quedan===0) return _finCompletarPlan(tx, f).then(function(fn){ despues=fn; });
+      }).then(function(){
+        return _txEnviar(tx, _txToken('fin'));
+      }).then(function(){
+        if(despues) despues();
+        toast("💵 Cuota "+c.nro+" cobrada: "+fmt(totalCobrar)+(mora>0?" (incluye "+fmt(mora)+" de mora)":"")+" ✓","tok",4500);
+        try{ _avisoPropio('financiacion','💵 Cuota cobrada','Cuota '+c.nro+'/'+totC+' de '+fmt(totalCobrar)+(mora>0?' (incluye '+fmt(mora)+' de mora)':'')+' — '+(f.nro_orden||'')+(f.cliente_nombre?' · '+f.cliente_nombre:''), finId); }catch(e){}
+        window._finCobrando=false; _finVer(finId); loadPedidosWeb();
+      }).catch(function(e){console.error("[fin cobrar]",e);toast("No se guardó nada del cobro: "+(_txMsg(e)||""),"terr",7000);window._finCobrando=false;});
+    });
+  }).catch(function(){window._finCobrando=false;});
+}
+// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
+function _finCobrarCuotaAntes(finId, cuotaId){
   if(window._finCobrando)return; window._finCobrando=true;
   var forma=(document.getElementById('finFormaCobro')||{}).value||'efectivo';
   apiGet("financiacion_cuotas","select=*&id=eq."+cuotaId).then(function(rows){
@@ -18065,6 +18276,49 @@ function enActualizarSaldo(){
 }
 
 function enGuardar(){
+  // 2026-12-05: el encargo y la venta de su seña se guardan juntos en UNA llamada (cobro_atomico). El camino viejo queda en enGuardarAntes.
+  if(!window._COBRO_ATOMICO) return enGuardarAntes();
+  var nombre=(document.getElementById("enNombre")||{}).value||"";
+  var marca=(document.getElementById("enMarca")||{}).value||"";
+  var cliente=(document.getElementById("enCliente")||{}).value||"";
+  var tel=(document.getElementById("enTel")||{}).value||"";
+  var fecha=(document.getElementById("enFecha")||{}).value||"";
+  var cant=parseInt((document.getElementById("enCant")||{}).value)||1;
+  var precio=parseFloat((document.getElementById("enPrecio")||{}).value)||0;
+  var hasSena=(document.getElementById("enHasSena")||{}).checked;
+  var sena=hasSena?(parseFloat((document.getElementById("enSena")||{}).value)||0):0;
+  var notas=(document.getElementById("enNotas")||{}).value||"";
+  if(!nombre){toast("Ingresa el nombre","twarn");return;}
+  if(!precio){toast("Ingresa el precio","twarn");return;}
+  if(sena>precio*cant){toast("La sena supera el total","twarn");return;}
+  // 🔒 FIX 2026-08-08: doble click creaba el encargo (y la venta de la seña) dos veces
+  if(window._enGuardando)return; window._enGuardando=true;
+  setTimeout(function(){window._enGuardando=false;},4000);
+  var total=precio*cant;
+  var saldo=total-sena;
+  var periodo=document.getElementById("hPeriodo")?document.getElementById("hPeriodo").textContent||"general":"general";
+  var nro="ENC-"+Math.floor(100000+Math.random()*900000);
+  var tx=_txNuevo(null);
+  tx.encargos.push({
+    vendedor_id:VENDEDOR_ID,cliente_nombre:cliente,cliente_tel:tel,
+    producto_nombre:nombre,marca:marca,cantidad:cant,precio_unitario:precio,
+    tipo_precio:"fijo",sena:sena,total:total,saldo:saldo,
+    estado:"pendiente",notas:notas+(fecha?" | Entrega: "+fecha:""),periodo:periodo
+  });
+  if(sena>0)tx.ventas.push({
+    vendedor_id:VENDEDOR_ID,producto_id:null,producto_nombre:"Sena encargo: "+nombre,
+    cantidad:1,precio_unitario:sena,segmento:"encargo_sena",total:sena,
+    periodo:periodo,estado:"confirmada",origen:"encargo",nro_orden:nro
+  });
+  _txEnviar(tx,_txToken('enc')).then(function(){
+    toast("Encargo guardado"+(sena>0?" - Sena "+fmt(sena)+" al pozo":""),"tok");
+    var _moE=document.getElementById("moEncargo"); if(_moE)_moE.classList.remove("open");
+    loadPedidosWeb();if(sena>0)loadDineroData();
+  }).catch(function(e){toast("No se guardó el encargo: "+(_txMsg(e)||"probá de nuevo"),"terr");});
+}
+
+// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
+function enGuardarAntes(){
   var nombre=(document.getElementById("enNombre")||{}).value||"";
   var marca=(document.getElementById("enMarca")||{}).value||"";
   var cliente=(document.getElementById("enCliente")||{}).value||"";

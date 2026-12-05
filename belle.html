@@ -12445,6 +12445,61 @@ function _adminGuardarCobroAntes(id){
 // REVERTIR / ANULAR COBRO
 // ═══════════════════════════════════════════════════════════════════
 function _adminRevertirCobro(id){
+  // 2026-12-05: la anulación va entera en UNA llamada (cobro_atomico, sección "anular"). El camino viejo queda en _adminRevertirCobroAntes.
+  if(!window._COBRO_ATOMICO) return _adminRevertirCobroAntes(id);
+  bellConfirm('Anular el cobro de este pedido?\n\n• El pedido vuelve a estado "pendiente"\n• Las ventas creadas se BORRAN del sistema (vendedor pierde esa venta)\n• El stock vendido se devuelve a RESERVA (vuelve al estado pre-cobro)\n• Si era CC, el pago se BORRA de cc_pagos\n\n¿Continuar?', function(){
+  var tx=_txNuevo(id, null);
+  apiGet('pedidos_catalogo','select=*&id=eq.'+id).then(function(d){
+    if(!Array.isArray(d)||!d.length) throw new Error('Pedido no encontrado');
+    var p=d[0];
+    var nroOrden=p.nro_orden||('WEB-'+id);
+    var items=_txArr(p.items);
+    tx.vendedor_id=p.vendedor_id||null;
+    tx.guardas.push({ pedido_id:id, cobrado:_pedidoCobrado(p), items_cobrados:_pedParseItemsCobrados(p) });
+    // en el servidor: borra las ventas del pedido, sus aplicaciones de pago (y el pago si queda sin aplicaciones) y deja las cuotas en pendiente
+    tx.anular={ pedido_id:id, nro_orden:nroOrden };
+    // el pedido vuelve a pendiente
+    tx.pedidos.push({ id:id, patch:{ estado:'pendiente', confirmado_cobro:false, cobrado_total:0, cobrado_parcial:0, confirmado_at:null, forma_pago:null, items_cobrados:'[]' } });
+    // el stock vendido vuelve a reserva: SOLO los ítems que de verdad se habían cobrado (items_cobrados)
+    var _cobIdx=_pedParseItemsCobrados(p).map(function(x){ return parseInt(x,10); });
+    var _todoCobrado=(!_cobIdx.length) && p.estado==='cobrado';
+    var _estabaCobrado=function(i){ return _todoCobrado || _cobIdx.indexOf(i)>=0; };
+    // un pedido transferido SIN reserva nunca tuvo la mercadería apartada: lo cobrado vuelve al disponible
+    var _sinRes=(typeof window._pedSinReserva==='function') && window._pedSinReserva(p);
+    var _vuelve=function(q){ return _sinRes ? {stock_actual:+q} : {reserva:+q}; };
+    var esperas=[];
+    items.forEach(function(it, _idx){
+      if(!_estabaCobrado(_idx)) return;
+      var _cid=comboIdDeItem(it);
+      if(_cid){
+        esperas.push(_comboComponentes(_cid, it).then(function(ci){
+          if(!Array.isArray(ci))return;
+          ci.filter(function(c){return c.producto_id;}).forEach(function(c){
+            var q=(parseInt(c.cantidad)||1)*(parseInt(it.qty)||1);
+            tx.ajustes.push(Object.assign({ pid:c.producto_id, motivo:'Revertir combo '+nroOrden }, _dV(p.vendedor_id,-q,_vuelve(q))));
+          });
+        }));
+        return;
+      }
+      if(it.isDecan||!_esProductoNumerico(it.producto_id))return;
+      var qty=(parseInt(it.qty)||parseInt(it.cantidad)||1)*(parseInt(it.cajaCant)||1);
+      tx.ajustes.push(Object.assign({ pid:parseInt(it.producto_id,10), motivo:'Revertir cobro '+nroOrden }, _dV(p.vendedor_id,-qty,_vuelve(qty))));
+    });
+    _txLog(tx, id, 'pendiente', 'Cobro anulado por admin (ventas borradas, stock devuelto a reserva, cc_pagos borrado, cuotas reseteadas)', curUser||'admin');
+    return Promise.all(esperas);
+  }).then(function(){
+    return _txEnviar(tx, _txToken('anu'));
+  }).then(function(){
+    toast('Cobro anulado ✅ — pedido vuelve a pendiente','tok');
+    var _md=document.getElementById('_moDetallePed');if(_md)_md.remove();
+    loadPedidos();
+    if(typeof loadProds==='function')loadProds();
+  }).catch(function(e){toast('No se anuló nada: '+(_txMsg(e)||''),'terr');console.error(e);});
+  });
+}
+
+// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
+function _adminRevertirCobroAntes(id){
   bellConfirm('Anular el cobro de este pedido?\n\n• El pedido vuelve a estado "pendiente"\n• Las ventas creadas se BORRAN del sistema (vendedor pierde esa venta)\n• El stock vendido se devuelve a RESERVA (vuelve al estado pre-cobro)\n• Si era CC, el pago se BORRA de cc_pagos\n\n¿Continuar?', function(){
   apiGet('pedidos_catalogo','select=*&id=eq.'+id).then(function(d){
     if(!Array.isArray(d)||!d.length)return;
@@ -24826,7 +24881,7 @@ window._txNuevo = function(pedidoId, vendId){
 };
 window._txToken = function(pref){ return 'adm-'+(pref||'cob')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10); };
 window._txVacio = function(tx){
-  return !tx.pago && !tx.aplicaciones.length && !tx.ventas.length && !tx.ajustes.length && !tx.movs.length && !tx.cuotas.length && !tx.pedidos.length && !tx.saldos.length && !tx.logs.length;
+  return !tx.anular && !tx.pago && !tx.aplicaciones.length && !tx.ventas.length && !tx.ajustes.length && !tx.movs.length && !tx.cuotas.length && !tx.pedidos.length && !tx.saldos.length && !tx.logs.length;
 };
 window._txMsg = function(e){ return String((e&&e.message)||e||'').replace(/^PEDIDO_CAMBIO:\s*/,''); };
 window._txLog = function(tx, pedidoId, estado, nota, usuario){
