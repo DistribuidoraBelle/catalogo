@@ -19,9 +19,9 @@ Y el rebelde que volvió del archivo: Fleur du Mâle, azahar, bergamota y tonka,
 
 ## PARTE 2 · LE BEAU (4)
 Si Le Male es el marinero, Le Beau es el paraíso. En 2019 Gaultier se inspiró en el Jardín del Edén, y su Adán olía a coco, bergamota y haba tonka. [Le Beau · verano · día a día]
-Después se puso más tentador: ananá, jengibre e iris en Le Beau Le Parfum, el de las citas de verano. [Le Parfum · citas · noche]
+Después se puso más tentador: ananá, jengibre y coco en Le Beau Le Parfum, el de las citas de verano. [Le Parfum · citas · noche]
 El jardín siguió creciendo: Paradise Garden, con agua de coco, higo verde y sándalo, fresco a morir. [Paradise Garden · verano · gimnasio]
-Y en 2026 floreció Narcisse: coco, azahar y vainilla, suave y luminoso para el día. [Narcisse · día a día · citas]
+Y en 2026 llegó Narcisse: bergamota, almizcle y haba tonka, una caricia en la piel. [Narcisse · día a día · citas]
 ¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com. Seguinos: se viene el escándalo.
 
 ## PARTE 3 · SCANDAL POUR HOMME (5)

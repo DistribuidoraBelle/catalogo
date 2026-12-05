@@ -887,9 +887,9 @@ Los encontrás en 👉 distribuidorabelle.com
 Si Le Male es el marinero, Le Beau es el paraíso 🌴
 Parte 2 de la serie Jean Paul Gaultier: la familia Le Beau 👇
 🥥 Le Beau → coco, bergamota y tonka
-🍍 Le Beau Le Parfum → ananá, jengibre e iris
+🍍 Le Beau Le Parfum → ananá, jengibre y coco
 🌿 Paradise Garden → agua de coco, higo verde y sándalo
-🌼 Le Beau Narcisse → coco, azahar y vainilla (¡la novedad 2026!)
+🌼 Le Beau Narcisse → bergamota, almizcle y haba tonka (¡la novedad 2026!)
 ¿Con cuál te quedás? Comentalo 👇
 Los encontrás en 👉 distribuidorabelle.com
 
