@@ -12673,7 +12673,7 @@ function _devolverStockPedido(p, opts){
 // ═══════════════════════════════════════════════════════════════════
 // REACTIVAR PEDIDO CANCELADO (vuelve a pendiente, RE-RESERVA stock)
 // ═══════════════════════════════════════════════════════════════════
-function _adminReactivarPedido(id){
+function _adminReactivarPedidoAntes(id){
   apiGet('pedidos_catalogo','select=*&id=eq.'+id).then(function(data){
     if(!Array.isArray(data)||!data.length)return;
     var p=data[0];
@@ -12727,7 +12727,7 @@ function _adminReactivarPedido(id){
 // ═══════════════════════════════════════════════════════════════════
 // CANCELAR PEDIDO (devuelve stock)
 // ═══════════════════════════════════════════════════════════════════
-function _adminCancelarPedido(id){
+function _adminCancelarPedidoAntes(id){
   bellConfirm('Cancelar este pedido?\n\nSe va a:\n• Marcar como cancelado\n• DEVOLVER el stock al inventario\n• Si estaba cobrado: BORRAR las ventas creadas y el pago de CC (si era CC)\n\nNO se borra el pedido (queda como cancelado para histórico).', function(){
   // FIX 2026-05-16: guard de idempotencia
   apiGet('pedidos_catalogo','select=*&id=eq.'+id).then(function(data){
@@ -12769,7 +12769,7 @@ function _adminCancelarPedido(id){
 // ═══════════════════════════════════════════════════════════════════
 // ELIMINAR PEDIDO (definitivo)
 // ═══════════════════════════════════════════════════════════════════
-function _adminEliminarPedido(id){
+function _adminEliminarPedidoAntes(id){
   bellConfirm('⚠️ ELIMINAR ESTE PEDIDO DEFINITIVAMENTE?\n\nEsto BORRA el pedido de la base de datos y todo lo asociado:\n• Las ventas creadas (si estaba cobrado)\n• El stock se devuelve\n• Los cc_pagos asociados (si era CC)\n• Los logs del pedido\n\nNO se puede deshacer. Si solo querés cancelar, usá Cancelar (queda en histórico).\n\n¿Seguro?', function(){
   bellConfirm('🚨 ÚLTIMA CONFIRMACIÓN: borrar pedido para SIEMPRE?', function(){
   apiGet('pedidos_catalogo','select=*&id=eq.'+id).then(function(data){
@@ -12789,6 +12789,157 @@ function _adminEliminarPedido(id){
     loadPedidos();
     if(typeof loadProds==='function')loadProds();
   }).catch(function(e){toast('Error: '+(e.message||''),'terr');console.error(e);});
+  });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CANCELAR / REACTIVAR / ELIMINAR EN UN SOLO PASO (2026-12-05)
+// Mismas reglas que las versiones *Antes de arriba, pero arman el lote y lo mandan en UNA llamada a
+// cobro_atomico (sección "deshacer"): estado, cuotas, stock, ventas, pagos y anotación van juntos o no va nada.
+// Si el pedido cambió desde que se leyó (otra pestaña, un vendedor que cobró) el servidor no guarda y avisa.
+// window._COBRO_ATOMICO=false vuelve a las versiones anteriores.
+// ═══════════════════════════════════════════════════════════════════
+// Igual que _devolverStockPedido pero SIN escribir: deja las devoluciones de stock en el lote.
+// Devuelve {estabaCobrado, nroOrden}.
+function _devolverStockPlan(tx, p, opts){
+  opts=opts||{};
+  var id=p.id, nroOrden=p.nro_orden||('WEB-'+id), prefijo=opts.prefijo||'Cancelación';
+  var devolverStock=opts.devolverStock!==false;
+  var _idxCob=_pedParseItemsCobrados(p);
+  var estabaCobrado=(p.estado==='cobrado'||p.estado==='cobrado_parcial'||p.confirmado_cobro||(parseFloat(p.cobrado_total)||0)>0);
+  var fuera={ estabaCobrado:!!estabaCobrado, nroOrden:nroOrden };
+  if(!devolverStock) return Promise.resolve(fuera);
+  return apiGet('ventas','select=id&nro_orden=eq.'+encodeURIComponent(nroOrden)+'&estado=not.in.(cancelada,eliminada_admin)&limit=1').then(function(_vv){
+    if(!Array.isArray(_vv)) throw new Error('No se pudieron leer las ventas del pedido. Probá de nuevo.');
+    var _hayVentas=_vv.length>0;
+    var items=_txArr(p.items), cadena=Promise.resolve();
+    items.forEach(function(it,_i){
+      if(!it||it.isDecan) return;
+      var _itVendido=_idxCob.length?(_idxCob.indexOf(_i)>=0):(estabaCobrado&&_hayVentas);
+      var qty=(parseInt(it.qty)||parseInt(it.cantidad)||1)*(parseInt(it.cajaCant)||1);
+      var _cid=comboIdDeItem(it);
+      if(_cid){
+        cadena=cadena.then(function(){ return _comboComponentes(_cid, it); }).then(function(ci){
+          if(!Array.isArray(ci)) return;
+          ci.filter(function(c){return c.producto_id;}).forEach(function(c){
+            var q=(parseInt(c.cantidad)||1)*qty;
+            var d=_itVendido ? _dV(p.vendedor_id,-q,{stock_actual:+q}) : {stock_actual:+q,reserva:-q};
+            d.pid=parseInt(c.producto_id,10); d.motivo=prefijo+' combo '+nroOrden;
+            tx.ajustes.push(d);
+          });
+        });
+        return;
+      }
+      if(!_esProductoNumerico(it.producto_id)) return;
+      var d=_itVendido ? _dV(p.vendedor_id,-qty,{stock_actual:+qty}) : {stock_actual:+qty,reserva:-qty};
+      d.pid=parseInt(it.producto_id,10); d.motivo=prefijo+' pedido '+nroOrden;
+      tx.ajustes.push(d);
+    });
+    return cadena.then(function(){ return fuera; });
+  });
+}
+function _admCobradoDe(p){ return Math.max(parseFloat(p.cobrado_parcial)||0, parseFloat(p.cobrado_total)||0); }
+function _admDeshacerError(e, que){
+  console.error('['+que+']', e);
+  toast('No se pudo '+que+': '+(_txMsg(e)||'probá de nuevo')+' — no se guardó nada','terr',8000);
+  loadPedidos();
+}
+function _admDeshacerListo(){
+  var _md=document.getElementById('_moDetallePed');if(_md)_md.remove();
+  loadPedidos();
+  if(typeof loadProds==='function')loadProds();
+}
+
+function _adminCancelarPedido(id){
+  if(window._COBRO_ATOMICO===false) return _adminCancelarPedidoAntes(id);
+  bellConfirm('Cancelar este pedido?\n\nSe va a:\n• Marcar como cancelado\n• DEVOLVER el stock al inventario\n• Si estaba cobrado: BORRAR las ventas creadas y el pago de CC (si era CC)\n\nNO se borra el pedido (queda como cancelado para histórico).', function(){
+  apiGet('pedidos_catalogo','select=*&id=eq.'+id).then(function(data){
+    if(!Array.isArray(data)||!data.length) return null;
+    var p=data[0];
+    if(p.estado==='cancelado'){
+      toast('Este pedido ya está cancelado','twarn');
+      _logAct('intento_cancelar_pedido_duplicado',{pedido_id:id});
+      return null;
+    }
+    var tx=_txNuevo(id, p.vendedor_id);
+    tx.guardas.push({ pedido_id:id, cobrado:_admCobradoDe(p), items_cobrados:_pedParseItemsCobrados(p) });
+    return _devolverStockPlan(tx, p, {prefijo:'Cancelación'}).then(function(r){
+      tx.deshacer={ tipo:'cancelar', pedido_id:id, nro_orden:r.nroOrden, estado:p.estado||'', borrar_cobros:r.estabaCobrado };
+      tx.pedidos.push({ id:id, patch:{ estado:'cancelado' } });
+      _txLog(tx, id, 'cancelado', 'Cancelado por admin (stock devuelto, ventas/cc_pagos borrados si estaba cobrado)', curUser||'admin');
+      return _txEnviar(tx, _txToken('canc'));
+    });
+  }).then(function(res){
+    if(!res) return;
+    toast('Pedido cancelado y stock devuelto ✅','tok');
+    _admDeshacerListo();
+  }).catch(function(e){ _admDeshacerError(e,'cancelar'); });
+  });
+}
+
+function _adminReactivarPedido(id){
+  if(window._COBRO_ATOMICO===false) return _adminReactivarPedidoAntes(id);
+  apiGet('pedidos_catalogo','select=*&id=eq.'+id).then(function(data){
+    if(!Array.isArray(data)||!data.length) return null;
+    var p=data[0];
+    if(p.estado!=='cancelado'){toast('El pedido no está cancelado','twarn');return null;}
+    return bellConfirmP('Reactivar este pedido?\n\n• Vuelve a estado "pendiente"\n• Se RE-RESERVA el stock de los items (descuenta stock_actual y suma a reserva)\n• Si no hay stock suficiente puede dar error\n\n¿Continuar?').then(function(_ok){ if(!_ok) return null;
+      var nro=p.nro_orden||('WEB-'+id);
+      var tx=_txNuevo(id, p.vendedor_id);
+      tx.deshacer={ tipo:'reactivar', pedido_id:id, nro_orden:nro, estado:'cancelado' };
+      // vuelve a pendiente SIN nada cobrado: todo el stock queda apartado de nuevo, así que tampoco hay productos
+      // marcados como cobrados (antes quedaban marcados los del cobro anterior y al cobrarlo de nuevo se salteaban)
+      tx.pedidos.push({ id:id, patch:{ estado:'pendiente', confirmado_cobro:false, cobrado_total:0, cobrado_parcial:0, items_cobrados:'[]', cobrado_at:null, confirmado_at:null } });
+      var items=_txArr(p.items), cadena=Promise.resolve();
+      items.forEach(function(it){
+        if(!it||it.isDecan) return;
+        var qty=(parseInt(it.qty)||parseInt(it.cantidad)||1)*(parseInt(it.cajaCant)||1);
+        var _cid=comboIdDeItem(it);
+        if(_cid){
+          cadena=cadena.then(function(){ return _comboComponentes(_cid, it); }).then(function(ci){
+            if(!Array.isArray(ci)) return;
+            ci.filter(function(c){return c.producto_id;}).forEach(function(c){
+              var q=(parseInt(c.cantidad)||1)*qty;
+              tx.ajustes.push({ pid:parseInt(c.producto_id,10), stock_actual:-q, reserva:+q, motivo:'Reactivar combo '+nro });
+            });
+          });
+          return;
+        }
+        if(!_esProductoNumerico(it.producto_id)) return;
+        tx.ajustes.push({ pid:parseInt(it.producto_id,10), stock_actual:-qty, reserva:+qty, motivo:'Reactivar pedido '+nro });
+      });
+      return cadena.then(function(){
+        _txLog(tx, id, 'pendiente', 'Reactivado por admin (stock re-reservado)', curUser||'admin');
+        return _txEnviar(tx, _txToken('react'));
+      });
+    });
+  }).then(function(res){
+    if(!res) return;
+    toast('Pedido reactivado ✅ — stock re-reservado','tok');
+    _admDeshacerListo();
+  }).catch(function(e){ _admDeshacerError(e,'reactivar'); });
+}
+
+function _adminEliminarPedido(id){
+  if(window._COBRO_ATOMICO===false) return _adminEliminarPedidoAntes(id);
+  bellConfirm('⚠️ ELIMINAR ESTE PEDIDO DEFINITIVAMENTE?\n\nEsto BORRA el pedido de la base de datos y todo lo asociado:\n• Las ventas creadas (si estaba cobrado)\n• El stock se devuelve\n• Los cc_pagos asociados (si era CC)\n• Los logs del pedido\n\nNO se puede deshacer. Si solo querés cancelar, usá Cancelar (queda en histórico).\n\n¿Seguro?', function(){
+  bellConfirm('🚨 ÚLTIMA CONFIRMACIÓN: borrar pedido para SIEMPRE?', function(){
+  apiGet('pedidos_catalogo','select=*&id=eq.'+id).then(function(data){
+    if(!Array.isArray(data)||!data.length) return null;
+    var p=data[0];
+    var tx=_txNuevo(id, p.vendedor_id);
+    // Si NO estaba cancelado tiene stock reservado/vendido → se devuelve. Si estaba cancelado el stock ya volvió.
+    if(p.estado!=='cancelado') tx.guardas.push({ pedido_id:id, cobrado:_admCobradoDe(p), items_cobrados:_pedParseItemsCobrados(p) });
+    return _devolverStockPlan(tx, p, {prefijo:'Eliminación', devolverStock:p.estado!=='cancelado'}).then(function(r){
+      tx.deshacer={ tipo:'eliminar', pedido_id:id, nro_orden:r.nroOrden, estado:p.estado||'', borrar_cobros:r.estabaCobrado };
+      return _txEnviar(tx, _txToken('elim'));
+    });
+  }).then(function(res){
+    if(!res) return;
+    toast('Pedido eliminado','tok');
+    _admDeshacerListo();
+  }).catch(function(e){ _admDeshacerError(e,'eliminar'); });
   });
   });
 }
@@ -23360,7 +23511,136 @@ function _ccRedistribuirCuotas(pedidoId, totalPagado){
     return Promise.all(ps);
   });
 }
+// ── Borrar un pago en UN paso (2026-12-05) ──────────────────────────────────────────────
+// Mismas reglas que _admBorrarPagoAntes, pero arma el lote y lo manda en una llamada (sección "borrar_pago" de
+// cobro_atomico): pedidos, cuotas, stock, ventas, saldo y el pago van juntos o no va nada.
+// Igual que _ccRedistribuirCuotas pero SIN escribir: deja los cambios de cuotas en el lote.
+function _ccRedistribuirPlan(tx, pedidoId, totalPagado){
+  return apiGet("cc_cuotas","select=id,monto,monto_pagado,estado,fecha_pago&pedido_id=eq."+pedidoId+"&estado=neq.cancelada&order=fecha_vencimiento.asc,nro_cuota.asc").then(function(cs){
+    if(!Array.isArray(cs)) throw new Error('No se pudieron leer las cuotas del pedido. Probá de nuevo.');
+    var resto=Math.max(0, parseFloat(totalPagado)||0);
+    cs.forEach(function(c){
+      var monto=parseFloat(c.monto)||0, pag=Math.min(monto, resto); resto=Math.round((resto-pag)*100)/100;
+      pag=Math.round(pag*100)/100;
+      var est = (monto>0 && pag>=monto-0.01) ? 'pagada' : (pag>0.01 ? 'parcial' : (c.estado==='vencida' ? 'vencida' : 'pendiente'));
+      if(Math.abs((parseFloat(c.monto_pagado)||0)-pag)<0.01 && c.estado===est) return;   // esta cuota ya estaba bien
+      var patch={ monto_pagado:pag, estado:est, updated_at:new Date().toISOString() };
+      if(est!=='pagada') patch.fecha_pago=null;
+      tx.cuotas.push({ id:c.id, patch:patch });
+    });
+  });
+}
 function _admBorrarPago(pagoId, clienteId, clienteNombre){
+  if(window._COBRO_ATOMICO===false) return _admBorrarPagoAntes(pagoId, clienteId, clienteNombre);
+  bellConfirm("⚠️ ¿BORRAR este pago?\n\nEsto va a:\n• Restar el monto de los pedidos a los que se aplicó\n• Si un pedido pasaba a 'cobrado' por este pago, vuelve a 'cobrado_parcial' o 'pendiente'\n• Reducir el saldo a favor del cliente si correspondía\n\nNo se puede deshacer.", function(){
+  var tx=_txNuevo(null, null);
+  Promise.all([
+    apiGet("cc_pagos","select=*&id=eq."+pagoId+"&limit=1"),
+    apiGet("cc_pagos_aplicaciones","select=*&pago_id=eq."+pagoId)
+  ]).then(function(res){
+    var pago = res[0]&&res[0][0];
+    if(!pago){toast("Pago no encontrado","terr");return null;}
+    if(!Array.isArray(res[1])) throw new Error('No se pudo leer a qué pedidos se aplicó el pago. Probá de nuevo.');
+    var aplics = res[1];
+    tx.vendedor_id = pago.vendedor_id||null;
+    tx.borrar_pago = { pago_id:pagoId, monto:parseFloat(pago.monto)||0, aplicaciones:aplics.length, ventas_de:[] };
+    var saldoFavorRevertir = parseFloat(pago.saldo_a_favor)||0;
+    // un mismo pago puede tener dos renglones para el mismo pedido: se suman
+    var porPed={}, orden=[];
+    aplics.forEach(function(ap){
+      if(!ap.pedido_id) return;
+      if(!(ap.pedido_id in porPed)){ porPed[ap.pedido_id]=0; orden.push(ap.pedido_id); }
+      porPed[ap.pedido_id]+=parseFloat(ap.monto_aplicado)||0;
+    });
+    var chain = Promise.resolve();
+    orden.forEach(function(pedId){
+      chain = chain.then(function(){
+        return apiGet("pedidos_catalogo","select=id,cobrado_total,cobrado_parcial,total,estado,nro_orden,vendedor_id,items,items_cobrados,origen,con_reserva&id=eq."+pedId+"&limit=1");
+      }).then(function(rows){
+        if(!Array.isArray(rows)) throw new Error('No se pudo leer el pedido #'+pedId+'. Probá de nuevo.');
+        var p = rows[0];
+        if(!p) return null;
+        if(p.estado==='cancelado') return null;   // un pedido cancelado no se toca: solo se va el pago
+        var nuevoCobrado = Math.max(0, (parseFloat(p.cobrado_total)||0) - porPed[pedId]);
+        var totalP = parseFloat(p.total)||0;
+        var patch = { cobrado_total: nuevoCobrado, cobrado_parcial: nuevoCobrado };
+        var _cobRaw=_pedParseItemsCobrados(p);
+        var _cobIdx=_cobRaw.length ? _cobRaw.map(function(x){ return parseInt(x,10); }) : null;
+        var _sinRes=(typeof window._pedSinReserva==='function') && window._pedSinReserva(p);
+        var _vuelve=function(q){ return _sinRes ? {stock_actual:+q} : {reserva:+q}; };
+        var quedaSinCobrar = (nuevoCobrado <= 0.01);
+        if(quedaSinCobrar){
+          patch.estado = "pendiente"; patch.cobrado_at = null; patch.confirmado_cobro = false; patch.confirmado_at = null;
+        } else if(nuevoCobrado < totalP - 0.01){
+          patch.estado = "cobrado_parcial"; patch.cobrado_at = null; patch.confirmado_cobro = false; patch.confirmado_at = null;
+        }
+        // Si el pedido vuelve a "pendiente" se devuelve el stock vendido y se borran sus ventas. Si queda en parcial,
+        // las ventas y el stock descontado se mantienen (el pedido sigue cobrándose).
+        var revertirTodo = quedaSinCobrar;
+        if(revertirTodo) patch.items_cobrados = '[]';
+        tx.guardas.push({ pedido_id:p.id, cobrado:_admCobradoDe(p), items_cobrados:_cobRaw });
+        tx.pedidos.push({ id:p.id, patch:patch });
+        return _ccRedistribuirPlan(tx, p.id, nuevoCobrado).then(function(){
+          if(!revertirTodo) return;
+          var nroOrden = p.nro_orden || ("#"+p.id);
+          tx.borrar_pago.ventas_de.push({ pedido_id:p.id, nro_orden:nroOrden });
+          // el stock se revierte SOLO si el pedido tenía ventas (si el pago fue parcial, nunca salió de reserva)
+          return apiGet("ventas","select=id&nro_orden=eq."+encodeURIComponent(nroOrden)+"&estado=not.in.(cancelada,eliminada_admin)&limit=1").then(function(vv){
+            if(!Array.isArray(vv)) throw new Error('No se pudieron leer las ventas del pedido. Probá de nuevo.');
+            if(!vv.length) return;
+            var items = _txArr(p.items), c2 = Promise.resolve();
+            items.forEach(function(it, _idx){
+              if(!it||it.isDecan) return;
+              if(_cobIdx && _cobIdx.indexOf(_idx)<0) return;   // ese ítem no se había cobrado → sigue apartado
+              var qty = (parseInt(it.qty)||parseInt(it.cantidad)||1)*(parseInt(it.cajaCant)||1);
+              var _cid=comboIdDeItem(it);
+              if(_cid){
+                c2 = c2.then(function(){ return _comboComponentes(_cid, it); }).then(function(ci){
+                  if(!Array.isArray(ci)) return;
+                  ci.filter(function(x){return x.producto_id;}).forEach(function(cit){
+                    var cTot = (cit.cantidad||1)*qty;
+                    var d=_dV(p.vendedor_id,-cTot,_vuelve(cTot)); d.pid=parseInt(cit.producto_id,10); d.motivo="Reverso combo pago borrado "+nroOrden;
+                    tx.ajustes.push(d);
+                  });
+                });
+                return;
+              }
+              if(_esProductoNumerico(it.producto_id)){
+                var d=_dV(p.vendedor_id,-qty,_vuelve(qty)); d.pid=parseInt(it.producto_id,10); d.motivo="Reverso pago borrado pedido "+nroOrden;
+                tx.ajustes.push(d);
+              }
+            });
+            return c2;
+          });
+        });
+      });
+    });
+    if(saldoFavorRevertir > 0.01){
+      chain = chain.then(function(){
+        return apiGet("clientes","select=saldo_cc&id=eq."+clienteId+"&limit=1");
+      }).then(function(rows){
+        if(!Array.isArray(rows)) throw new Error('No se pudo leer el saldo del cliente. Probá de nuevo.');
+        if(!rows[0]) return;
+        var actual = parseFloat(rows[0].saldo_cc)||0;
+        var delta = -Math.min(actual, saldoFavorRevertir);     // no baja de 0 (misma regla que antes)
+        if(delta) tx.saldos.push({ cliente_id:clienteId, delta:delta });
+      });
+    }
+    return chain.then(function(){ return _txEnviar(tx, _txToken('bpago')); });
+  }).then(function(res){
+    if(!res) return;
+    toast("Pago eliminado y revertido","tok");
+    var moCC = document.getElementById("_moAdminCC");
+    if(moCC){moCC.remove(); _adminVerCC(clienteId, clienteNombre);}
+    if(typeof loadClientes==='function')loadClientes();
+  }).catch(function(e){
+    console.error("[belle] _admBorrarPago err:",e);
+    toast("No se borró el pago: "+(_txMsg(e)||"probá de nuevo")+" — no se guardó nada","terr",8000);
+  });
+  });
+}
+// Camino anterior (varias escrituras sueltas): queda de respaldo con window._COBRO_ATOMICO=false
+function _admBorrarPagoAntes(pagoId, clienteId, clienteNombre){
   bellConfirm("⚠️ ¿BORRAR este pago?\n\nEsto va a:\n• Restar el monto de los pedidos a los que se aplicó\n• Si un pedido pasaba a 'cobrado' por este pago, vuelve a 'cobrado_parcial' o 'pendiente'\n• Reducir el saldo a favor del cliente si correspondía\n\nNo se puede deshacer.", function(){
 
   // Leer el pago + aplicaciones para saber qué revertir
@@ -24881,7 +25161,7 @@ window._txNuevo = function(pedidoId, vendId){
 };
 window._txToken = function(pref){ return 'adm-'+(pref||'cob')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10); };
 window._txVacio = function(tx){
-  return !tx.anular && !tx.pago && !tx.aplicaciones.length && !tx.ventas.length && !tx.ajustes.length && !tx.movs.length && !tx.cuotas.length && !tx.pedidos.length && !tx.saldos.length && !tx.logs.length;
+  return !tx.anular && !tx.deshacer && !tx.borrar_pago && !tx.pago && !tx.aplicaciones.length && !tx.ventas.length && !tx.ajustes.length && !tx.movs.length && !tx.cuotas.length && !tx.pedidos.length && !tx.saldos.length && !tx.logs.length;
 };
 window._txMsg = function(e){ return String((e&&e.message)||e||'').replace(/^PEDIDO_CAMBIO:\s*/,''); };
 window._txLog = function(tx, pedidoId, estado, nota, usuario){
@@ -24910,7 +25190,7 @@ window._txEnviar = function(tx, token){
   }, function(e){
     // el servidor no aceptó el cobro (o no hubo conexión): queda anotado para el control de cada noche
     try{
-      if(typeof _logAct==='function') _logAct('cobro_lote', { pedido_id:tx.pedido_id||((tx.guardas[0]||{}).pedido_id)||null, nro_orden:((tx.ventas[0]||{}).nro_orden)||((tx.anular||{}).nro_orden)||null,
+      if(typeof _logAct==='function') _logAct('cobro_lote', { pedido_id:tx.pedido_id||((tx.guardas[0]||{}).pedido_id)||null, nro_orden:((tx.ventas[0]||{}).nro_orden)||((tx.anular||{}).nro_orden)||((tx.deshacer||{}).nro_orden)||null,
         monto:tx.pago?(parseFloat(tx.pago.monto)||0):tx.ventas.reduce(function(s,v){ return s+(parseFloat(v.total)||0); },0), token:token||null,
         cliente_id:tx.pago?tx.pago.cliente_id:null, desde:'admin' }, { exito:false, error_msg:String((e&&e.message)||e).slice(0,300) });
     }catch(_e){}

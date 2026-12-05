@@ -6,6 +6,7 @@
 --   2. cobro_no_cierra   pedidos cobrados hoy donde lo cobrado, el total, los productos marcados como
 --                        cobrados y las ventas no coinciden
 --   3. lote_incompleto   un cobro que quedó registrado sin resultado (no debería pasar nunca)
+--   3b. cancelado_con_restos  pedidos cancelados que quedaron con ventas, pagos aplicados o cuotas vivas
 --   4. además corre el chequeo diario general (belle_chequeo_diario) y suma lo que encuentre
 -- Guarda el resultado en cobros_chequeos (con un resumen del día aunque esté todo bien).
 -- Es todo NUEVO y de solo lectura sobre las tablas de plata.
@@ -45,7 +46,7 @@ begin
   select count(*) into v_n from actividad_log
    where created_at >= v_ini and exito is false and accion in ('cobro_lote','cobro_gestion','pago_fifo');
   if v_n > 0 then
-    v_prob := v_prob || jsonb_build_object('control','cobro_rechazado','titulo','Cobros que no se pudieron guardar','n',v_n,'ejemplos',left(v_ej,500));
+    v_prob := v_prob || jsonb_build_object('control','cobro_rechazado','titulo','Cobros o cancelaciones que no se pudieron guardar','n',v_n,'ejemplos',left(v_ej,500));
   end if;
 
   -- 2) pedidos cobrados hoy que no cierran
@@ -78,6 +79,21 @@ begin
   select count(*) into v_n from cobros_lotes where resultado is null and created_at < now() - interval '2 minutes';
   if v_n > 0 then
     v_prob := v_prob || jsonb_build_object('control','lote_incompleto','titulo','Cobros registrados sin resultado','n',v_n,'ejemplos',null);
+  end if;
+
+  -- 3b) pedidos cancelados que quedaron con ventas, pagos aplicados o cuotas vivas (no debería pasar nunca)
+  with mal as (
+    select p.id, coalesce(p.nro_orden, '#'||p.id) nro
+      from pedidos_catalogo p
+     where p.estado = 'cancelado'
+       and (exists(select 1 from ventas v where nullif(btrim(p.nro_orden),'') is not null and v.nro_orden = p.nro_orden
+                      and v.estado not in ('cancelada','eliminada_admin'))
+         or exists(select 1 from cc_pagos_aplicaciones a where a.pedido_id = p.id)
+         or exists(select 1 from cc_cuotas c where c.pedido_id = p.id and c.estado in ('pendiente','parcial','vencida')))
+  )
+  select count(*), (select string_agg(nro, ' · ') from (select nro from mal order by id desc limit 8) z) into v_n, v_ej from mal;
+  if v_n > 0 then
+    v_prob := v_prob || jsonb_build_object('control','cancelado_con_restos','titulo','Pedidos cancelados que quedaron con ventas, pagos o cuotas','n',v_n,'ejemplos',left(v_ej,500));
   end if;
 
   -- 4) el chequeo general del día (sin avisar por separado: se suma a este aviso)

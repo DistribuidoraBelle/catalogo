@@ -283,10 +283,22 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     También van en una llamada: `_finEntregarAhora` (entregar la mercadería de un plan) y el cobro de `_vcContinuarPedido` ("cobrar al
     toque" un pedido armado desde Mis Clientes: si el cobro no entra, el pedido vuelve a `reservado` y avisa; antes una venta que fallaba
     pasaba en silencio).
-    **Lo que sigue en pasos sueltos (son anulaciones o altas, no cobros):** cancelar un pedido (`_cancelarPedidoWebEjecutar` en ventas,
-    `_adminCancelarPedido` / `_devolverStockPedido` en admin, `cancelarPedidoWeb` en `marcela.html`), eliminar / reactivar un pedido,
-    borrar un pago (`_admBorrarPago`), borrar o editar una venta suelta, devoluciones de Marcela, y el ALTA de un pedido con su reserva
-    de stock (`_vcContinuarPedido`, reservas del carrito): crear el pedido y apartar la mercadería siguen siendo varias escrituras.
+    **Cancelar / reactivar / eliminar pedido y borrar pago, también en una llamada (2026-12-05, tercera tanda,
+    `docs/sql/2026-12-05-cobro-atomico-deshacer.sql`, aplicado y probado en seco):** dos secciones más del lote, en `_cobro_pre` / `_cobro_post`:
+    `deshacer {tipo:'cancelar'|'reactivar'|'eliminar', pedido_id, nro_orden, estado, borrar_cobros}` (cancelar = staff; reactivar y
+    eliminar = SOLO admin; `estado` es el que leyó el panel: si cambió no guarda nada; cancelar pasa las cuotas pendientes a canceladas
+    y con `borrar_cobros` borra ventas + aplicaciones + pago huérfano; reactivar exige que esté cancelado y revive las cuotas; eliminar
+    borra además el historial y el pedido, al final) y `borrar_pago {pago_id, monto, aplicaciones, ventas_de:[{pedido_id, nro_orden}]}`
+    (SOLO admin; el pago tiene que seguir igual). Stock, estado del pedido, cuotas reacomodadas, saldo y anotaciones van por las secciones
+    de siempre. En los paneles: `ventas.html › _cancelarPedidoWebEjecutar`, `belle.html › _adminCancelarPedido` / `_adminReactivarPedido` /
+    `_adminEliminarPedido` (comparten `_devolverStockPlan`) y `_admBorrarPago` (+ `_ccRedistribuirPlan`), `marcela.html › cancelarPedidoWeb`
+    (`_cancelarPedidoLote`; ahora usa las reglas del panel de ventas —por producto, cajas, sin reserva— y deja anotación; antes ni esperaba
+    los ajustes de stock). Los caminos viejos quedan en `*Antes`. **Cambio a propósito:** reactivar deja el pedido SIN nada cobrado
+    (`cobrado_parcial:0`, `items_cobrados:'[]'`, fechas de cobro en nulo); antes quedaban marcados los productos del cobro anterior y al
+    cobrarlo de nuevo se salteaban. El control de la noche suma `cancelado_con_restos` (pedido cancelado con ventas, pagos o cuotas vivas).
+    **Lo que sigue en pasos sueltos:** borrar o editar una venta suelta (`adminConfirmarDelVenta`, `_adminSaveEditVentaEjecutar`),
+    devoluciones de Marcela (`confirmarDevolucion`) y el ALTA de un pedido con su reserva de stock (`_vcContinuarPedido`, reservas del
+    carrito): crear el pedido y apartar la mercadería siguen siendo varias escrituras.
     Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
     pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.

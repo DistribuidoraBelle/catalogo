@@ -5870,7 +5870,7 @@ window._txNuevo = function(pedidoId){
 };
 window._txToken = function(pref){ return (pref||'cob')+'-'+VENDEDOR_ID+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10); };
 window._txVacio = function(tx){
-  return !tx.pago && !tx.aplicaciones.length && !tx.ventas.length && !tx.ajustes.length && !tx.movs.length && !tx.cuotas.length && !tx.pedidos.length && !tx.saldos.length && !tx.logs.length && !(tx.fin_cuotas||[]).length && !(tx.financiaciones||[]).length && !(tx.encargos||[]).length;
+  return !tx.pago && !tx.aplicaciones.length && !tx.ventas.length && !tx.ajustes.length && !tx.movs.length && !tx.cuotas.length && !tx.pedidos.length && !tx.saldos.length && !tx.logs.length && !(tx.fin_cuotas||[]).length && !(tx.financiaciones||[]).length && !(tx.encargos||[]).length && !tx.deshacer;
 };
 window._txMsg = function(e){ return String((e&&e.message)||e||'').replace(/^PEDIDO_CAMBIO:\s*/,''); };
 window._txLog = function(tx, pedidoId, estado, nota){
@@ -5900,7 +5900,7 @@ window._txEnviar = function(tx, token){
   }, function(e){
     // el servidor no aceptó el cobro (o no hubo conexión): queda anotado para el control de cada noche
     try{
-      _logAct('cobro_lote', { pedido_id:tx.pedido_id||((tx.guardas[0]||{}).pedido_id)||null, nro_orden:((tx.ventas[0]||{}).nro_orden)||null,
+      _logAct('cobro_lote', { pedido_id:tx.pedido_id||((tx.guardas[0]||{}).pedido_id)||null, nro_orden:((tx.ventas[0]||{}).nro_orden)||((tx.deshacer||{}).nro_orden)||null,
         monto:tx.pago?(parseFloat(tx.pago.monto)||0):tx.ventas.reduce(function(s,v){ return s+(parseFloat(v.total)||0); },0), token:token||null,
         cliente_id:tx.pago?tx.pago.cliente_id:null }, { exito:false, error_msg:String((e&&e.message)||e).slice(0,300) });
     }catch(_e){}
@@ -10243,7 +10243,96 @@ function cancelarPedidoWeb(pedId,btn){
   return _lockBtn(btn, function(){ return _cancelarPedidoWebEjecutar(pedId); }, {texto:"Cancelando...", timeout:30000});
   });
 }
+// ── Cancelar un pedido en UN paso (2026-12-05) ──────────────────────────────────────────────
+// Mismas reglas que antes (_cancelarPedidoWebEjecutarAntes), pero en vez de escribir cosa por cosa arma el lote y
+// lo manda en una llamada a cobro_atomico (sección "deshacer"): estado, cuotas, stock, anotaciones, ventas y pagos
+// van todos juntos o no va nada. Si el pedido cambió desde que se leyó (otro lo cobró o lo canceló), no guarda.
 function _cancelarPedidoWebEjecutar(pedId){
+  if(window._COBRO_ATOMICO===false) return _cancelarPedidoWebEjecutarAntes(pedId);
+  var tx=_txNuevo(pedId), ped=null, teniaCobro=false;
+  return Promise.all([apiGet("pedidos_catalogo","select=*&id=eq."+pedId), apiGet("financiaciones","select=id,entregado&pedido_id=eq."+pedId+"&limit=5").catch(function(){return [];})]).then(function(_res){
+    var data=_res[0];
+    var _finEntregada=(Array.isArray(_res[1])?_res[1]:[]).some(function(f){return f&&f.entregado===true;});
+    if(!Array.isArray(data)||!data.length){ toast("Pedido no encontrado","terr"); return null; }
+    ped=data[0];
+    if(ped.vendedor_id && ped.vendedor_id!==VENDEDOR_ID){ toast("Este pedido lo reservó otro vendedor","twarn"); return null; }
+    if(ped.estado==='cancelado'){ toast('Ese pedido ya estaba cancelado','twarn'); loadPedidosWeb(); return null; }
+    var items=_txArr(ped.items);
+    var nroOrden=ped.nro_orden||("WEB-"+pedId);
+    teniaCobro=(ped.estado==='cobrado' || ped.estado==='cobrado_parcial' || ped.confirmado_cobro || (parseFloat(ped.cobrado_total)||0) > 0);
+    var _idxCobrados=_txArr(ped.items_cobrados);
+    var _sinReservaCanc=_pedSinReserva(ped);
+    var colVendido=(ped.vendedor_id===2)?'vendido_facu':'vendido_david';
+    var nroMov=ped.nro_orden||("#"+pedId);
+    tx.guardas.push({ pedido_id:pedId, cobrado:Math.max(parseFloat(ped.cobrado_parcial)||0, parseFloat(ped.cobrado_total)||0), items_cobrados:_idxCobrados });
+    tx.deshacer={ tipo:'cancelar', pedido_id:pedId, nro_orden:nroOrden, estado:ped.estado||'', borrar_cobros:!!teniaCobro };
+    tx.pedidos.push({ id:pedId, patch:{ estado:'cancelado' } });
+    var usada={};   // reserva ya devuelta en este mismo lote, por producto (el mismo producto puede estar en dos renglones)
+    var cadena=Promise.resolve();
+    items.forEach(function(it,_itIdx){
+      var _itCobrado=_finEntregada||(_idxCobrados.length?(_idxCobrados.indexOf(_itIdx)>=0):(ped.estado==='cobrado'||ped.confirmado_cobro===true));
+      if(_sinReservaCanc && !_itCobrado) return;
+      var _cid=comboIdDeItem(it);
+      if(_cid){
+        cadena=cadena.then(function(){ return _comboComponentes(_cid, it); }).then(function(ci){
+          if(!Array.isArray(ci)) return;
+          var c2=Promise.resolve();
+          ci.filter(function(cit){return cit.producto_id;}).forEach(function(cit){
+            var cantTotal=(cit.cantidad||1)*(it.qty||1);
+            c2=c2.then(function(){ return apiGet("productos","select=id,nombre,stock_actual&id=eq."+cit.producto_id); }).then(function(rows2){
+              var fp2=Array.isArray(rows2)&&rows2[0];
+              var deltaCombo={ pid:cit.producto_id, stock_actual:+cantTotal, motivo:'Cancelación combo web '+(teniaCobro?'cobrado ':'')+nroOrden };
+              if(_itCobrado) deltaCombo[colVendido]=-cantTotal; else deltaCombo.reserva=-cantTotal;
+              tx.ajustes.push(deltaCombo);
+              tx.movs.push({ producto_id:cit.producto_id, producto_nombre:fp2?fp2.nombre:("Prod #"+cit.producto_id), tipo:"devolucion", cantidad:cantTotal,
+                motivo:"Cancelación combo "+(teniaCobro?'cobrado ':'')+nroMov+" — "+(it.nombre||("Combo #"+it.combo_id)), usuario:VENDEDOR_NOMBRE });
+            });
+          });
+          return c2;
+        });
+        return;
+      }
+      var pid=it.producto_id;
+      if(it.isDecan||!_esProductoNumerico(pid)) return;
+      pid=parseInt(pid,10);
+      var qty=(it.qty||1)*(it.cajaCant||1);
+      cadena=cadena.then(function(){ return apiGet("productos","select=id,nombre,stock_actual,reserva&id=eq."+pid); }).then(function(rows){
+        if(!Array.isArray(rows)) throw new Error('No se pudo leer el stock. Probá de nuevo.');
+        var fp=rows[0];
+        if(!fp){ console.warn('[cancelar] producto no encontrado pid='+pid); return; }
+        var delta={ pid:pid, stock_actual:+qty, motivo:'Cancelación pedido web '+(teniaCobro?'cobrado ':'')+nroOrden };
+        if(_itCobrado){
+          delta[colVendido]=-qty;
+        } else {
+          // no devolver más reserva de la que existe (evita inflar stock si estaba inconsistente)
+          var _resReal=Math.max(0,(fp.reserva||0)-(usada[pid]||0));
+          if(_resReal<qty){ if(_resReal<=0) return; delta.stock_actual=+_resReal; delta.reserva=-_resReal; usada[pid]=(usada[pid]||0)+_resReal; }
+          else { delta.reserva=-qty; usada[pid]=(usada[pid]||0)+qty; }
+        }
+        tx.ajustes.push(delta);
+        tx.movs.push({ producto_id:pid, producto_nombre:it.nombre||fp.nombre||("Prod #"+pid), tipo:"devolucion", cantidad:qty,
+          motivo:"Cancelación pedido "+(teniaCobro?'cobrado ':'')+nroMov, usuario:VENDEDOR_NOMBRE });
+      });
+    });
+    return cadena.then(function(){
+      _txLog(tx, pedId, 'cancelado', 'Cancelado por ' + VENDEDOR_NOMBRE + (teniaCobro ? ' (estaba cobrado — ventas y cc_pagos borrados, stock devuelto desde '+colVendido+')' : ' (stock devuelto desde reserva)'));
+      return _txEnviar(tx, _txToken('canc'));
+    });
+  }).then(function(res){
+    if(!res) return;
+    if(ped && ped.cliente_id) _logEstadoPedidoV(pedId,'cancelado','Pedido cancelado');
+    toast("Pedido cancelado — stock devuelto"+(teniaCobro?" + ventas/CC limpiados":""),"twarn");
+    loadPedidosWeb();renderCat();
+    if(typeof loadDineroData==='function') loadDineroData();
+  }).catch(function(e){
+    console.error("[cancelar pedido]",e);
+    var _red=(typeof _esFalloDeRed==='function') && _esFalloDeRed(e);
+    toast(_red ? "Sin conexión: no se pudo confirmar la cancelación. Mirá en la lista cómo quedó el pedido antes de volver a intentar." : "No se canceló: "+(_txMsg(e)||"probá de nuevo")+" — no se guardó nada","terr",8000);
+    loadPedidosWeb();
+  });
+}
+// Camino anterior (varias escrituras sueltas): queda de respaldo con window._COBRO_ATOMICO=false
+function _cancelarPedidoWebEjecutarAntes(pedId){
   return Promise.all([apiGet("pedidos_catalogo","select=*&id=eq."+pedId), apiGet("financiaciones","select=id,entregado&pedido_id=eq."+pedId+"&limit=5").catch(function(){return [];})]).then(function(_res){
     var data=_res[0];
     // 2026-09-29: si la financiación ya se entregó, el stock está en vendido (no en reserva): se devuelve desde ahí

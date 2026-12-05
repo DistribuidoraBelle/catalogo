@@ -1,3 +1,5 @@
+-- OJO: _cobro_pre y _cobro_post se volvieron a definir (mismo contenido + cancelar / reactivar / eliminar / borrar pago)
+--   en 2026-12-05-cobro-atomico-deshacer.sql. La versión vigente es la de ese archivo.
 -- ═══════════════════════════════════════════════════════════════════════════
 -- COBROS EN UN SOLO PASO · agregados (2026-12-05)
 -- Tres cosas más que cobro_atomico puede llevar en el mismo lote (todo o nada):
