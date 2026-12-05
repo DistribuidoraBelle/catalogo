@@ -1249,7 +1249,7 @@ function catSwitchTabDesdeDrawer(slug){
 // 🆕 2026-08: ¿esta pestaña tiene productos para mostrar? (una campaña terminada
 // queda "activa" pero vacía y no tiene sentido ofrecerla; ej: Día del Padre)
 // 👁 2026-09-25: ?vista=<slug> muestra esa pestaña de campaña aunque la campaña esté pausada u oculta
-window._catVistaPrevia=(function(){ try{ return (new URLSearchParams(location.search).get('vista')||'').trim(); }catch(e){ return ''; } })();
+window._catVistaPrevia=(function(){ try{ return (new URLSearchParams(location.search).get('vista')||'').trim().toLowerCase(); }catch(e){ return ''; } })();   // 2026-12-05: sin importar mayúsculas (el teclado del teléfono las pone solo)
 function _campEsVistaPrevia(c){
   if(!window._catVistaPrevia||!c) return false;
   var t=(pestanasCatalogo||[]).find(function(x){ return x.id===c.pestana_id; });
