@@ -172,15 +172,25 @@
     else h+="<div class='cj-ok' style='background:var(--rdim);border-color:var(--red);color:var(--tx)'><b style='color:var(--red)'>⚠ No coincide.</b> La caja da "+plata(c.caja)+" y el sistema "+(c.saldo_sistema==null?'no contestó':plata(c.saldo_sistema))+(c.dif!=null?" (diferencia "+signo(c.dif)+")":'')+". Avisá para revisarlo.</div>";
     h+="</div>";
 
-    // ── conteo ──
+    // ── conteo (etapa 2, 2026-12-05): lo que contó el vendedor contra lo que dice el sistema ──
     h+="<div class='cj-b'><h3>Conteo de "+esc(nom)+"</h3>";
+    var cts=D.conteos||[], tol=num(D.tolerancia)||1000;
+    function horaAR(ts){ try{ return new Date(ts).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Argentina/Buenos_Aires'}); }catch(e){ return ''; } }
     if(D.conteo){
       h+="<div class='cj-l'><span>Efectivo que contó</span><b class='n'>"+plata(D.conteo.efectivo)+"</b></div><div class='cj-l'><span>En su cuenta</span><b class='n'>"+plata(D.conteo.cuenta)+"</b></div>"
-        +"<div class='cj-l tot'><span>Diferencia</span><span class='n' style='color:"+(Math.abs(num(D.conteo.diferencia))<=1000?'var(--green)':'var(--red)')+"'>"+signo(D.conteo.diferencia)+"</span></div>"
+        +"<div class='cj-l tot'><span>Diferencia contra el sistema</span><span class='n' style='color:"+(Math.abs(num(D.conteo.diferencia))<=tol?'var(--green)':'var(--red)')+"'>"+signo(D.conteo.diferencia)+"</span></div>"
         +(D.conteo.nota?"<div class='cj-nota' style='margin-top:.6rem'>📝 "+esc(D.conteo.nota)+"</div>":'');
+    } else if(D.abierta && cts.length){
+      var u=cts[0], cambio=num(D.cierra)-num(u.sistema);
+      h+="<div class='cj-l'><span>Efectivo que contó<small>a las "+esc(horaAR(u.ts))+(u.por_admin?' · lo cargó el admin':'')+"</small></span><b class='n'>"+plata(u.efectivo)+"</b></div><div class='cj-l'><span>En su cuenta</span><b class='n'>"+plata(u.cuenta)+"</b></div>"
+        +"<div class='cj-l tot'><span>Diferencia contra el sistema</span><span class='n' style='color:"+(u.dentro?'var(--green)':'var(--red)')+"'>"+signo(u.diferencia)+"</span></div>"
+        +(u.nota?"<div class='cj-nota' style='margin-top:.6rem'>📝 "+esc(u.nota)+"</div>":'')
+        +(Math.abs(cambio)>=1?"<div class='cj-nota' style='margin-top:.6rem'>Después del conteo hubo movimientos por "+signo(cambio)+". Si vuelve a contar, vale el último.</div>":'')
+        +(cts.length>1?"<div class='cj-nota' style='margin-top:.6rem'>Contó "+cts.length+" veces hoy: "+cts.map(function(c){ return esc(horaAR(c.ts))+' '+signo(c.diferencia); }).join(' · ')+"</div>":'');
     } else {
-      h+="<div class='cj-nota'>"+(D.abierta?'El día sigue abierto.':(D.estado==='reconstruida'?'Día armado con los movimientos que ya estaban en el sistema (es anterior a la caja diaria).':'Se cerró sola a las 00:00, dando por bueno lo que dice el sistema.'))
-        +" El conteo de plata (efectivo + cuenta, con aviso si la diferencia pasa los $1.000) llega en la próxima etapa.</div>";
+      h+="<div class='cj-nota'>"+(D.abierta?'Todavía no contó la caja de hoy. La cuenta desde su app (Mi caja). Si no lo hace, a las 00:00 el día se cierra solo dando por bueno el sistema y te llega un aviso.'
+          :(D.estado==='reconstruida'?'Día armado con los movimientos que ya estaban en el sistema (es anterior a la caja diaria).':'No contó: el día se cerró solo a las 00:00, dando por bueno lo que dice el sistema.'))
+        +" Se compara el total (efectivo + cuenta) y se aceptan hasta "+plata(tol)+" de diferencia.</div>";
     }
     h+="</div>";
 

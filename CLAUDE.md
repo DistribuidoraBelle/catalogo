@@ -149,7 +149,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     Reglas de Ger: transferencias = plata del vendedor (van a su cuenta) · tolerancia del conteo $1.000 · control sobre el TOTAL
     (efectivo + cuenta) · si no cuenta, se cierra solo dando por bueno el sistema y se le avisa a Ger · **saldo negativo es válido**
     (plata a favor de David, que a veces pone de la suya) · no romper nada: solo agregar, respaldo antes, probar en `DO … raise exception`.
-    Falta: etapa 2 (pestaña en `ventas.html` + conteo y cierre con aviso), etapa 3 (calendario/mes, semana = suma de 7 cajas).
+    **Etapa 2 (2026-12-05, `docs/sql/2026-12-05-caja-diaria-etapa2-conteo.sql`):** el vendedor cuenta su plata desde "Mi caja" (bloque
+    `MI CAJA` al final de `ventas.html`: pestaña en PC + botón 💼 en la app del celular; `cajaVendCargar` / `_appVerCaja`). Tabla nueva
+    `caja_conteos` (inmutable, sin políticas: solo por funciones) y `caja_contar(efectivo, cuenta, nota, vendedor)`: compara el TOTAL contra
+    el sistema (`esperado` = sistema, o $0 si el saldo es a favor del vendedor), tolerancia $1.000, con diferencia mayor exige nota y avisa
+    a Ger. Se puede contar varias veces; vale el último del día. **El conteo es un control, NO pisa la cuenta:** el día siguiente sigue
+    abriendo con lo que dice el sistema (`caja_dias.cierra`). `_caja_cerrar` le pega el último conteo al cerrar el día → estado `conteo_ok` /
+    `con_diferencia` / `sin_conteo` (+ nota "después del conteo hubo movimientos por $X"); `caja_cerrar_auto` avisa a Ger si alguien con
+    movimientos no contó; `caja_recordar_conteo` (cron `belle-caja-recordatorio`, 21:30 AR) le recuerda al vendedor. `caja_ver` devuelve
+    `conteos` y `tolerancia`. Para probar un cierre sin guardar: copiar `_caja_cerrar` como `_caja_cerrar_prueba` con `v_hoy := 1 + …` dentro
+    de un `DO … raise exception`.
+    Falta: etapa 3 (calendario/mes, semana = suma de 7 cajas).
   - **Período cerrado**: el trigger `belle_set_periodo_actual` (ventas, gastos, rendiciones) pasa al período abierto todo
     lo que una app desactualizada mande etiquetado con un período ya cerrado. Una venta `confirmada` = abierta = del período en curso.
 - **Black Friday 2026** (campaña creada 2026-11-26; **se activa sola el 27/11 00:00 AR** por el cron `belle-bf2026-activar` →
