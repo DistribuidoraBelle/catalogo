@@ -228,6 +228,33 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   Rendimiento: el catálogo se dibuja **de a tandas** (`_CAT_TANDA` 60, `_catMas` / `_catMasBoton` con IntersectionObserver; `window._catR`
   conserva cuántas había si no cambió el filtro), la búsqueda espera 140 ms (`_catBuscar`) y guarda el nombre normalizado en
   `window._catHay`; jsPDF carga con `defer`; `checkDots` ya no consulta `cotizaciones`.
+- **Panel de ventas · tanda del 2026-12-05 (app, fichas, rutas, sin señal)** — todo en `ventas.html`:
+  - **App (modo celular)**: inicio con botonera chica tipo íconos (18 a la vista) + tarjeta **"Tu día"** (`_appTuDia`: pedidos por
+    entregar, cobranzas, caja; `rpc/caja_resumen`) + botón **Caja diaria** con el cierre adentro (`_appVerCaja`).
+  - **Gastos con foto del comprobante** (opcional): bloque `FOTO DEL COMPROBANTE EN GASTOS` (`_gfHTML` / `_gfElegir` comprime a 1600 px /
+    `_gfSubir` / `_gfVer`), columna `gastos_vendedor.comprobante`, bucket privado `comprobantes` (`<vendedor>/<AAAA-MM>/gasto_…jpg`). Si la
+    subida falla el gasto se guarda igual, sin foto. El admin la ve con 📎 (`_gfBtn` / `_gfVer` en `belle.html`).
+  - **Ficha de cliente**: resumen arriba de la ficha (`_cli360(c, hostId)`, estilos `#c3Css`): contacto, total comprado, ticket, cada
+    cuánto pide, lo que más lleva, últimos 6 meses, últimos pedidos. La edición de datos quedó igual.
+  - **Rutas** (bloque `RUTAS · MEJORAS 2026-12-05`): sin punto final, la última parada se elige por cercanía (`_rtOrdenLocal`: vecino más
+    próximo + 2-opt) y Google ordena el resto (antes quedaba última la que estuviera última en la lista: 36 de 43 rutas eran así); si Google
+    no contesta o hay más de 25 paradas, `_rtRutaLocal` arma el orden por cercanía. El resumen (paradas / km / tiempo / hora de fin) se
+    borraba al redibujar: ahora sale de `_rt.resumen` (`_rtCalcularEtas`, con minutos por parada: `localStorage belle_rt_minparada`, 5 por
+    defecto). `_rtCargarDetalles` trae clientes y direcciones de todas las paradas en 3 consultas y pinta en cada parada **Ir / Avisar que
+    voy (WhatsApp con franja horaria) / Llamar**, lo que falta cobrar (`_rtSaldoPed`) y la dirección guardada del cliente en un toque
+    (`_rtUsarDirCliente`, o todas juntas). En reparto: paradas en el orden de la ruta, avance y plata por cobrar. Google Maps ya no se
+    baja al abrir la app: `_mapsCargar()` lo carga al entrar a Rutas (o a los 12 s en reposo).
+  - **Vender sin señal** (bloque `VENDER SIN SEÑAL`, script `#colaVentasJs`): si al registrar una **venta directa** falla la conexión
+    (`_esFalloDeRed`: sin respuesta del servidor), la venta queda en `localStorage belle_ventas_cola_<vendedor>` con el mismo
+    identificador de `venta_directa_atomica` y se manda sola (`_colaEnviar`: al volver la señal, al volver a la app, cada 40 s). No
+    duplica. Un rechazo del servidor NO se descarta: queda marcado para revisar (`#colaAviso`, `_colaVer`). Un error del servidor en
+    una venta normal sigue devolviendo el carrito. Solo cubre la venta directa; los cobros necesitan conexión. La página tiene que
+    estar abierta (no hay service worker: sin señal la app no abre desde cero).
+  - **Cobros en un solo paso — PENDIENTE**: `docs/sql/2026-12-05-cobro-atomico.sql` (tabla `cobros_lotes` + `cobro_atomico(token, lote)`:
+    pago + aplicaciones + ventas + stock + cuotas + estado del pedido en una transacción, con guardas por si el pedido cambió) está
+    escrito pero **NO aplicado** (Supabase pidió confirmación a Ger y no llegó). Falta: aplicarlo, probarlo en `DO … raise exception`,
+    y recién ahí pasar los flujos del panel (`_pedSaldarItems`, `_mgConfirmarCobro`, `_cobrarProductosCC`, `_confirmarCobrarCC`,
+    `_ecEjecutar`, cobro FIFO) a "armar el lote → una llamada". Hasta entonces los cobros siguen como siempre.
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el
   aire", solo íconos. Celular: vidrio cálido, activo con pastilla dorada suave. PC: vidrio blanco bien transparente, lo único dorado es
