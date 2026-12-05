@@ -1,5 +1,5 @@
--- ⚠ ESTADO (2026-12-05): TODAVÍA NO APLICADO EN LA BASE. Supabase pidió confirmación a Ger y no llegó respuesta.
---   El panel sigue cobrando como siempre; nada llama a esta función hasta que se aplique y se pruebe en seco.
+-- ESTADO: APLICADO el 2026-12-05 (migración cobro_atomico_2026_12_05) y probado en seco como David
+--   (cobro completo, reintento sin duplicar, pedido que cambió, campo no permitido, falla a mitad, cuotas y saldo).
 -- ═══════════════════════════════════════════════════════════════════════════
 -- COBROS EN UN SOLO PASO (2026-12-05)
 --

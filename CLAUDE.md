@@ -126,7 +126,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   - **Autoheal de reservas (2026-11-26)**: `belle_autoheal_reservas` ya NO corrige una diferencia la primera vez que la ve: la
     anota en `autoheal_vistos` y solo la corrige si en la pasada siguiente sigue idéntica. Motivo: el 24/11 corrió justo en el
     medio de un cobro CC FIFO (el pedido ya "cobrado", las reservas todavía sin soltar) y se soltaron reservas dos veces.
-    Los cobros siguen siendo de varios pasos en el cliente: pendiente pasarlos a una función atómica como la venta directa.
+    (2026-12-05: los cobros principales ya van en una sola llamada, ver "Cobros en un solo paso".)
   - **Saldo del vendedor ("Tengo encima", 2026-12-03)**: saldo = ventas confirmadas + cobros CC sin venta (`v_cobros_cc_saldo.monto_neto`)
     − gastos aprobados − rendido + saldo arrastrado **− pagos de CC de períodos anteriores sobre pedidos saldados en este**
     (`v_cc_pagos_previos`, filtrar `periodo_pago=neq.<período actual>`; es el `v_pp` de `cerrar_periodo`). Sin esa resta la plata
@@ -250,11 +250,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     duplica. Un rechazo del servidor NO se descarta: queda marcado para revisar (`#colaAviso`, `_colaVer`). Un error del servidor en
     una venta normal sigue devolviendo el carrito. Solo cubre la venta directa; los cobros necesitan conexión. La página tiene que
     estar abierta (no hay service worker: sin señal la app no abre desde cero).
-  - **Cobros en un solo paso — PENDIENTE**: `docs/sql/2026-12-05-cobro-atomico.sql` (tabla `cobros_lotes` + `cobro_atomico(token, lote)`:
-    pago + aplicaciones + ventas + stock + cuotas + estado del pedido en una transacción, con guardas por si el pedido cambió) está
-    escrito pero **NO aplicado** (Supabase pidió confirmación a Ger y no llegó). Falta: aplicarlo, probarlo en `DO … raise exception`,
-    y recién ahí pasar los flujos del panel (`_pedSaldarItems`, `_mgConfirmarCobro`, `_cobrarProductosCC`, `_confirmarCobrarCC`,
-    `_ecEjecutar`, cobro FIFO) a "armar el lote → una llamada". Hasta entonces los cobros siguen como siempre.
+  - **Cobros en un solo paso (2026-12-05, aplicado y probado en seco)**: `docs/sql/2026-12-05-cobro-atomico.sql` → tabla `cobros_lotes` +
+    `cobro_atomico(p_token, p_lote)`: pago + aplicaciones + ventas + stock + anotaciones + cuotas + estado del pedido + saldo + historial en
+    UNA transacción, con identificador (el mismo cobro reintentado no duplica) y **guardas** (`{pedido_id, items_cobrados, cobrado, total}`: si el
+    pedido cambió desde que el panel lo leyó —otro teléfono cobró, se editó, se canceló— no guarda nada y avisa `PEDIDO_CAMBIO`). Solo deja
+    tocar campos de cobro/entrega del pedido (lista `c_ped`) y de cuotas (`c_cuo`). **Las reglas siguen en el panel**: arma el lote y lo manda.
+    En `ventas.html`: `_txNuevo` / `_txEnviar` / `_txLog`, `_pedSaldarPlan` (lo que antes escribía `_pedSaldarItems`, ahora solo lee y deja en
+    el lote), `_ccCuotasPlan` (cuotas + aviso de consolidación), `_ccCobroLote` (los dos cobros de cuenta corriente). Ya van en una llamada:
+    `_pedSaldarItems` (lo usan todos los flujos), `_mgConfirmarCobro` (Gestionar → cobrar), `_cobrarProductosCC`, `_confirmarCobrarCC`.
+    El camino viejo quedó en `*Antes` y se vuelve con `window._COBRO_ATOMICO=false`. **Falta pasar enteros**: `_ecEjecutar` (entrega + cobro en
+    ruta) y el cobro CC FIFO a cuenta (~línea "Cobro CC FIFO"): hoy su parte de ventas+stock ya es atómica (usan `_pedSaldarItems`) pero el pago
+    y el estado del pedido siguen en pasos sueltos. También falta el panel admin (`belle.html`). Banco de pruebas: nuevo contra viejo con el
+    mismo pedido (tienen que escribir lo mismo); probar en la base con `DO … raise exception` como David.
+  - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el
   aire", solo íconos. Celular: vidrio cálido, activo con pastilla dorada suave. PC: vidrio blanco bien transparente, lo único dorado es
