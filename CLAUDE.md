@@ -196,9 +196,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (daba distinto que Rentabilidad); lo vendido dentro de combos cuenta para rotación / qué comprar / muertos / bajo rendimiento
   (`_repVentasConCombos`: agrega una fila por componente, total $0 — NO usarla en pantallas de plata); "stock crítico / bajo mínimo" ya no
   compara contra `deposito_m` (**es el depósito de Marcela, no un mínimo; no existe campo de stock mínimo**); sobrestock sin los dormidos;
-  días parado desde el último reingreso; orden único al paginar (`order=…,id.desc`). Pendiente de decidir con Ger: `cc_pagos.fecha` se graba
-  con fecha UTC (`toISOString()`) en `ventas.html` y `belle.html` → un cobro de CC después de las 21 hs queda con fecha del día siguiente
-  (5 de 148 pagos); financiación entra con costo $0; desglose Propias/Web/Transferidas de Rentabilidad mal atribuido.
+  días parado desde el último reingreso; orden único al paginar (`order=…,id.desc`). **Segunda tanda (pedida por Ger):** `cc_pagos.fecha`
+  se graba con la fecha de Argentina (`hoyARG()` en `ventas.html`, `_hoyAR()` en `belle.html`; antes UTC → un cobro después de las 21 hs
+  quedaba con fecha de mañana; `docs/sql/2026-12-05-cc-pagos-fecha-argentina.sql`); el canal de una venta sale del PEDIDO, no de
+  `ventas.origen` que casi siempre dice `catalogo` (`_repCanalVenta`: transferida = `transferida_por_id`, web = nro `WEB-…`, el resto la cargó
+  el vendedor); cada cuota de financiación lleva su parte del costo del pedido (`_repCargarFinanciados` → `window._repFinPed`) y no cuenta
+  como unidad; Vendedores muestra "Gastos esperando aprobación" (antes "comisiones pendientes": traía cualquier gasto sin aprobar, hasta
+  los rechazados); se sacaron las contraseñas en texto plano de `VENDEDORES_CFG` / `CREDS` (no se usaban: el login es por Supabase Auth).
   Banco de pruebas: Playwright sobre `file://…/belle.html` + una base de mentira que pisa `apiGet`/`apiGetAll` (hay que ocultar `#loginScreen`).
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el

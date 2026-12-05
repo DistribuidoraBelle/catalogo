@@ -14,7 +14,7 @@
 (function(){
 "use strict";
 if(window.RP) return;
-var RP = window.RP = { v:"26120501" };
+var RP = window.RP = { v:"26120502" };
 
 // ───────────────────────── utilidades ─────────────────────────
 function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
@@ -472,7 +472,7 @@ function totales(ventas, gastos, cj, rg, cf){
   var fact=0, costo=0, unid=0;
   cj.todo.forEach(function(v){
     var cu=v._extra?0:(cf.costoUnit(v)||0);
-    fact+=cj.fact(v); costo+=cj.costo(v,cu); unid+=v._extra?0:(parseInt(v.cantidad)||0);
+    fact+=cj.fact(v); costo+=cj.costo(v,cu); unid+=(v._extra||String(v.segmento||"").toLowerCase()==="financiacion")?0:(parseInt(v.cantidad)||0);   // una cuota no es una unidad
   });
   var gasto=(gastos||[]).reduce(function(s,g){ return s+num(g.monto); },0);
   var ap=_repAparte(rg, cf.costoUnit);
@@ -508,7 +508,8 @@ RP.resumen=function(){
     opc(apiGet("combos","select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000"),[]),
     _repObtenerAplicaciones(),
     opc(apiGetAll("pedidos_catalogo","select=id,nro_orden,total,cliente_id,created_at,estado&estado=neq.cancelado"+q(r)),[]),
-    opc(apiGetAll("clientes","select=id,nombre,apellido&limit=6000"),[])
+    opc(apiGetAll("clientes","select=id,nombre,apellido&limit=6000"),[]),
+    (typeof _repPedidosTransferidos==="function" ? _repPedidosTransferidos() : Promise.resolve({}))
   ]).then(function(d){
     if(turno!==RP._resSeq || window._repTab!=="resumen") return;
     var vAct=Array.isArray(d[0])?d[0]:[], vAnt=Array.isArray(d[1])?d[1]:[], gAct=d[2]||[], gAnt=d[3]||[], prods=d[4]||[], combos=d[5], apps=d[6]||[], pedidos=d[7], clientes=d[8];
@@ -620,10 +621,11 @@ RP.resumen=function(){
     var mForma=agrupar(caja.todo, function(v){ var f=String(v.forma_cobro||"").toLowerCase(); return FORMAS[f]?f:"otro"; }, function(v){ return caja.fact(v); });
     var iForma=mForma.map(function(x){ return {label:FORMAS[x.k]?FORMAS[x.k][0]:"Otra / sin dato", valor:x.v, color:FORMAS[x.k]?FORMAS[x.k][1]:"#9a8fb5"}; });
     var mSeg=topCon(agrupar(caja.todo, function(v){ return _labelSegmento(_normalizarSegmento(v.segmento)); }, function(v){ return caja.fact(v); }),6);
-    var mCanal=agrupar(caja.todo, function(v){ if(v._extra) return "Pagos de cuenta corriente"; var o=String(v.origen||"vendedor").toLowerCase(); return (o==="catalogo"||o==="reserva")?"Web / catálogo":(o==="transferencia"?"Transferidas entre vendedores":"Venta directa del vendedor"); }, function(v){ return caja.fact(v); });
+    var transf=d[9]||{}, CANAL={web:"Web (pidió el cliente)", transf:"Transferidas entre vendedores", propias:"Cargadas por el vendedor"};
+    var mCanal=agrupar(caja.todo, function(v){ var c=(typeof _repCanalVenta==="function") ? _repCanalVenta(v, transf) : "propias"; return CANAL[c]||CANAL.propias; }, function(v){ return caja.fact(v); });
     var mVend=agrupar(caja.todo, function(v){ return String(_repNombreVendedor(v.vendedor_id)).replace(/<[^>]+>/g,"")||"Sin vendedor"; }, function(v){ return caja.fact(v); });
     function aItems(m){ return m.map(function(x){ return {label:x.k, valor:x.v}; }); }
-    h+="<div class='rp-fila rp-f2'>"+card("Cómo pagaron","Lo cobrado según la forma de pago.",RP.partes(iForma,null,{sinTotal:true}))+card("Por dónde entró","Web, venta directa del vendedor o pagos de cuenta corriente.",RP.partes(aItems(mCanal),null,{sinTotal:true}))+"</div>";
+    h+="<div class='rp-fila rp-f2'>"+card("Cómo pagaron","Lo cobrado según la forma de pago.",RP.partes(iForma,null,{sinTotal:true}))+card("Por dónde entró","Según quién cargó el pedido: el cliente por la web, el vendedor, o transferido de otro vendedor.",RP.partes(aItems(mCanal),null,{sinTotal:true}))+"</div>";
     h+="<div class='rp-fila rp-f2'>"+card("Por tipo de venta","Minorista, mediano, mayorista, decants, combos.",RP.partes(aItems(mSeg),null,{sinTotal:true}))+card("Quién cobró","Lo cobrado por cada vendedor en el período.",RP.partes(aItems(mVend),null,{sinTotal:true}))+"</div>";
 
     // ── rankings ──
