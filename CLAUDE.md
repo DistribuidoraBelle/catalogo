@@ -257,11 +257,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     tocar campos de cobro/entrega del pedido (lista `c_ped`) y de cuotas (`c_cuo`). **Las reglas siguen en el panel**: arma el lote y lo manda.
     En `ventas.html`: `_txNuevo` / `_txEnviar` / `_txLog`, `_pedSaldarPlan` (lo que antes escribía `_pedSaldarItems`, ahora solo lee y deja en
     el lote), `_ccCuotasPlan` (cuotas + aviso de consolidación), `_ccCobroLote` (los dos cobros de cuenta corriente). Ya van en una llamada:
-    `_pedSaldarItems` (lo usan todos los flujos), `_mgConfirmarCobro` (Gestionar → cobrar), `_cobrarProductosCC`, `_confirmarCobrarCC`.
-    El camino viejo quedó en `*Antes` y se vuelve con `window._COBRO_ATOMICO=false`. **Falta pasar enteros**: `_ecEjecutar` (entrega + cobro en
-    ruta) y el cobro CC FIFO a cuenta (~línea "Cobro CC FIFO"): hoy su parte de ventas+stock ya es atómica (usan `_pedSaldarItems`) pero el pago
-    y el estado del pedido siguen en pasos sueltos. También falta el panel admin (`belle.html`). Banco de pruebas: nuevo contra viejo con el
-    mismo pedido (tienen que escribir lo mismo); probar en la base con `DO … raise exception` como David.
+    `_pedSaldarItems` (lo usan todos los flujos), `_mgConfirmarCobro` (Gestionar → cobrar), `_cobrarProductosCC`, `_confirmarCobrarCC`,
+    `_ecEjecutar` (entrega + cobro en ruta; `_ecFifoPlan` = reparto entre cuotas del cliente) y `_vcFIFOConfirmarPago` (pago de cuenta
+    corriente repartido entre pedidos: el que falló el 24/11). Cuando un pedido se consolida por cuotas, la comisión de Marcela se crea
+    después de guardar (`_txComision`). El camino viejo quedó en `*Antes` y se vuelve con `window._COBRO_ATOMICO=false`.
+    **Si cambia una regla de cobro, se cambia en el flujo NUEVO** (los `*Antes` son solo respaldo). Lo que sigue en pasos sueltos:
+    seña al reservar, cuotas de financiación (`_finCobrarCuota`) y todo el panel admin (`belle.html`).
+    Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
+    pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el
