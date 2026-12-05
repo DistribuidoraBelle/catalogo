@@ -214,6 +214,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   como unidad; Vendedores muestra "Gastos esperando aprobación" (antes "comisiones pendientes": traía cualquier gasto sin aprobar, hasta
   los rechazados); se sacaron las contraseñas en texto plano de `VENDEDORES_CFG` / `CREDS` (no se usaban: el login es por Supabase Auth).
   Banco de pruebas: Playwright sobre `file://…/belle.html` + una base de mentira que pisa `apiGet`/`apiGetAll` (hay que ocultar `#loginScreen`).
+- **Panel de ventas · visual nueva y rendimiento** (2026-12-05, `ventas.html`): hojas `#temaV2v` (Belle Noir, misma paleta que
+  `#temaV2` del admin: las variables se copiaron tal cual) y `#clarocssv` (modo claro "Belle Crema"; botón ☀️/🌙 `#temaBtnV` en la barra y
+  `#temaBtnVApp` en el modo app; `_temaToggleV`, se recuerda en `localStorage belle_tema_v`, aparte del `belle_tema` del admin). En PC
+  (≥1000px) la tira `.tabs` es un **menú lateral** con íconos (`.ti`) y secciones (`.tab-sec`); en pantallas chicas sigue siendo una tira.
+  Son solo estilos sobre lo que había: las hojas van DESPUÉS de la original. Los colores claros puestos a mano en estilos en línea se
+  oscurecen en modo claro con reglas generadas (`[style*="color:#…"]`); `#bcd4f0` quedó afuera a propósito (va sobre tarjetas azul oscuro).
+  Se quitaron las entradas de **Cotizaciones** (ventas y admin) y **Calculadora** (ventas): páginas y código quedan, sin entrada.
+  Rendimiento: el catálogo se dibuja **de a tandas** (`_CAT_TANDA` 60, `_catMas` / `_catMasBoton` con IntersectionObserver; `window._catR`
+  conserva cuántas había si no cambió el filtro), la búsqueda espera 140 ms (`_catBuscar`) y guarda el nombre normalizado en
+  `window._catHay`; jsPDF carga con `defer`; `checkDots` ya no consulta `cotizaciones`.
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el
   aire", solo íconos. Celular: vidrio cálido, activo con pastilla dorada suave. PC: vidrio blanco bien transparente, lo único dorado es
