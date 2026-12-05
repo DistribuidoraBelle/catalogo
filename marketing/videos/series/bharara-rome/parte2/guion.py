@@ -1,8 +1,8 @@
 # Bharara Rome · Video 2 · Los nuevos de Roma
 P=[
- dict(k='ms',name='ROME MY SPIRIT',word='SPIRIT',bot='b_ms.png',insp='84094.png',inspn='Yves Saint Laurent MYSLF',c1='#14324A',c2='#7FC8F8',notes=['bergamota','jengibre','cedro'],pills=['BERGAMOTA','JENGIBRE','CEDRO'],sticker=['IDEAL PARA','LA OFICINA'],
+ dict(k='ms',name='ROME MY SPIRIT',word='SPIRIT',bot='b_ms.png',insp='84094.png',inspn='Yves Saint Laurent MYSLF',c1='#1C2630',c2='#C9D6E2',notes=['bergamota','jengibre','cedro'],pills=['BERGAMOTA','JENGIBRE','CEDRO'],sticker=['IDEAL PARA','LA OFICINA'],
   e='Si buscás frescura con personalidad, es este.',p='Rome My Spirit:',n='bergamota, jengibre y cedro.',q='Limpio, moderno, para todos los días.',m='Ideal para la oficina.',i='Inspirado en MYSLF, de Yves Saint Laurent.',emo='Frescura con personalidad'),
- dict(k='el',name='ROME ELIXIR',word='ELIXIR',bot='b_el.png',insp='78575.png',inspn='Paco Rabanne Invictus Victory Elixir',c1='#0B1A3A',c2='#3D7BFF',notes=['cardamomo','incienso','vainilla'],pills=['CARDAMOMO','INCIENSO','VAINILLA'],sticker=['GANADOR','DE NOCHE'],ih=690,
+ dict(k='el',name='ROME ELIXIR',word='ELIXIR',bot='b_el.png',insp='78575.png',inspn='Paco Rabanne Invictus Victory Elixir',c1='#1A1408',c2='#E6C35C',notes=['cardamomo','incienso','vainilla'],pills=['CARDAMOMO','INCIENSO','VAINILLA'],sticker=['GANADOR','DE NOCHE'],ih=690,
   e='Para ganar la noche.',p='Rome Elixir:',n='cardamomo, incienso y vainilla.',q='Intenso, dulce, especiado.',m='El que se queda en la ropa al otro día.',i='Inspirado en Invictus Victory Elixir, de Paco Rabanne.',emo='Para ganar la noche'),
  dict(k='im',name='ROME IMAGINE',word='IMAGINE',bot='b_im.png',insp='67370.png',inspn='Louis Vuitton Imagination',c1='#0E3B44',c2='#8EE3EF',notes=['naranja','te','ambargris'],pills=['NARANJA','TÉ NEGRO','ÁMBAR GRIS'],sticker=['HUELE','A CARO'],
   e='Olor a lujo, sin pagar el lujo.',p='Rome Imagine:',n='naranja, té negro y ámbar gris.',q='Fresco, distinguido, de esos que se notan caros.',m='Y es unisex.',i='Inspirado en Imagination, de Louis Vuitton.',emo='Olor a lujo'),
