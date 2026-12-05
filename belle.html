@@ -48302,7 +48302,10 @@ function adminConfirmarDelVenta(v){
   document.querySelectorAll('[name="dstock"]').forEach(function(r){if(r.checked)accion=r.value;});
   var motivo=(document.getElementById('dv-motivo')||{}).value||'Admin';
   cerrarModal('moAdminDelVenta');
-  var ops=[apiPatch('ventas',{estado:'eliminada_admin',descuento_motivo:motivo},'id=eq.'+v.id)];
+  // 2026-12-05: la venta se marca eliminada recién cuando lo demás salió bien (antes se marcaba de entrada y, si
+  // fallaba lo que seguía, quedaba eliminada igual)
+  function borrarVenta(){ return apiPatch('ventas',{estado:'eliminada_admin',descuento_motivo:motivo},'id=eq.'+v.id); }
+  var ops=[];
   function errDel(e){ toast('No se guardó: '+((e&&e.message)||e),'terr'); }
   if(v.producto_id&&v.cantidad&&accion==='stock'){
     apiGet('productos','select=id,stock_actual,vendido_david,vendido_facu&id=eq.'+v.producto_id+'&limit=1').then(function(res){
@@ -48312,6 +48315,7 @@ function adminConfirmarDelVenta(v){
       var _colV=(parseInt(v.vendedor_id)===2)?'vendido_facu':'vendido_david';   // 2026-09-23: vendedor de la venta
       // 2026-10-04: delta por RPC atómica (antes escribía el valor absoluto recién leído). Vendido no baja de 0.
       var delta={stock_actual:+cant}; delta[_colV]=-Math.min(cant,(p[_colV]||0));
+      ops.push(borrarVenta());
       ops.push(patchStockFresco(v.producto_id,delta,'Venta eliminada admin: '+motivo));
       ops.push(apiPost('movimientos_stock',{producto_id:v.producto_id,producto_nombre:v.producto_nombre,
         tipo:'entrada',cantidad:cant,stock_antes:p.stock_actual,stock_despues:ns,
@@ -48319,12 +48323,18 @@ function adminConfirmarDelVenta(v){
       return Promise.all(ops).then(function(){toast('Eliminada — stock +'+cant+'u','tok');loadHistorialVentas();loadDashboard();});
     }).catch(errDel);
   } else if(v.producto_id&&v.cantidad&&accion==='incidencia'){
-    ops.push(apiPost('reclamos',{vendedor_id:v.vendedor_id||1,vendedor_nombre:'Admin',
-      tipo_objeto:'venta',objeto_id:v.id,motivo:'Eliminada-incidencia: '+motivo,
-      estado:'pendiente'}));
-    Promise.all(ops).then(function(){toast('Eliminada — enviada a incidencias','tok');loadHistorialVentas();loadDashboard();}).catch(errDel);
+    // 2026-12-05: mandaba "motivo" (columna que no existe en reclamos) y sin título ni descripción (obligatorios):
+    // la incidencia nunca se creaba y la venta quedaba eliminada igual. Ahora primero la incidencia, después la venta.
+    apiPost('reclamos',{vendedor_id:v.vendedor_id||1,vendedor_nombre:'Admin',
+      tipo_objeto:'venta',objeto_id:v.id,
+      objeto_desc:(v.nro_orden?v.nro_orden+' · ':'')+(v.producto_nombre||'Producto')+' ×'+(v.cantidad||1),
+      categoria:'stock',clase:'reclamo',
+      titulo:'Venta eliminada — a revisar',descripcion:'Eliminada-incidencia: '+motivo,
+      estado:'pendiente',prioridad:'normal'})
+    .then(function(r){ if(r&&r.error) throw new Error(r.message||'no se pudo crear la incidencia'); return borrarVenta(); })
+    .then(function(){toast('Eliminada — enviada a incidencias','tok');loadHistorialVentas();loadDashboard();}).catch(errDel);
   } else {
-    Promise.all(ops).then(function(){toast('Venta eliminada','tok');loadHistorialVentas();loadDashboard();}).catch(errDel);
+    borrarVenta().then(function(){toast('Venta eliminada','tok');loadHistorialVentas();loadDashboard();}).catch(errDel);
   }
 }
 

@@ -307,6 +307,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `ventas.html`), borrar una venta suelta desde el admin (`adminConfirmarDelVenta`: venta + stock + anotación; se usó por última vez
     en mayo). Editar una venta ya es una sola escritura. La pantalla de Devoluciones de `marcela.html` **se quitó** (2026-12-05, pedido de
     Ger): nunca se usó y fallaba (mandaba `venta_original_id`, columna que no existe en `ventas`); pestaña, página y código fuera.
+    **Auditoría de campos (2026-12-05):** se comparó todo lo que los paneles mandan en `apiPost` / `apiPatch` con objeto escrito a mano
+    (50 tablas, 436 campos) contra las columnas reales de la base. Único error vivo: `adminConfirmarDelVenta` opción "mandar a
+    incidencias" mandaba `motivo` (no existe en `reclamos`) y sin `titulo` / `descripcion` (obligatorios) → la incidencia nunca se creaba
+    y la venta quedaba eliminada igual; arreglado (primero la incidencia, después la venta; en las otras dos opciones la venta también
+    se marca eliminada recién cuando lo demás salió bien). Queda sin tocar, porque no tiene entrada: `marcela.html › ejecutarTransfer`
+    / `openTransferModal` (manda `forma_cobro`, que no existe en `pedidos_catalogo`; las transferencias de Marcela van por el flujo
+    "(deposito)"). La comparación NO ve los envíos armados en una variable ni los `select=` de lectura.
     Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
     pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.
