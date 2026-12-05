@@ -63,6 +63,12 @@
 - **ffmpeg** e **imagemagick** (`convert`) disponibles. **NO hay `rsync`** (usar `cp -r` + `find`).
 - El **scratchpad de la sesión es efímero** (`/tmp/claude-0/.../scratchpad`) — se borra entre sesiones.
   Lo que se quiera conservar va commiteado al repo.
+- **Earshot (audio, 2026-12-05)**: herramienta de código abierto (MIT, github.com/Leonxlnx/earshot) que **genera efectos de sonido**
+  (`earshot make "…"`) y **escucha audio** (`earshot describe archivo` → género, ánimo, instrumentos, voz, LUFS). Revisada: solo sale a
+  internet para bajar sus modelos (HuggingFace) y, opcional, a Gemini con permiso. Skills en `.agents/skills/earshot` y `real-sound`.
+  El contenedor se borra: reinstalar con `pip install "earshot @ git+https://github.com/Leonxlnx/earshot"` (+ `[mcp,measure]`),
+  `pip install torch --index-url https://download.pytorch.org/whl/cpu` y `pip install transformers librosa` (los hosts ya están
+  habilitados en el entorno). Ojo con el disco: torch + modelos ≈ 2 GB; borrar carpetas de cuadros antes.
 - MCP conectados: Supabase, GitHub, **Higgsfield** (0 créditos en plan free), Adobe, Canva, Higgsfield GPU.
 
 ## Skills de motion / video / diseño IA instaladas (2026-11-14)
