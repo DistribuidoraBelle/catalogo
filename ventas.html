@@ -18657,7 +18657,7 @@ function loadRutas(){
   // (la pantalla los separa entre "con dirección" y "sin dirección")
   Promise.all([
     apiGet("pedidos_catalogo",
-      "select=id,nro_orden,total,estado,estado_envio,cliente_id,direccion_entrega_id,direccion_entrega_texto,direccion_entrega_lat,direccion_entrega_lng,direccion_entrega_referencias,modo_entrega,distancia_km,created_at,items,vendedor_id,reparto_orden,cobrado_parcial,cobrado_total"+
+      "select=id,nro_orden,total,estado,estado_envio,cliente_id,direccion_entrega_id,direccion_entrega_texto,direccion_entrega_lat,direccion_entrega_lng,direccion_entrega_referencias,modo_entrega,distancia_km,created_at,items,vendedor_id,reparto_orden,cobrado_parcial,cobrado_total,es_cc"+
       "&or=(vendedor_id.eq."+VENDEDOR_ID+",vendedor_id.is.null)"+
       "&estado=in.(pendiente,reservado,cobrado_parcial,cobrado)"+
       "&or=(estado_envio.is.null,estado_envio.eq.en_preparacion)"+
@@ -18726,7 +18726,7 @@ function loadRutas(){
 
     // Cargar pedidos faltantes (los que están en borradores pero no en la query principal)
     apiGet("pedidos_catalogo",
-      "select=id,nro_orden,total,estado,estado_envio,cliente_id,direccion_entrega_id,direccion_entrega_texto,direccion_entrega_lat,direccion_entrega_lng,direccion_entrega_referencias,modo_entrega,distancia_km,created_at,items,vendedor_id"+
+      "select=id,nro_orden,total,estado,estado_envio,cliente_id,direccion_entrega_id,direccion_entrega_texto,direccion_entrega_lat,direccion_entrega_lng,direccion_entrega_referencias,modo_entrega,distancia_km,created_at,items,vendedor_id,reparto_orden,cobrado_parcial,cobrado_total,es_cc"+
       "&id=in.("+idsFaltantes.join(",")+")"
     ).then(function(extras){
       if(Array.isArray(extras)){
@@ -18947,7 +18947,7 @@ function _rtRenderArmar(b){
   }
 
   // Resumen de ruta calculada (distancia, tiempo total)
-  h += "<div id='_rtResumen' style='font-size:.75rem;color:var(--tx2);margin-bottom:.7rem;text-align:center'></div>";
+  h += "<div id='_rtResumen' style='font-size:.75rem;color:var(--tx2);margin-bottom:.7rem;text-align:center'>"+((_rt.pedidosOrdenados && !_rt.rutaModificada && _rt.resumen)?_rtResumenHTML():"")+"</div>";
 
   // Estado del borrador: edición o ya en reparto (reusa enRepartoChk de arriba)
   var borradorEnReparto = enRepartoChk;
@@ -18963,6 +18963,23 @@ function _rtRenderArmar(b){
       } else {
         lblMapsReparto = "📍 Reabrir Maps ("+activasReparto+" pendiente"+(activasReparto===1?"":"s")+")";
       }
+    }
+    // 2026-12-05: avance del reparto y plata que falta cobrar
+    var _resR = (br.pedidos_estados||[]).filter(function(e){return e.estado==='entregado'||e.estado==='cancelado';}).length;
+    var _totR = (br.pedidos_estados||[]).length;
+    var _faltaR = 0;
+    pedidosBorr.forEach(function(p){
+      var e = (br.pedidos_estados||[]).find(function(x){return x.id===p.id;});
+      if(e && (e.estado==='activo'||e.estado==='pausado')) _faltaR += _rtSaldoPed(p);
+    });
+    if(_totR){
+      h += "<div style='background:var(--sur);border:1px solid var(--bd);border-radius:10px;padding:.65rem .8rem;margin-bottom:.6rem'>";
+      h += "<div style='display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;flex-wrap:wrap'>";
+      h += "<div style='font-size:.82rem;font-weight:700;color:var(--tx)'>"+entregadasReparto+" de "+_totR+" entregadas</div>";
+      h += "<div style='font-size:.72rem;color:var(--tx2)'>"+(_faltaR>0?"Falta cobrar <b style=\"color:var(--yel)\">"+fmt(_faltaR)+"</b>":"Nada pendiente de cobro")+"</div>";
+      h += "</div>";
+      h += "<div style='height:6px;border-radius:4px;background:var(--sur2);margin-top:.45rem;overflow:hidden'><div style='height:100%;width:"+Math.round(_resR/_totR*100)+"%;background:var(--green);border-radius:4px'></div></div>";
+      h += "</div>";
     }
     h += "<div style='display:flex;flex-direction:column;gap:.5rem;margin-bottom:1rem'>";
 
@@ -18996,6 +19013,7 @@ function _rtRenderArmar(b){
 
   // ── LISTA DE PARADAS PENDIENTES ──
   var pendientes = pedidosBorr; // todos los del borrador, después filtramos por estado en el render
+  h += "<div id='_rtSugDirs'></div>";
   h += "<div id='_rtParadasContainer'>";
   h += _rtRenderParadasUnificadas(br, pedidosBorr);
   h += "</div>";
@@ -19007,9 +19025,8 @@ function _rtRenderArmar(b){
 
   // Cargar detalles de cada pedido (cliente, dirección) — los IDs están en el DOM listos para llenar
   setTimeout(function(){
-    pedidosBorr.forEach(function(p){
-      _rtCargarDetallePedido(p);
-    });
+    try{ _rtCargarDetalles(pedidosBorr); }
+    catch(e){ console.warn("[belle] detalle en lote:",e); pedidosBorr.forEach(function(p){ _rtCargarDetallePedido(p); }); }
   }, 60);
 }
 
@@ -19349,6 +19366,19 @@ function _rtRenderParadasUnificadas(br, pedidosBorr){
     }
   });
 
+  // 2026-12-05: las pendientes se listan en el orden de la ruta (antes: por fecha de carga)
+  var _ordRuta = {};
+  (_rt.pedidosOrdenados||[]).forEach(function(x, i){ _ordRuta[x.id] = i + 1; });
+  var _hayOrd = !!(_rt.pedidosOrdenados && _rt.pedidosOrdenados.length && !_rt.rutaModificada);
+  function _claveOrd(it){
+    if(_hayOrd && _ordRuta[it.pedido.id]) return _ordRuta[it.pedido.id];
+    if(!_hayOrd && enReparto && it.pedido.reparto_orden != null && it.estado === 'activo') return it.pedido.reparto_orden;
+    return 100000;
+  }
+  pendientes = pendientes.map(function(it, i){ return {it:it, k:_claveOrd(it), i:i}; })
+    .sort(function(a, b){ return (a.k - b.k) || (a.i - b.i); })
+    .map(function(x){ return x.it; });
+
   var h = "";
 
   // Sección PENDIENTES
@@ -19413,6 +19443,9 @@ function _rtRenderTarjetaParada(p, estado, est, ordenIdx, enReparto, esPendiente
     if(ordenEnRuta >= 0){
       h += "<div style='background:var(--acc);color:#1a1200;border-radius:50%;width:1.7rem;height:1.7rem;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0'>"+(ordenEnRuta+1)+"</div>";
     }
+  } else if(ordenIdx !== null && esPendiente && enReparto && estado === 'activo'){
+    // ruta ya confirmada y la pantalla se volvió a abrir: mostrar el lugar en la fila
+    h += "<div style='background:var(--acc);color:#1a1200;border-radius:50%;width:1.7rem;height:1.7rem;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;flex-shrink:0'>"+(ordenIdx+1)+"</div>";
   }
   h += "<div style='min-width:0'>";
   h += "<div style='font-size:.85rem;font-weight:600;color:var(--tx)'>🚚 "+nro+"</div>";
@@ -19421,6 +19454,10 @@ function _rtRenderTarjetaParada(p, estado, est, ordenIdx, enReparto, esPendiente
   h += "</div>";
   h += "<div style='display:flex;flex-direction:column;align-items:flex-end;gap:.2rem'>";
   h += "<div style='font-size:.85rem;font-weight:700;color:var(--acc)'>"+total+"</div>";
+  if(esPendiente){
+    var _saldoP = _rtSaldoPed(p);
+    h += "<div style='font-size:.62rem;font-weight:600;color:"+(_saldoP>0?"var(--yel)":"var(--green)")+"'>"+(_saldoP>0?(_saldoP<parseFloat(p.total||0)-0.5?"Falta cobrar "+fmt(_saldoP):"A cobrar"):"Ya está pago")+"</div>";
+  }
   // Badge de estado
   var badgeColor = bordeC;
   var badgeLabel = estado==='activo'?'En ruta':
@@ -19440,11 +19477,12 @@ function _rtRenderTarjetaParada(p, estado, est, ordenIdx, enReparto, esPendiente
     h += "<div id='_rtDir"+p.id+"' style='font-size:.7rem;color:var(--tx2);margin-bottom:.25rem'>Cargando dirección...</div>";
   } else {
     h += "<div style='font-size:.7rem;color:var(--yel);margin-bottom:.25rem'>⚠ Falta asignar dirección</div>";
+    if(esPendiente && p.cliente_id) h += "<div id='_rtSug"+p.id+"' style='margin-bottom:.3rem'></div>";
   }
 
   // ETA si hay ruta calculada
   if(etaInfo && esPendiente){
-    h += "<div style='font-size:.7rem;color:var(--green);margin-bottom:.25rem;font-weight:600'>🕐 ETA: "+etaInfo.hora+" <span style='font-weight:400;color:var(--tx3)'>(viaje "+etaInfo.durMin+" min · "+etaInfo.distKm+" km)</span></div>";
+    h += "<div style='font-size:.7rem;color:var(--green);margin-bottom:.25rem;font-weight:600'>🕐 Llegás "+(etaInfo.aprox?"aprox. ":"")+etaInfo.hora+" <span style='font-weight:400;color:var(--tx3)'>(viaje "+etaInfo.durMin+" min · "+etaInfo.distKm+" km)</span></div>";
   }
 
   // Productos del pedido (lista completa)
@@ -19469,6 +19507,8 @@ function _rtRenderTarjetaParada(p, estado, est, ordenIdx, enReparto, esPendiente
     });
     h += "</div></details>";
   }
+
+  if(esPendiente) h += "<div id='_rtAcc"+p.id+"' style='display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.35rem'></div>";
 
   // Acciones según estado y si está en reparto o no
   h += "<div style='display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.4rem'>";
@@ -19501,6 +19541,263 @@ function _rtRenderTarjetaParada(p, estado, est, ordenIdx, enReparto, esPendiente
 
   h += "</div>";
   return h;
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// RUTAS · MEJORAS 2026-12-05
+//  · _rtOrdenLocal: orden por cercanía (vecino más próximo + 2-opt). Se usa para
+//    elegir bien la ÚLTIMA parada cuando no hay punto final (antes quedaba última
+//    la que estuviera última en la lista) y como respaldo si Google no contesta.
+//  · _rtCalcularEtas: horarios con minutos por parada (antes solo sumaba manejo).
+//  · _rtCargarDetalles: clientes y direcciones de todas las paradas en 2-3 consultas
+//    (antes eran 2 por parada) + acciones de calle (ir / avisar / llamar) y
+//    sugerencia de la dirección guardada del cliente.
+// ══════════════════════════════════════════════════════════════════════
+function _rtKm(a,b){
+  var R=6371, r=Math.PI/180;
+  var dLat=(b.lat-a.lat)*r, dLng=(b.lng-a.lng)*r;
+  var s=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLng/2)*Math.sin(dLng/2);
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(s)));
+}
+// origen fijo; fin fijo solo si viene (si no, el final queda libre)
+function _rtOrdenLocal(origen, paradas, fin){
+  var n=paradas.length;
+  if(n<2) return paradas.slice();
+  var pts=paradas.map(function(p){return {lat:parseFloat(p._dir.lat),lng:parseFloat(p._dir.lng)};});
+  var usados=[], orden=[], act=origen, i, k;
+  for(k=0;k<n;k++){
+    var mejor=-1, md=Infinity;
+    for(i=0;i<n;i++){ if(usados[i]) continue; var d=_rtKm(act,pts[i]); if(d<md){md=d;mejor=i;} }
+    usados[mejor]=true; orden.push(mejor); act=pts[mejor];
+  }
+  function P(x){ return x<0?origen:(x>=n?fin:pts[orden[x]]); }
+  var mejoro=true, vueltas=0;
+  while(mejoro && vueltas<80){
+    mejoro=false; vueltas++;
+    for(var a=0;a<n-1;a++){
+      for(var b=a+1;b<n;b++){
+        var pa=P(a-1), pb=P(a), pc=P(b), pd=(b+1<n||fin)?P(b+1):null;
+        var antes=_rtKm(pa,pb)+(pd?_rtKm(pc,pd):0);
+        var desp=_rtKm(pa,pc)+(pd?_rtKm(pb,pd):0);
+        if(desp<antes-1e-9){
+          var seg=orden.slice(a,b+1).reverse();
+          for(var q=0;q<seg.length;q++) orden[a+q]=seg[q];
+          mejoro=true;
+        }
+      }
+    }
+  }
+  return orden.map(function(x){return paradas[x];});
+}
+function _rtMinParada(){
+  var v=5;
+  try{ var s=localStorage.getItem('belle_rt_minparada'); if(s!==null&&s!=='') v=parseInt(s,10); }catch(e){}
+  return (isNaN(v)||v<0||v>60)?5:v;
+}
+window._rtMinParadaSet=function(v){
+  try{ localStorage.setItem('belle_rt_minparada', String(parseInt(v,10)||0)); }catch(e){}
+  _rtCalcularEtas();
+  _rtRenderSubTab();
+};
+function _rtHora(d){
+  return d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Argentina/Buenos_Aires'});
+}
+// Arma _rt.etas y _rt.resumen desde _rt.tramos = [{min,km}] (uno por parada, + regreso al final si hay)
+function _rtCalcularEtas(){
+  var peds=_rt.pedidosOrdenados||[], tramos=_rt.tramos||[];
+  if(!peds.length||!tramos.length){ _rt.resumen=null; return; }
+  var mp=_rtMinParada(), base=_rt.rutaHora?new Date(_rt.rutaHora):new Date();
+  var acum=0, km=0, manejo=0;
+  _rt.etas={};
+  peds.forEach(function(p,idx){
+    var t=tramos[idx]; if(!t) return;
+    acum+=t.min; manejo+=t.min; km+=t.km;
+    _rt.etas[p.id]={ hora:_rtHora(new Date(base.getTime()+acum*60000)), durMin:Math.round(t.min), distKm:t.km.toFixed(1), aprox:!!_rt.rutaAprox, ms:base.getTime()+acum*60000 };
+    acum+=mp;
+  });
+  for(var x=peds.length;x<tramos.length;x++){ acum+=tramos[x].min; manejo+=tramos[x].min; km+=tramos[x].km; }
+  _rt.resumen={ paradas:peds.length, km:km, manejo:manejo, total:acum, minParada:mp, fin:_rtHora(new Date(base.getTime()+acum*60000)), aprox:!!_rt.rutaAprox };
+}
+function _rtDur(min){
+  min=Math.round(min); var h=Math.floor(min/60), m=min%60;
+  return h?(h+" h "+(m?m+" min":"")):(m+" min");
+}
+function _rtResumenHTML(){
+  var r=_rt.resumen; if(!r) return "";
+  var op=[0,3,5,10,15].map(function(v){return "<option value='"+v+"'"+(v===r.minParada?" selected":"")+">"+(v?v+" min por parada":"sin tiempo de parada")+"</option>";}).join("");
+  var h="<div style='background:var(--sur);border:1px solid var(--bd);border-radius:10px;padding:.7rem .8rem;text-align:left'>";
+  h+="<div style='display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;text-align:center'>";
+  [[r.paradas,"paradas"],[r.km.toFixed(1)+" km","recorrido"],[_rtDur(r.total),"en total"],[r.fin,"terminás"]].forEach(function(c){
+    h+="<div><div style='font-size:.95rem;font-weight:700;color:var(--tx)'>"+c[0]+"</div><div style='font-size:.62rem;color:var(--tx3)'>"+c[1]+"</div></div>";
+  });
+  h+="</div>";
+  h+="<div style='display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.55rem;padding-top:.5rem;border-top:1px solid var(--bd)'>";
+  h+="<span style='font-size:.68rem;color:"+(r.aprox?"var(--yel)":"var(--green)")+";font-weight:600'>"+(r.aprox?"Orden por cercanía, tiempos aproximados (no se pudo consultar a Google)":"✓ Orden óptimo · "+_rtDur(r.manejo)+" manejando")+"</span>";
+  h+="<select onchange='_rtMinParadaSet(this.value)' style='padding:.25rem .4rem;background:var(--sur2);border:1px solid var(--bd);border-radius:6px;color:var(--tx);font-size:.68rem'>"+op+"</select>";
+  h+="</div></div>";
+  return h;
+}
+// Respaldo: ruta armada sin Google (orden por cercanía, tiempos estimados a ~22 km/h de promedio en ciudad)
+function _rtRutaLocal(pedidosOK, motivo){
+  var origen={lat:parseFloat(_rt.puntoPartida.lat),lng:parseFloat(_rt.puntoPartida.lng)};
+  var fin=_rt.puntoFinal?{lat:parseFloat(_rt.puntoFinal.lat),lng:parseFloat(_rt.puntoFinal.lng)}:null;
+  var orden=_rtOrdenLocal(origen, pedidosOK, fin);
+  var tramos=[], ant=origen;
+  orden.forEach(function(p){
+    var pt={lat:parseFloat(p._dir.lat),lng:parseFloat(p._dir.lng)}, km=_rtKm(ant,pt)*1.35;
+    tramos.push({km:km, min:km/22*60+1}); ant=pt;
+  });
+  if(fin){ var kf=_rtKm(ant,fin)*1.35; tramos.push({km:kf, min:kf/22*60+1}); }
+  _rt.pedidosOrdenados=orden; _rt.tramos=tramos; _rt.rutaHora=Date.now(); _rt.rutaAprox=true; _rt.rutaResult=null;
+  _rtCalcularEtas();
+  _rt.rutaModificada=false; _rt.rutaModMotivo=null;
+  _rtRenderSubTab();
+  toast((motivo||"No se pudo consultar a Google")+": te armé el orden por cercanía","twarn");
+  if(_rt._abrirMapsAlTerminar){ _rt._abrirMapsAlTerminar=false; setTimeout(_rtAbrirEnGoogleMaps,500); }
+}
+function _rtEsc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function _rtSaldoPed(p){
+  var total=parseFloat(p.total||0), cob=Math.max(parseFloat(p.cobrado_parcial)||0, parseFloat(p.cobrado_total)||0);
+  if(p.estado==='cobrado') return 0;
+  return Math.max(0,total-cob);
+}
+function _rtCoordsPed(p){
+  var lat,lng;
+  if(p.direccion_entrega_id && p._dir && p._dir.lat!=null && p._dir.lng!=null){ lat=parseFloat(p._dir.lat); lng=parseFloat(p._dir.lng); }
+  else if(p.direccion_entrega_lat && p.direccion_entrega_lng){ lat=parseFloat(p.direccion_entrega_lat); lng=parseFloat(p.direccion_entrega_lng); }
+  else if(p._dir && p._dir.lat!=null){ lat=parseFloat(p._dir.lat); lng=parseFloat(p._dir.lng); }
+  return (lat && lng && !isNaN(lat) && !isNaN(lng)) ? {lat:lat,lng:lng} : null;
+}
+// Navegar a UNA parada (Maps arranca desde donde está el teléfono)
+window._rtIrA=function(pedId){
+  var p=(_rt.pedidosTodos||[]).find(function(x){return x.id===pedId;});
+  var c=p&&_rtCoordsPed(p);
+  if(!c){ toast("Esa parada no tiene dirección","twarn"); return; }
+  window.open("https://www.google.com/maps/dir/?api=1&destination="+c.lat+","+c.lng+"&travelmode=driving","_blank");
+};
+function _rtTelWa(tel){
+  // misma regla que usa Cobranzas para armar el número de WhatsApp
+  if(typeof _vcbzTelNorm==="function") return _vcbzTelNorm(tel);
+  var d=String(tel||"").replace(/\D/g,"");
+  if(!d) return "";
+  return d.indexOf("54")===0?d:("549"+d.replace(/^0/,""));
+}
+// Mensaje de "estoy yendo": con franja horaria si hay ruta calculada
+window._rtAvisar=function(pedId){
+  var p=(_rt.pedidosTodos||[]).find(function(x){return x.id===pedId;});
+  var c=p&&_rt.clis&&_rt.clis[p.cliente_id];
+  var wa=c&&_rtTelWa(c.telefono_principal);
+  if(!wa){ toast("Ese cliente no tiene teléfono cargado","twarn"); return; }
+  var nom=(c.nombre||"").trim().split(" ")[0];
+  var yo=(typeof VENDEDOR_NOMBRE!=="undefined"&&VENDEDOR_NOMBRE)?String(VENDEDOR_NOMBRE).split(" ")[0]:"";
+  var msg="Hola"+(nom?" "+nom:"")+"! "+(yo?"Soy "+yo+" de Distribuidora Belle. ":"Te escribo de Distribuidora Belle. ");
+  msg+="Hoy te llevo tu pedido "+(p.nro_orden||("#"+p.id))+".";
+  var e=_rt.etas&&_rt.etas[p.id];
+  if(e&&e.ms&&e.ms>Date.now()-10*60000){
+    msg+=" Calculo llegar entre las "+_rtHora(new Date(e.ms-10*60000))+" y las "+_rtHora(new Date(e.ms+25*60000))+".";
+  }
+  var s=_rtSaldoPed(p);
+  if(s>0) msg+=" Te queda por abonar "+fmt(s)+".";
+  msg+=" ¿Vas a estar?";
+  window.open("https://wa.me/"+wa+"?text="+encodeURIComponent(msg),"_blank");
+};
+// Usar la dirección guardada del cliente en un pedido (mismo guardado que el selector de direcciones)
+function _rtUsarDirCliente(pedId, dirId, silencioso){
+  var p=(_rt.pedidosTodos||[]).find(function(x){return x.id===pedId;});
+  var dir=p&&((_rt.dirsCli&&_rt.dirsCli[p.cliente_id])||[]).find(function(d){return d.id===dirId;});
+  if(!p||!dir) return Promise.resolve(false);
+  var partes=[], calle=(dir.calle||"").trim(), numero=(dir.numero||"").trim(), loc=(dir.localidad||"").trim();
+  if(calle) partes.push(calle+(numero?" "+numero:""));
+  if(loc) partes.push(loc);
+  var texto=partes.join(", ")||dir.direccion_completa||dir.etiqueta||"";
+  var patch={
+    direccion_entrega_id:dir.id, direccion_entrega_lat:dir.lat||null, direccion_entrega_lng:dir.lng||null,
+    direccion_entrega_texto:texto||null, direccion_entrega_referencias:dir.referencias||null,
+    estado_envio:(p.estado_envio==='en_reparto')?'en_reparto':'en_preparacion'
+  };
+  return apiPatch("pedidos_catalogo", patch, "id=eq."+pedId).then(function(){
+    p.direccion_entrega_id=dir.id; p.direccion_entrega_lat=patch.direccion_entrega_lat; p.direccion_entrega_lng=patch.direccion_entrega_lng;
+    p.direccion_entrega_texto=patch.direccion_entrega_texto; p.direccion_entrega_referencias=patch.direccion_entrega_referencias; p._dir=dir;
+    if(!silencioso){
+      if(_rt.borradorActivo) _rtMarcarRutaModificada("Asignaste una dirección a un pedido");
+      toast("Dirección asignada","tok"); _rtRenderSubTab();
+    }
+    return true;
+  }).catch(function(e){ console.error("[belle] usar dir cliente:",e); if(!silencioso) toast("No se pudo asignar la dirección","terr"); return false; });
+}
+window._rtUsarDirClienteBtn=function(pedId,dirId){ _rtUsarDirCliente(pedId,dirId,false); };
+window._rtUsarDirsTodas=function(){
+  var pend=(window._rtSugPend||[]).slice(); if(!pend.length) return;
+  var btn=document.getElementById("_rtSugBtn"); if(btn){ btn.disabled=true; btn.textContent="Asignando..."; }
+  Promise.all(pend.map(function(x){ return _rtUsarDirCliente(x.ped,x.dir,true); })).then(function(res){
+    var ok=res.filter(function(v){return v;}).length;
+    if(_rt.borradorActivo&&ok) _rtMarcarRutaModificada("Asignaste direcciones a "+ok+" pedido"+(ok===1?"":"s"));
+    toast((ok===1?"1 dirección asignada":ok+" direcciones asignadas")+(ok<pend.length?" ("+(pend.length-ok)+" no se pudieron)":""), ok?"tok":"terr");
+    _rtRenderSubTab();
+  });
+};
+// Clientes + direcciones de todas las paradas, de una vez
+function _rtCargarDetalles(peds){
+  peds=peds||[]; if(!peds.length) return;
+  _rt.clis=_rt.clis||{}; _rt.dirsCli=_rt.dirsCli||{};
+  function unicos(a){ return a.filter(function(v,i){return v!=null&&a.indexOf(v)===i;}); }
+  var cliIds=unicos(peds.map(function(p){return p.cliente_id;}));
+  var dirIds=unicos(peds.map(function(p){return p.direccion_entrega_id;}));
+  var sinDir=peds.filter(function(p){ return p.cliente_id && !p.direccion_entrega_id && !(p.direccion_entrega_lat&&p.direccion_entrega_lng); });
+  var cliSinDir=unicos(sinDir.map(function(p){return p.cliente_id;}));
+  var vacio=Promise.resolve([]);
+  Promise.all([
+    cliIds.length?apiGet("clientes","select=id,nombre,apellido,telefono_principal&id=in.("+cliIds.join(",")+")").catch(function(){return [];}):vacio,
+    dirIds.length?apiGet("clientes_direcciones","select=id,etiqueta,direccion_completa,referencias,lat,lng&id=in.("+dirIds.join(",")+")").catch(function(){return [];}):vacio,
+    cliSinDir.length?apiGet("clientes_direcciones","select=id,cliente_id,etiqueta,calle,numero,localidad,direccion_completa,referencias,lat,lng,es_principal&cliente_id=in.("+cliSinDir.join(",")+")&lat=not.is.null&order=es_principal.desc,id.asc").catch(function(){return [];}):vacio
+  ]).then(function(res){
+    (Array.isArray(res[0])?res[0]:[]).forEach(function(c){ _rt.clis[c.id]=c; });
+    var dMap={}; (Array.isArray(res[1])?res[1]:[]).forEach(function(d){ dMap[d.id]=d; });
+    cliSinDir.forEach(function(id){ _rt.dirsCli[id]=[]; });
+    (Array.isArray(res[2])?res[2]:[]).forEach(function(d){ (_rt.dirsCli[d.cliente_id]=_rt.dirsCli[d.cliente_id]||[]).push(d); });
+    window._rtSugPend=[];
+    peds.forEach(function(p){
+      var c=p.cliente_id?_rt.clis[p.cliente_id]:null;
+      var elC=document.getElementById("_rtCli"+p.id);
+      if(elC && p.cliente_id){
+        var nom=c?(((c.nombre||"")+" "+(c.apellido||"")).trim()||("Cliente #"+p.cliente_id)):("Cliente #"+p.cliente_id);
+        elC.innerHTML="👤 "+_rtEsc(nom)+(c&&c.telefono_principal?" · "+_rtEsc(c.telefono_principal):"");
+      }
+      if(p.direccion_entrega_id && dMap[p.direccion_entrega_id]){
+        var d=dMap[p.direccion_entrega_id]; p._dir=d;
+        var elD=document.getElementById("_rtDir"+p.id);
+        if(elD) elD.innerHTML="📍 "+_rtEsc(d.direccion_completa||"Sin dirección")+(d.referencias?" <i style='color:var(--tx3)'>(\""+_rtEsc(d.referencias)+"\")</i>":"");
+      } else if(!p.direccion_entrega_id && p.direccion_entrega_lat && p.direccion_entrega_lng){
+        p._dir={direccion_completa:p.direccion_entrega_texto||"", referencias:p.direccion_entrega_referencias||"", lat:parseFloat(p.direccion_entrega_lat), lng:parseFloat(p.direccion_entrega_lng)};
+      }
+      var elA=document.getElementById("_rtAcc"+p.id);
+      if(elA){
+        var b="", st="font-size:.68rem;padding:.3rem .6rem;text-decoration:none;display:inline-flex;align-items:center;gap:.25rem";
+        if(_rtCoordsPed(p)) b+="<button class='btn btn-g' style='"+st+"' onclick='_rtIrA("+p.id+")'>🧭 Ir</button>";
+        if(c&&c.telefono_principal){
+          b+="<button class='btn btn-g' style='"+st+"' onclick='_rtAvisar("+p.id+")'>💬 Avisar que voy</button>";
+          b+="<a class='btn btn-g' style='"+st+"' href='tel:"+_rtEsc(String(c.telefono_principal).replace(/[^\d+]/g,""))+"'>📞 Llamar</a>";
+        }
+        elA.innerHTML=b;
+      }
+      var elS=document.getElementById("_rtSug"+p.id);
+      if(elS){
+        var ds=(_rt.dirsCli[p.cliente_id]||[]);
+        if(ds.length && !p.direccion_entrega_id && !(p.direccion_entrega_lat&&p.direccion_entrega_lng)){
+          var d0=ds[0];
+          window._rtSugPend.push({ped:p.id, dir:d0.id});
+          elS.innerHTML="<button class='btn btn-a' style='font-size:.68rem;padding:.3rem .6rem;text-align:left;white-space:normal;line-height:1.3' onclick='_rtUsarDirClienteBtn("+p.id+","+d0.id+")'>📍 Usar la que tiene guardada: <b>"+_rtEsc(d0.direccion_completa||((d0.calle||"")+" "+(d0.numero||"")))+"</b></button>"+(ds.length>1?" <span style='font-size:.62rem;color:var(--tx3)'>tiene "+ds.length+" guardadas · con 📍 elegís otra</span>":"");
+        } else { elS.innerHTML=""; }
+      }
+    });
+    var elT=document.getElementById("_rtSugDirs");
+    if(elT){
+      var n=window._rtSugPend.length;
+      elT.innerHTML = n>1 ? "<div style='background:rgba(196,150,90,.1);border:1px solid var(--acc);border-radius:9px;padding:.6rem .75rem;margin:.6rem 0;display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap'><div style='font-size:.76rem;color:var(--tx)'><b>"+n+" pedidos</b> sin dirección son de clientes que ya tienen una guardada.</div><button id='_rtSugBtn' class='btn btn-a' style='font-size:.74rem' onclick='_rtUsarDirsTodas()'>Usar las "+n+" guardadas</button></div>" : "";
+    }
+    // el mapa se dibujó antes de tener las direcciones: refrescar los puntos si todavía no hay ruta
+    try{ if(_rt.map && !(_rt.rutaResult && !_rt.rutaModificada)) _rtMostrarMarkersSimples(); }catch(e){}
+  });
 }
 
 // Generar la ruta optimizada usando DirectionsService — la versión nueva calcula también ETAs reales
@@ -19573,9 +19870,11 @@ function _rtGenerarRutaOptimaConDirs(peds, br){
   }
 
   if(!_rt.directionsService){
-    if(!window.google || !window.google.maps){toast("Maps no cargado","terr");return;}
+    if(!window.google || !window.google.maps){ _rtRutaLocal(pedidosOK, "El mapa no cargó"); return; }
     _rt.directionsService = new google.maps.DirectionsService();
   }
+  // Google acepta hasta 25 paradas intermedias por consulta
+  if(pedidosOK.length > 25){ _rtRutaLocal(pedidosOK, "Son más de 25 paradas"); return; }
   if(!_rt.directionsRenderer && _rt.map){
     _rt.directionsRenderer = new google.maps.DirectionsRenderer({
       map: _rt.map, suppressMarkers: false,
@@ -19584,6 +19883,11 @@ function _rtGenerarRutaOptimaConDirs(peds, br){
   }
 
   var origin = {lat:parseFloat(_rt.puntoPartida.lat), lng:parseFloat(_rt.puntoPartida.lng)};
+  // 2026-12-05: sin punto final, la ÚLTIMA parada tiene que ser la que conviene (la del final de
+  // un recorrido por cercanía), no la que quedó última en la lista. Google ordena las del medio.
+  if(!_rt.puntoFinal && pedidosOK.length >= 3){
+    try{ pedidosOK = _rtOrdenLocal(origin, pedidosOK, null); }catch(e){ console.warn("[belle] orden local:",e); }
+  }
   var destFinal, waypoints;
   if(_rt.puntoFinal){
     // Punto final explícito → todas las paradas son waypoints, destination = puntoFinal
@@ -19611,11 +19915,10 @@ function _rtGenerarRutaOptimaConDirs(peds, br){
   _rt.directionsService.route(req, function(result, status){
     if(status !== "OK"){
       console.error("[belle] DirectionsService:",status);
-      if(resEl) resEl.innerHTML = "<div style='color:var(--red)'>Error: "+status+"</div>";
-      toast("No se pudo calcular la ruta: "+status,"terr");
+      _rtRutaLocal(pedidosOK, "Google no pudo calcular la ruta");
       return;
     }
-    _rt.directionsRenderer.setDirections(result);
+    if(_rt.directionsRenderer) _rt.directionsRenderer.setDirections(result);
     _rt.rutaResult = result;
 
     // Reordenar pedidos según optimizeWaypoints
@@ -19633,46 +19936,13 @@ function _rtGenerarRutaOptimaConDirs(peds, br){
     }
     _rt.pedidosOrdenados = pedidosOrdenados;
 
-    // Calcular ETAs reales acumulando duration de cada leg
-    // legs[0] = origin → primera parada
-    // legs[1] = primera → segunda parada
-    // ...
-    // legs[N] = última parada → destination
+    // Horarios: manejo de cada tramo + minutos por parada (ver _rtCalcularEtas).
+    // legs[0] = inicio → 1ª parada … legs[N] = última parada → punto final (si hay)
     var legs = result.routes[0].legs || [];
-    var ahora = new Date();
-    var acumMin = 0;
-    var distAcumM = 0;
-    _rt.etas = {};
-    pedidosOrdenados.forEach(function(p, idx){
-      var leg = legs[idx];
-      if(!leg) return;
-      acumMin += Math.round(leg.duration.value / 60);
-      distAcumM += leg.distance.value;
-      var llegada = new Date(ahora.getTime() + acumMin*60000);
-      _rt.etas[p.id] = {
-        hora: llegada.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Argentina/Buenos_Aires'}),
-        durMin: Math.round(leg.duration.value/60),
-        distKm: (leg.distance.value/1000).toFixed(1)
-      };
-    });
-
-    // Resumen total
-    var distTotal = 0, tiempoTotal = 0;
-    legs.forEach(function(l){distTotal += l.distance.value; tiempoTotal += l.duration.value;});
-    var distKm = (distTotal/1000).toFixed(1);
-    var minutos = Math.round(tiempoTotal/60);
-    var horas = Math.floor(minutos/60);
-    var mins = minutos % 60;
-    var tiempoStr = horas?(horas+"h "+mins+"min"):(mins+" min");
-
-    if(resEl){
-      resEl.innerHTML = "<div style='display:flex;gap:.8rem;flex-wrap:wrap;justify-content:center;align-items:center'>"+
-        "<span><b>"+pedidosOrdenados.length+"</b> paradas</span>"+
-        "<span><b>"+distKm+"</b> km</span>"+
-        "<span><b>"+tiempoStr+"</b> total</span>"+
-        "<span style='color:var(--green);font-weight:600'>✓ Orden óptimo calculado</span>"+
-        "</div>";
-    }
+    _rt.tramos = legs.map(function(l){ return {min:l.duration.value/60, km:l.distance.value/1000}; });
+    _rt.rutaHora = Date.now();
+    _rt.rutaAprox = false;
+    _rtCalcularEtas();
     // Quitar flag de modificada y re-render para mostrar las ETAs en cada tarjeta
     _rt.rutaModificada = false;
     _rt.rutaModMotivo = null;
@@ -20292,14 +20562,34 @@ function _rtRenderEnReparto(b){
       "</div>";
     return;
   }
-  var h = "<div style='font-size:.78rem;color:var(--tx2);margin-bottom:.7rem'>Pedidos que estás repartiendo ahora:</div>";
+  // 2026-12-05: en el orden de la ruta, con cliente, dirección, lo que falta cobrar y acciones de calle
+  var completos = lista.map(function(p){
+    return (_rt.pedidosTodos||[]).find(function(x){return x.id===p.id;}) || p;
+  }).sort(function(x, y){
+    var ox = (x.reparto_orden!=null)?x.reparto_orden:9999, oy = (y.reparto_orden!=null)?y.reparto_orden:9999;
+    return ox - oy;
+  });
+  var h = "";
+  (_rt.borradores||[]).filter(function(br){return br.estado==='en_reparto';}).forEach(function(br){
+    h += "<button class='btn btn-a' style='width:100%;margin-bottom:.6rem;font-size:.8rem;padding:.6rem' onclick='_rbEditarBorrador("+br.id+")'>🗺 Abrir la ruta"+(br.nombre?": "+_rtEsc(br.nombre):"")+"</button>";
+  });
+  h += "<div style='font-size:.78rem;color:var(--tx2);margin-bottom:.7rem'>Pedidos que estás repartiendo ahora:</div>";
   h += "<div style='display:flex;flex-direction:column;gap:.5rem'>";
-  lista.forEach(function(p){
+  completos.forEach(function(p, i){
+    var saldo = _rtSaldoPed(p);
     h += "<div style='background:var(--sur);border:1px solid var(--bd);border-radius:8px;padding:.7rem .8rem'>";
-    h += "<div style='display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.3rem'>";
-    h += "<div style='font-size:.85rem;font-weight:600;color:var(--tx)'>🚚 "+(p.nro_orden||"#"+p.id)+"</div>";
-    h += "<div style='font-size:.85rem;font-weight:700;color:var(--acc)'>"+fmt(p.total||0)+"</div>";
-    h += "</div>";
+    h += "<div style='display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;margin-bottom:.3rem'>";
+    h += "<div style='min-width:0'><div style='font-size:.85rem;font-weight:600;color:var(--tx)'>"+(i+1)+". "+(p.nro_orden||"#"+p.id)+"</div>";
+    h += "<div style='font-size:.7rem;color:var(--tx3)'><span id='_rtCli"+p.id+"'>"+(p.cliente_id?"Cargando cliente...":"<i>Sin cliente</i>")+"</span></div></div>";
+    h += "<div style='text-align:right;flex-shrink:0'><div style='font-size:.85rem;font-weight:700;color:var(--acc)'>"+fmt(p.total||0)+"</div>";
+    if(p.cobrado_total !== undefined || p.estado) h += "<div style='font-size:.62rem;font-weight:600;color:"+(saldo>0?"var(--yel)":"var(--green)")+"'>"+(saldo>0?(saldo<parseFloat(p.total||0)-0.5?"Falta cobrar "+fmt(saldo):"A cobrar"):"Ya está pago")+"</div>";
+    h += "</div></div>";
+    if(p.direccion_entrega_texto){
+      h += "<div style='font-size:.7rem;color:var(--tx2);margin-bottom:.25rem'>📍 "+_rtEsc(p.direccion_entrega_texto)+(p.direccion_entrega_referencias?" ("+_rtEsc(p.direccion_entrega_referencias)+")":"")+"</div>";
+    } else if(p.direccion_entrega_id){
+      h += "<div id='_rtDir"+p.id+"' style='font-size:.7rem;color:var(--tx2);margin-bottom:.25rem'>Cargando dirección...</div>";
+    }
+    h += "<div id='_rtAcc"+p.id+"' style='display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.35rem'></div>";
     h += "<div style='display:flex;gap:.4rem;margin-top:.4rem;flex-wrap:wrap'>";
     h += "<button class='btn btn-a' style='font-size:.74rem;padding:.35rem .7rem;background:#5a8a4a;border-color:#5a8a4a' onclick='_rbEntregarModal("+p.id+")' title='Marcar entregado (sin cobrar)'>✓ Entregado</button>";
     h += "<button class='btn btn-a' style='font-size:.74rem;padding:.35rem .7rem;background:#3fa9c9;border-color:#3fa9c9' onclick='_rbEntregarYCobrarModal("+p.id+")' title='Marcar entregado Y cobrar'>💰 Entregado + Cobrado</button>";
@@ -20309,6 +20599,7 @@ function _rtRenderEnReparto(b){
   });
   h += "</div>";
   b.innerHTML = h;
+  try{ _rtCargarDetalles(completos); }catch(e){ console.warn("[belle] detalle reparto:",e); }
 }
 
 function _rtMarcarEntregado(pedId){
@@ -22147,7 +22438,7 @@ function _rbCompletarBorradorEjecutar(volverPendientes){
     _rt.rutaResult = null;
     _rt.rutaModificada = false;
     _rt.rutaModMotivo = null;
-    _rt.etas = {};
+    _rt.etas = {}; _rt.resumen = null; _rt.tramos = null;
     _rt.puntoPartida = null;
     _rt.puntoFinal = null;
     loadRutas();
@@ -22273,7 +22564,7 @@ function _rbEliminarBorrador(id){
       _rt.rutaResult = null;
       _rt.rutaModificada = false;
       _rt.rutaModMotivo = null;
-      _rt.etas = {};
+      _rt.etas = {}; _rt.resumen = null; _rt.tramos = null;
       _rt.puntoPartida = null;
       _rt.puntoFinal = null;
       _rt.subTab = "borradores";
@@ -22324,7 +22615,7 @@ function _rbEditarBorrador(id){
   // 🐛 FIX 2026-08-08: sin este reset, el mapa del borrador B dibujaba la RUTA
   // COMPLETA del borrador A (polilínea y ETAs de otro reparto).
   _rt.rutaResult = null;
-  _rt.etas = {};
+  _rt.etas = {}; _rt.resumen = null; _rt.tramos = null;
 
   var ids = br.pedidos_ids || [];
   if(!ids.length){
