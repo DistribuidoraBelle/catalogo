@@ -816,6 +816,11 @@
     try { if (on && DEMO && DEMO_IDS[Number(id)]) { if (typeof showToast === 'function') showToast('Vista previa: este precio es de ejemplo, todavía no se puede pedir'); return; } } catch (e) {}
     return _ac.apply(this, arguments); }; window.addCart = addCart; } } catch (e) {}
   var _rz = 0; window.addEventListener('resize', function(){ clearTimeout(_rz); _rz = setTimeout(function(){ if (on) asegurar(); }, 180); });
-  setInterval(asegurar, 700); setInterval(tic, 1000); setTimeout(asegurar, 60); setTimeout(asegurar, 250);
+  // el repaso: seguido mientras carga la página (los datos llegan de a poco) y después cada 2 s; con la pestaña en segundo plano no
+  // hace nada (en un celular lento cada repaso mide la pantalla y cuesta)
+  var _t0 = Date.now();
+  (function repaso(){ try { if (!document.hidden) asegurar(); } catch (e) {} setTimeout(repaso, Date.now() - _t0 < 20000 ? 700 : 2000); })();
+  setInterval(function(){ if (!document.hidden) tic(); }, 1000); setTimeout(asegurar, 60); setTimeout(asegurar, 250);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) { try { asegurar(); } catch (e) {} } });
   window.XM = { ficha: ficha, apagar: apagar, estado: function(){ return { on: on, demo: DEMO, lista: LIST.length, hoy: HOY.length, ini: INI, fin: FIN }; } };
 })();

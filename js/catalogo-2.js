@@ -142,7 +142,7 @@ function initRealtime() {
           else if (typeof curTab !== 'undefined' && typeof renderSeccionesPestana === 'function') renderSeccionesPestana(curTab);
           // 2026-09-29: los combos de la pestaña y de la plantilla también se refrescan (antes quedaban viejos hasta cambiar de pestaña)
           apiGet("combos","select=*,combo_items(producto_id,cantidad,producto_nombre,es_decan,precio_ref)&activo=is.true&order=created_at.desc").then(function(d){
-            if(Array.isArray(d)) combosPublicos=d;
+            if(Array.isArray(d)){ combosPublicos=d; if(window._miniCambiar) window._miniCambiar(combosPublicos,'imagen_url'); }
             try{ if(typeof renderCombosEnCatalogo==='function') renderCombosEnCatalogo(); }catch(e2){}
             try{ if(window._madreCampId && typeof _madreCargar==='function') _madreCargar(); }catch(e3){}
           }).catch(function(){});

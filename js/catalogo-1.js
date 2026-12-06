@@ -37,7 +37,7 @@ window._dkRecortar=function(px,w,h){
   var cache={}, pend={}, cola=[], activos=0, MAXC=2;
   function isDark(){ return document.documentElement.getAttribute('data-theme')==='dark'; }
   function srcDe(img){ return img.getAttribute('data-orig')||img.getAttribute('src')||''; }
-  function esProd(src){ return /supabase\.co\/storage\/v1\/object\/public\//.test(src); }
+  function esProd(src){ return /supabase\.co\/storage\/v1\/object\/public\//.test(src) || /\/fotos\/mini\/(productos|combos)\//.test(src); }   // también las fotos chicas
   function procesar(src){
     if(cache[src]!==undefined) return Promise.resolve(cache[src]==='x'?null:cache[src]);
     if(pend[src]) return pend[src];
@@ -821,6 +821,7 @@ function loadProds(){
   // SE USAN en calcP() para recalcular precios dinámicamente. NO QUITAR.
   apiGet("productos","select=id,grupo_id,grupo_principal,genero,empresa,nombre,stock_actual,reserva,cat_catalogo,precio_may_ars,precio_med_ars,precio_min_ars,precio_ml,precio_pestana,imagen_url,notas,activo,etiqueta,descripcion,precio_decan,destacado,pestana_id,pestanas_extra,orden_destacado,panel_destacado_id,paneles_extra,orden_en_panel,compra_minima,min_grupo,min_cantidad,kit_componentes,agregados,sugeridos_ids,no_aplica_ficha,tipo,ml,escala_unidades,unidades_vendidas,ultimo_ingreso_at,presentacion,familia,color,color_hex,medidas,oculto,en_regaleria,regaleria_grupo,regaleria_orden,regaleria_pack_def,regaleria_pack_mix,fotos,fotos_seg,fotos_efecto&activo=is.true&or=(oculto.is.false,and(tipo.eq.regaleria,en_regaleria.is.true))&order=empresa,nombre&limit=2000").then(function(data){
     allProds=Array.isArray(data)?data:[];
+    if(window._miniCambiar) window._miniCambiar(allProds,'imagen_url');   // fotos livianas (la original queda en imagen_full)
     // 2026-10-19: los acordes (299 KB de los 382 KB de productos) llegan en un segundo pedido, cuando la lista ya se ve.
     // Hasta que llegan, las tarjetas no muestran "+ Acordes" y el buscador no mira acordes; al llegar se re-dibuja
     // la lista que esté a la vista (son 24-72 tarjetas, es barato) y se arma el índice de familias.
@@ -965,7 +966,7 @@ function loadProds(){
       apiGet("combos","select=*,combo_items(producto_id,cantidad,producto_nombre,es_decan,precio_ref)&activo=is.true&order=created_at.desc"),
       apiGet("home_sections","select=*&activo=is.true&slug_pestana=eq.inicio&order=orden")
     ]).then(function(r){
-      if(Array.isArray(r[0])){combosPublicos=r[0];window._combosCargados=true;renderCombosEnCatalogo();}
+      if(Array.isArray(r[0])){combosPublicos=r[0];if(window._miniCambiar)window._miniCambiar(combosPublicos,'imagen_url');window._combosCargados=true;renderCombosEnCatalogo();}
       if(Array.isArray(r[1])){
         window._homeCache={sections:r[1],combos:combosPublicos};
         try{ localStorage.setItem('belle_home_secs',JSON.stringify({s:r[1],t:Date.now()})); }catch(e){}
@@ -3988,7 +3989,7 @@ function switchTab(tab,el){
   // pedir en CADA cambio de pestaña y la lista se dibujaba dos veces (la segunda, medio segundo después, a lo tonto).
   if(window._combosCargados&&Array.isArray(combosPublicos)){ /* nada que pedir */ }
   else apiGet("combos","select=*,combo_items(producto_id,cantidad,producto_nombre,es_decan,precio_ref)&activo=is.true&order=created_at.desc").then(function(d){
-    if(Array.isArray(d)){combosPublicos=d;window._combosCargados=true;}
+    if(Array.isArray(d)){combosPublicos=d;if(window._miniCambiar)window._miniCambiar(combosPublicos,'imagen_url');window._combosCargados=true;}
     applyFilters();
   }).catch(function(){applyFilters();});
   renderDestacados(tab);
@@ -4231,7 +4232,7 @@ function loadHomePage(_intento){
   ]).then(function(res){
     var sections=Array.isArray(res[0])?res[0]:[];
     var combos=Array.isArray(res[1])?res[1]:[];
-    combosPublicos=combos; window._combosCargados=true;
+    combosPublicos=combos; if(window._miniCambiar) window._miniCambiar(combosPublicos,'imagen_url'); window._combosCargados=true;
     // Cachear para la próxima vez
     window._homeCache={sections:sections,combos:combos};
     try{ localStorage.setItem('belle_home_secs',JSON.stringify({s:sections,t:Date.now()})); }catch(e){}
@@ -11248,7 +11249,7 @@ function _fichaFotoTransparente(prod, content){
   var imgEl=content.querySelector('.fb-img img');
   if(!imgEl) return;
   if(window._fichaImgLimpiaId===prod.id && window._fichaImgLimpia){ imgEl.src=window._fichaImgLimpia; return; }
-  _fichaImgB64(prod.imagen_url).then(function(durl){
+  _fichaImgB64(prod.imagen_full||prod.imagen_url).then(function(durl){
     if(!durl) return;
     var tmp=new Image();
     tmp.onload=function(){
@@ -11841,7 +11842,7 @@ function _parecidosInnerCard(pid){
 function renderFichaModal(prod, f){
   var sinFicha=!f||!f.familia_olfativa;
   var nombre=prod.nombre||'';
-  var imgHtml=prod.imagen_url?'<img src="'+prod.imagen_url+'" alt="'+nombre+'" onerror="this.style.display=\'none\'">':'<span style="font-size:2.5rem;opacity:.3">🌸</span>';
+  var imgHtml=prod.imagen_url?'<img src="'+(prod.imagen_full||prod.imagen_url)+'" alt="'+nombre+'" onerror="this.style.display=\'none\'">':'<span style="font-size:2.5rem;opacity:.3">🌸</span>';
   
   // Parse nombre para badges
   var partes=nombre.split('|').map(function(p){return p.trim();});
@@ -12319,7 +12320,7 @@ function fichaExportarJPG(){
   //    así el corte con la zona clara siempre cae después de las familias) ──
   h+='<div style="padding:62px 70px 32px;text-align:center;position:relative;background:linear-gradient(165deg,'+dark1+' 0%,'+dark2+' 100%)">';
   h+='<div style="position:absolute;top:-160px;left:50%;transform:translateX(-50%);width:820px;height:820px;background:radial-gradient(circle,rgba('+r+','+g+','+b+',.55) 0%,transparent 65%);pointer-events:none"></div>';
-  var _imgStory=(window._fichaImgLimpiaId===prod.id&&window._fichaImgLimpia)?window._fichaImgLimpia:prod.imagen_url;
+  var _imgStory=(window._fichaImgLimpiaId===prod.id&&window._fichaImgLimpia)?window._fichaImgLimpia:(prod.imagen_full||prod.imagen_url);
   if(_imgStory) h+='<img src="'+esc(_imgStory)+'" style="max-height:300px;max-width:64%;object-fit:contain;filter:drop-shadow(0 26px 44px rgba(0,0,0,.55));position:relative">';
   h+='<div style="margin-top:20px;font-size:27px;letter-spacing:.44em;text-transform:uppercase;color:'+oro+';font-weight:500;position:relative">'+esc(marca)+'</div>';
   h+='<div style="display:flex;align-items:center;justify-content:center;gap:16px;margin:15px 0 11px"><span style="width:100px;height:2px;background:linear-gradient(90deg,transparent,'+oro+')"></span><span style="width:10px;height:10px;background:'+oro+';transform:rotate(45deg)"></span><span style="width:100px;height:2px;background:linear-gradient(90deg,'+oro+',transparent)"></span></div>';

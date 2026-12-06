@@ -688,6 +688,27 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     Banco de pruebas: nuevo contra viejo con el mismo pedido (21 casos, tienen que escribir lo mismo: `ventas`, stock, anotaciones,
     pago, aplicaciones, cuotas, estado final del pedido, saldo); en la base, `DO … raise exception` como David.
   - **App · "Tu día"**: la plata de "tenés que tener" va con el número EXACTO (pedido de Ger, no abreviar); la letra se achica según el largo.
+- **Catálogo liviano para celulares lentos (2026-12-06, pedido de Ger: "optimizar el ingreso, sobre todo a móviles de baja calidad,
+  lentos y viejos").** Medido con un celular simulado (procesador 6× más lento + 3G de 1,6 Mbps): bajaba **4,9 MB** al entrar (3,8 MB de
+  imágenes: logos de marcas de 50–435 KB mostrados a 28 px y fotos de producto de 1200 px) y las tarjetas de categorías tardaban 23 s.
+  Ahora **2,1 MB** y 13 s. Qué se hizo:
+  - **Fotos chicas** `fotos/mini/<productos|marcas|combos>/<nombre>.webp` (productos 640 px q76 ~20 KB, combos 720 px, logos 120 px de alto
+    ~11 KB; de 64 MB a 15 MB) + `fotos/mini/lista.js` (`window._MINI_L`, qué fotos tienen versión chica). `index.html` (arriba de todo):
+    `_miniUrl(url)` y `_miniCambiar(lista, campo)`: al llegar productos (`loadProds`), combos (los 4 lugares donde se asigna
+    `combosPublicos`) y logos (`_marcasCargarLogos`), cada uno pasa a la versión chica y **la original queda en `imagen_full`**
+    (`logo_full` en marcas). La ficha grande (`renderFichaModal`), la foto limpia de la ficha (`_fichaFotoTransparente`) y la imagen para
+    compartir usan `imagen_full`. Una foto que no está en la lista (recién subida) se ve con la original: nunca queda rota. El recorte del
+    modo oscuro (`esProd` en `catalogo-1.js`) reconoce también las fotos chicas. **Para actualizar cuando se suban fotos nuevas:**
+    `docs/herramientas/fotos-mini.py` (instrucciones adentro; las direcciones salen con SQL, no con curl a la API pública) y subir la versión de
+    `lista.js` en `index.html`. Alternativa evaluada: Supabase achica al vuelo (`/storage/v1/render/image/public/…?width=`; probado, un logo
+    de 435 KB baja a 5 KB) pero cobra ~USD 5 por mes pasadas las 100 fotos: no se activó, queda para que Ger decida.
+  - **Modo liviano automático** (`html.lite`): además de memoria ≤ 3 GB / ≤ 2 núcleos / ahorro de datos, ahora con red 2G/3G, Android 8 o
+    anterior, o una cuenta de prueba de procesador que pasa de 20 ms (en un celular normal tarda 2–7 ms; `window._litePrueba`).
+  - `navidad.js`: el repaso corre cada 0,7 s solo los primeros 20 s y después cada 2 s, y nada con la pestaña en segundo plano.
+  - `sw.js`: la página se pide con `cache:'no-cache'` (antes `'reload'`): sigue siempre fresca, pero si no cambió el servidor contesta 304 y
+    no se baja entera de nuevo (~180 KB por visita).
+  - Lo que sigue pesando (no tocado): el trabajo del navegador con los ~560 KB de estilos dentro de `index.html` y el armado de la página
+    (en el celular lento, ~5 s de bloqueo en total), `catalogo-1.js` (229 KB comprimido) y ~290 KB de fuentes.
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el
   aire", solo íconos. Celular: vidrio cálido, activo con pastilla dorada suave. PC: vidrio blanco bien transparente, lo único dorado es
