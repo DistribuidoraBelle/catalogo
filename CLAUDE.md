@@ -290,6 +290,15 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     muestra la cara que mira al medio), cada perfume gira un poco según su lado (`--ry`), lleva sombra en el piso (`.xm-fs`) y una capa
     de luz y sombra con su misma silueta (`.sh`, máscara de CSS con la misma foto: **no carga desde `file://`**, probar sirviendo el
     sitio con `ctx.route`, ver `nav/monton.js`).
+  - **Décima tanda (2026-12-06): la base LLENA y pegada a los regalos.** Ger sobre la novena: los perfumes acostados "se ven raros"
+    (**no acostar perfumes**), los quiere "más pegados a los regalos" de oferta, los regalos de oferta "no rectos: grandes pero en
+    diferentes posiciones", "toda la base llena de perfumes" y **sin franja vacía** entre una tanda y otra. Ahora: los 4 regalos van
+    cada uno con su corrimiento, giro y tamaño (`POSG` → variables `--tx/--ty/--ro/--es`, aplicadas con `translate/rotate/scale` para
+    que se sumen al movimiento de siempre) y el montón se arma DESPUÉS de dibujarlos, midiéndolos (`monton()` dentro de `escena4`): por
+    columnas, de atrás hacia adelante y sin cortes; debajo de un regalo la columna arranca pegada a su base sin taparle el nombre, y
+    entre regalos sigue de largo. Lo de `fila()` / `pila()` / patrones de la novena tanda ya no existe. Son **48 perfumes** reales
+    (`f01…f48.webp`: 32 árabes + 16 internacionales; si faltan, se completan con cajas, nunca se repite uno). El osito va adelante, en
+    el medio. El cartel suma "Ofertas diferentes todos los días" (`.dia`).
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
