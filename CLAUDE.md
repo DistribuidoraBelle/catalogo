@@ -346,8 +346,8 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     al generador la escena con los soportes ya dibujados y su interior de **magenta liso** (#FF00FF) —5 marcos ovalados dorados
     colgando de cintas y 4 cajas abiertas mirando al frente—; `prep.py` detecta los huecos por color (da la caja de cada uno), los
     rellena de crema con sombra interior y saca los reflejos magenta; el producto se pone adentro (recorte sin fondo, tinte cálido y
-    sombra) y la etiqueta va colgando debajo. Pruebas: `scratchpad/integ/integrado-animado.png` (estilo animación, el que pidió) e
-    `integrado-real.png`; guiones `prep.py` y `arma.js` (efímeros). **Falta:** que Ger apruebe el camino, versión vertical para el
+    sombra) y la etiqueta va colgando debajo. Pruebas: `scratchpad/integ/integrado-dibujo.png` (ilustración tipo gouache, la más "dibujo elegante"),
+    `integrado-animado.png` (animación 3D) e `integrado-real.png` (foto real, solo para comparar); guiones `prep.py` y `arma.js` (efímeros). **Falta:** que Ger apruebe el camino, versión vertical para el
     celular (otra imagen con sus huecos), imágenes en alta (la descarga a tamaño completo está denegada acá: que Ger las baje del flujo
     de ElevenLabs o habilite la descarga), y recién ahí pasarlo a la página y sacar los estilos viejos.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
