@@ -342,7 +342,7 @@
   var ARB = 0;
   function arbolTipo(){
     if (ARB) return ARB;
-    try { var q = /[?&]arbol=([12])(?:&|$)/.exec(location.search); if (q) return Number(q[1]); } catch (e) {}
+    try { var q = /arbol[=\-_ ]*([12])/i.exec(decodeURIComponent(location.search + location.hash)); if (q) return Number(q[1]); } catch (e) {}
     try { var c = camp(), pt = c && c.plantilla_textos; if (typeof pt === 'string') pt = JSON.parse(pt); if (pt && String(pt.arbol) === '2') return 2; } catch (e2) {}
     return 1;
   }
@@ -453,8 +453,9 @@
         c.fillStyle = gr; c.fillRect(lz[0] - rr, lz[1] - rr, rr * 2, rr * 2); }
       c.globalCompositeOperation = 'source-over'; cv.setAttribute('data-listo', '1'); try { window.__xmPinoMs = Date.now() - T0; } catch (e) {} }
     function paso(){ if (id !== _pinta || !document.body.contains(cv)) return; var t0 = Date.now();
-      while (i < R.length && Date.now() - t0 < 14) rama(R[i++]);
-      if (i < R.length) { if (window.requestAnimationFrame) requestAnimationFrame(paso); else setTimeout(paso, 16); } else fin(); }
+      while (i < R.length && Date.now() - t0 < 14) { try { rama(R[i]); } catch (e) {} i++; }
+      if (!cv.getAttribute('data-listo')) cv.setAttribute('data-listo', '1');
+      if (i < R.length) setTimeout(paso, 0); else { try { fin(); } catch (e) {} } }
     paso();
   }
   function hexA(h, a){ var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
@@ -549,6 +550,8 @@
       recordar(true);
       luces(); cielo(); avisoPrevia();
       var t = tabNav(); if (!t) traerPestana();
+      // el link de un árbol puntual (…/navidad/2) abre derecho en la pestaña Navidad
+      if (t && !window.__xmFuiArbol && previa() && /arbol/i.test(location.search + location.hash)) { window.__xmFuiArbol = 1; setTimeout(function(){ try { if (!enTab(SLUG)) irNavidad(); } catch (e) {} }, 60); }
       tabsColores(); carro(true);
       var enNav = enTab(SLUG);
       document.body.setAttribute('data-xmtab', enNav ? '1' : '0');
