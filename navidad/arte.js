@@ -262,7 +262,8 @@
     col: { T: T, ROJO: ROJO, ROJO2: ROJO2, VERDE: VERDE, VERDE2: VERDE2, ORO: ORO, ORO2: ORO2, BLANCO: BLANCO } };
 })();
 
-/* ── Juguetes, frascos y regalitos del living (árbol 4): dibujo con volumen, sin contorno de tinta ── */
+/* ── El osito y los regalitos de adorno que van bajo el árbol: dibujo con volumen, sin contorno de tinta.
+   (Los frascos de perfume NO se dibujan: son fotos reales recortadas, en navidad/frascos/.) ── */
 (function(){
   var A = window.XM_ARTE; if (!A) return; var n = 0;
   function id(){ return 'xmJ' + (++n); }
@@ -278,18 +279,6 @@
       + '<circle cx="53" cy="43" r="3.6" fill="#2a1a10"/><circle cx="77" cy="43" r="3.6" fill="#2a1a10"/><circle cx="54.2" cy="41.8" r="1.2" fill="#fff"/><circle cx="78.2" cy="41.8" r="1.2" fill="#fff"/>'
       + '<path d="M65 76 L43 65 Q39 76 43 87 Z" fill="#d6212f"/><path d="M65 76 L87 65 Q91 76 87 87 Z" fill="#d6212f"/><circle cx="65" cy="76" r="6.5" fill="#a50f1c"/>'
       + '<path d="M38 26 Q60 -12 95 12 Q109 24 113 46 Q101 31 86 27 Q62 18 38 26 Z" fill="#d6212f"/><path d="M36 26 Q64 10 93 24" fill="none" stroke="#fffdf7" stroke-width="10" stroke-linecap="round"/><circle cx="113" cy="48" r="8" fill="#fffdf7"/>'); };
-  A.frasco = function(t){ var g = id(), u = 'url(#' + g + ')', c = id(), uc = 'url(#' + c + ')';
-    var tapa = '<linearGradient id="' + c + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9a6f12"/><stop offset=".35" stop-color="#fff0bd"/><stop offset=".6" stop-color="#f1c04c"/><stop offset="1" stop-color="#a57a1c"/></linearGradient>';
-    if (t === 1) return svg('0 0 60 104', '<defs><radialGradient id="' + g + '" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe3ec"/><stop offset=".55" stop-color="#f59ab5"/><stop offset="1" stop-color="#c8527a"/></radialGradient>' + tapa + '</defs>'
-      + '<ellipse cx="30" cy="100" rx="22" ry="3.5" fill="rgba(20,10,10,.25)"/><rect x="24" y="32" width="12" height="14" fill="#f3e7ea"/><circle cx="30" cy="22" r="12" fill="' + uc + '"/><rect x="21" y="30" width="18" height="6" rx="2" fill="' + uc + '"/>'
-      + '<ellipse cx="30" cy="70" rx="25" ry="28" fill="' + u + '"/><ellipse cx="30" cy="72" rx="11" ry="12" fill="#fffdf7" opacity=".92"/><path d="M12 62 Q14 48 24 44" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.5" stroke-linecap="round"/>');
-    if (t === 2) return svg('0 0 60 104', '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#15151c"/><stop offset=".4" stop-color="#3a3a48"/><stop offset="1" stop-color="#0c0c11"/></linearGradient>' + tapa + '</defs>'
-      + '<ellipse cx="30" cy="100" rx="19" ry="3.2" fill="rgba(20,10,10,.25)"/><rect x="20" y="6" width="20" height="26" rx="2" fill="' + u + '"/><rect x="20" y="6" width="20" height="4" fill="' + uc + '"/><rect x="24" y="30" width="12" height="6" fill="' + uc + '"/>'
-      + '<rect x="13" y="34" width="34" height="64" rx="5" fill="' + u + '"/><rect x="13" y="58" width="34" height="14" fill="' + uc + '"/><rect x="17" y="40" width="4" height="52" rx="2" fill="#fff" opacity=".28"/>');
-    return svg('0 0 60 104', '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".5" stop-color="#f0b94a"/><stop offset="1" stop-color="#c98416"/></linearGradient>' + tapa + '</defs>'
-      + '<ellipse cx="30" cy="100" rx="23" ry="3.5" fill="rgba(20,10,10,.25)"/><rect x="19" y="6" width="22" height="24" rx="3" fill="' + uc + '"/><rect x="24" y="28" width="12" height="12" fill="#f1eee6"/>'
-      + '<rect x="7" y="38" width="46" height="60" rx="8" fill="' + u + '"/><rect x="7" y="38" width="46" height="60" rx="8" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>'
-      + '<rect x="17" y="56" width="26" height="22" rx="2" fill="#fffdf7"/><rect x="21" y="62" width="18" height="2" fill="#c98416"/><rect x="23" y="68" width="14" height="2" fill="#c98416" opacity=".6"/><rect x="12" y="44" width="5" height="46" rx="2.5" fill="#fff" opacity=".5"/>'); };
   A.regalito = function(c1, c2, c3){ var g = id();
     return svg('0 0 100 100', '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>'
       + '<ellipse cx="50" cy="96" rx="44" ry="4" fill="rgba(20,10,10,.28)"/><rect x="9" y="40" width="82" height="55" rx="3" fill="' + c1 + '"/><rect x="9" y="40" width="82" height="55" rx="3" fill="url(#' + g + ')"/><rect x="44" y="40" width="12" height="55" fill="' + c2 + '"/>'

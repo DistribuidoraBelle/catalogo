@@ -271,6 +271,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     o tocar, la tapa se levanta despacio y sale luz de adentro. Los frascos del piso están quietos con un destello en la tapa; el osito
     apenas respira.
     **Luces de la barra de pestañas en el celular:** más chicas y más juntas (34 px), porque tapaban los botones de filtros.
+  - **Octava tanda (2026-12-06).** Sobre el movimiento me equivoqué al leerlo: lo "horrible" NO eran los regalos sino **los frascos
+    dibujados** ("emoticons de botellitas"). **Regalos y bolitas volvieron a moverse como antes** (entrada `xmCae` / `xmSalta`, saltito
+    `xmBrinco`, campanazo, se abren con luz y chispas): Ger los quiere así, no tocarlos. **Bajo el árbol van perfumes REALES de
+    Belle**, no dibujos: `navidad/frascos/f01…f30.webp` = los 20 árabes y 10 internacionales más vendidos (ventas de 150 días, hasta 3
+    por marca en árabes y 1 por marca en internacionales), foto del producto con el fondo recortado (`rembg`, modelo `u2net`: mejor que
+    `isnet` con las cajas blancas; después se sacan manchitas, se afina el borde y se achica a 300 px de alto; ~400 KB en total). Para
+    rehacerlos: bajar `imagen_url`, recortar, y actualizar la lista `FR` (ancho/alto de cada uno) en `escena4`. Se reparten con
+    **profundidad** (`C[]`: 0 = contra la pared, 1 = adelante → tamaño, altura, luz y qué tapa a qué; `.xm-fr`), entre ~17 regalitos de
+    adorno (`A.regalito`, 6 combinaciones) y el osito (a Ger le gustó: se queda). "Un árbol inundado de regalos". Son adorno: no se
+    tocan ni se compran. `A.frasco` (los dibujados) se borró.
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
