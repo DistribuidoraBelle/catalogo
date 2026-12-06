@@ -311,6 +311,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `?vista=navidad&arbol=N` o los links **`/navidad/1/` … `/navidad/5/`** (con el selector arriba del árbol); al aire,
     `plantilla_textos.arbol` de la campaña (1 a 5; sin nada = 1). **Falta que Ger elija.** Flojo, a saber: en PC el pie del árbol queda
     casi tapado por el montón en la 1, 3 y 4; la 4 tira a verde azulado, no a azul noche; no se miraron `html.lite` ni anchos intermedios.
+  - **RECHAZADAS las cinco opciones (2026-12-06):** Ger: "estás haciendo lo mismo, solo cambiaste el color del árbol… me consumiste
+    muchísimos tokens al vicio, quiero cosas 100 % distintas". **Lección: "opciones distintas" para Ger = otro CONCEPTO de escena, no
+    otra paleta sobre el mismo esqueleto; y antes de programar varias, mostrarle el concepto en imagen (barato) y armar solo el que
+    elija.** Mandó referencias: aldea navideña en miniatura (render 3D, casitas con luz), casa de jengibre sobre una isla de nieve,
+    mesa vista de arriba con regalos y productos (flat lay), vidriera de perfumería de lujo (rojo damasco, madera, pedestales dorados) y
+    podios verdes con regalos sobre pared rayada. Son renders / fotos: con dibujo por código no se llega. Camino nuevo: **fondo generado
+    con IA + los 9 productos reales encima**. Con Canva (`generate-image`; el cupo alcanzó para 4 y se agotó) quedaron 4 fondos SIN
+    productos, con los lugares vacíos: podios `MAHc9usDhCQ`, aldea con nieve adelante `MAHc9lwuIYQ`, casa de jengibre con 9 ventanas
+    (3×3, tipo calendario) `MAHc9lsAEkw`, vidriera de lujo `MAHc9jOJjqQ` (2720×1536; la casa 2336×1760). **Desde este entorno no se
+    pueden bajar** (los dominios de Canva están bloqueados; solo llega una miniatura de 200 px): Ger los abre con el link de Canva y,
+    para usar uno, lo baja y lo manda por el chat (o habilita el dominio). Falta que elija.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
