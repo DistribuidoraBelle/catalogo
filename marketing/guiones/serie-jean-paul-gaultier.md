@@ -65,13 +65,14 @@ Las diosas de Gaultier: Divine y La Favorite.
 Intro: fondo IA (terraza de mármol frente al mar) + frascos reales encima (los torsos los bloquea el filtro de IA).
 ¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.
 
-## PARTE 7 · LES ATELIERS GAULTIER (7)
-Para cerrar, lo más exclusivo de la casa: Les Ateliers Gaultier, seis perfumes unisex de alta perfumería. [intro de lujo]
-Ambre Tatouage: higo confitado, ámbar y benjuí. [Ambre Tatouage · noche]
-Musc Terrible: almizcle, vainilla, pimienta rosa y canela. [Musc Terrible · citas]
-French Oud: oud y naranja amarga, puro carácter. [French Oud · eventos]
-Rose Palace: rosa damascena, sésamo negro y vetiver. [Rose Palace · eventos]
-Cuir 1976: cuero, castaña confitada y azahar. [Cuir 1976 · noche]
-Santal Paname: sándalo, mora y hoja de violeta. [Santal Paname · día a día]
-Y un clásico unisex que volvió: Gaultier², vainilla, ámbar y almizcle, para compartir. [Gaultier² · citas]
-¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com. Seguinos para más series.
+## PARTE 7 · LES ATELIERS GAULTIER + GAULTIER² (7) — datos verificados 2026-12-06 (página oficial JPG + Fragrantica)
+Para cerrar, lo más exclusivo de la casa: Les Ateliers Gaultier (2026, seis EDP unisex inspirados en el archivo de alta costura).
+1. Ambre Tatouage: higo confitado · ámbar · benjuí. Estrella: higo confitado. [noche · invierno]
+2. Musc Terrible: almizcle · pimienta rosa · vainilla (con ámbar). Inspirado en una pieza del desfile 2011. Estrella: almizcle. [citas · noche]
+3. French Oud: naranja amarga · azahar · oud. Inspirado en el look de pitón de otoño-invierno 1999. Estrella: oud. [eventos · noche]
+4. Rose Palace: rosa damascena · sésamo negro · vetiver. Estrella: rosa damascena. [eventos · citas]
+5. Cuir 1976: azahar · castaña confitada · cuero. Homenaje a 1976 (su primer desfile independiente) y su campera de cuero. Estrella: cuero. [noche · salidas]
+6. Santal Paname: mora · hoja de violeta · sándalo. Inspirado en una silueta dorada del desfile 2012 ("Paname" = París). Estrella: sándalo. [día a día · oficina]
+7. Gaultier² (2005, relanzado 2022 por votación de fans, 60%): almizcle · vainilla · ámbar (oficial). Estrella: vainilla. [citas · noche]
+OJO libreta vieja: Musc Terrible decía también canela (no figura en la oficial); el resto coincidía.
+¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.

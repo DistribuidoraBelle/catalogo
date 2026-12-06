@@ -961,3 +961,21 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #jeanpaulgaultier #jpg #gaultierdivine #divine #divineleparfum #divineelixir #divinecouture #lafavorite #gaultier #perfumes #perfumesmujer #perfumesoriginales #perfumesimportados #fragancias #fraganciasfemeninas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
 ```
+
+## 46. Serie Jean Paul Gaultier · Parte 7 · Les Ateliers Gaultier (Ambre Tatouage, Musc Terrible, French Oud, Rose Palace, Cuir 1976, Santal Paname, Gaultier²)
+
+```
+Lo más exclusivo de la casa ✂️✨
+Parte 7 y final de la serie Jean Paul Gaultier: Les Ateliers Gaultier 👇
+🧡 Ambre Tatouage → higo confitado, ámbar y benjuí
+🤍 Musc Terrible → almizcle, pimienta rosa y vainilla
+🐍 French Oud → naranja amarga, azahar y oud
+🌹 Rose Palace → rosa damascena, sésamo negro y vetiver
+🧥 Cuir 1976 → azahar, castaña confitada y cuero
+🌿 Santal Paname → mora, hoja de violeta y sándalo
+🧡 Gaultier² → almizcle, vainilla y ámbar
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#jeanpaulgaultier #jpg #lesateliersgaultier #ambretatouage #muscterrible #frenchoud #rosepalace #cuir1976 #santalpaname #gaultier2 #gaultier #perfumes #perfumesunisex #nicho #perfumesdenicho #perfumesoriginales #perfumesimportados #fragancias #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```
