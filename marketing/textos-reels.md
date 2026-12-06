@@ -927,3 +927,21 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #jeanpaulgaultier #jpg #scandal #scandaljpg #scandalleparfum #scandalabsolu #scandalintense #scandalelixir #gaultier #perfumes #perfumesmujer #perfumesoriginales #perfumesimportados #fragancias #fraganciasfemeninas #perfumedulce #perfumeparacitas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
 ```
+
+## 44. Serie Jean Paul Gaultier · Parte 5 · Classique y La Belle (Classique, Classique EDP, Ma Dame, La Belle, La Belle Le Parfum, Paradise Garden, Rosea)
+
+```
+Las mujeres de Gaultier 💗
+Parte 5 de la serie Jean Paul Gaultier: de Classique a La Belle 👇
+🌸 Classique → azahar, jengibre y vainilla
+🖤 Classique EDP → mandarina, orquídea y vainilla bourbon
+💖 Ma Dame → naranja, rosa y almizcle
+🍐 La Belle → pera, bergamota y vainilla
+🌙 La Belle Le Parfum → pera, haba tonka y vainilla
+🌊 La Belle Paradise Garden → loto azul, iris y vainilla
+🌷 La Belle Rosea → acuático, peonía y vainilla (¡la novedad 2026!)
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#jeanpaulgaultier #jpg #classique #classiquejpg #madame #labelle #labelleleparfum #labelleparadisegarden #labellerosea #gaultier #perfumes #perfumesmujer #perfumesoriginales #perfumesimportados #fragancias #fraganciasfemeninas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```

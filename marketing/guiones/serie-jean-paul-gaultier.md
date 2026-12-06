@@ -43,15 +43,17 @@ Ahora le toca a ella: Scandal.
 OJO: la libreta vieja decía para Le Parfum "caramelo con sal y jazmín" (bien) y para Elixir "mora y pachulí" (faltaba el iris).
 ¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.
 
-## PARTE 5 · CLASSIQUE Y LA BELLE (7)
-La historia femenina de Gaultier empezó en 1993 con un corset: Classique. Azahar, jengibre y vainilla, con ese toque de polvo de arroz que es pura nostalgia. [Classique · día a día · oficina]
-Su versión Eau de Parfum lo hizo más envolvente, con orquídea y vainilla bourbon. [Classique EDP · eventos]
-Y del archivo volvió Ma Dame: rosa, pomelo y almizcle, para todos los días. [Ma Dame · día a día]
-En 2019 llegó la Eva del paraíso, la pareja de Le Beau: La Belle. Pera, bergamota y vainilla. [La Belle · día a día · citas]
-La Belle Le Parfum la volvió irresistible: pera, tonka y jazmín, para la noche. [Le Parfum · citas · noche]
-Paradise Garden la llevó al agua, con loto azul, iris y vainilla. [Paradise Garden · verano]
-Y en 2026 la rosa: La Belle Rosea, con peonía y violeta, fresca y femenina. [Rosea · día a día]
-¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com. Seguinos.
+## PARTE 5 · CLASSIQUE Y LA BELLE (7) — datos verificados 2026-12-06 (página oficial JPG + Fragrantica)
+Las mujeres de Gaultier: de Classique a La Belle.
+1. Classique (1993, EDT): azahar · jengibre · vainilla (oficial). Frasco busto con corset. Estrella: azahar. [día a día · oficina]
+2. Classique Eau de Parfum: mandarina · orquídea · vainilla bourbon (oficial). Frasco con encaje. Estrella: orquídea. [eventos · noche]
+3. Ma Dame (2008, relanzado 2024, EDT): naranja · rosa · almizcle (oficial). OJO: la libreta vieja decía "rosa, pomelo y almizcle" (el pomelo no figura). Estrella: rosa. [día a día · salidas]
+4. La Belle (2019, EDP): pera · bergamota · vainilla. La "Eva" del Edén, pareja de Le Beau. Estrella: pera. [día a día · citas]
+5. La Belle Le Parfum (2021): pera · haba tonka · vainilla (pirámide oficial; el jazmín aparece solo en la publicidad). Estrella: haba tonka. [citas · noche]
+6. La Belle Paradise Garden (2024): loto azul · iris · vainilla. Flores bordadas. Estrella: loto azul. [verano · día a día]
+7. La Belle Rosea (2026, EDP): acorde acuático · peonía · vainilla (oficial). Estrella: peonía. [día a día · citas]
+Intro: los frascos con forma de torso los bloquea el filtro de IA de ElevenLabs (Gemini y GPT): se generó SOLO el fondo y se pusieron los frascos reales encima en el motor.
+¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.
 
 ## PARTE 6 · DIVINE Y LA FAVORITE (5)
 En 2023 la marinera se volvió diosa: Gaultier Divine. Lirio, merengue, sal marina y frutos rojos, como un día de playa elegante. [Divine · verano · día a día]
