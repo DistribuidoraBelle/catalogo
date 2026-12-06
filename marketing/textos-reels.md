@@ -895,3 +895,19 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #jeanpaulgaultier #jpg #lebeau #lebeauleparfum #paradisegarden #lebeauparadisegarden #lebeaunarcisse #narcisse #gaultier #perfumes #perfumeshombre #perfumesoriginales #perfumesimportados #fragancias #fraganciasmasculinas #perfumedeverano #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
 ```
+
+## 42. Serie Jean Paul Gaultier · Parte 3 · Scandal Pour Homme (Scandal PH, Le Parfum, Absolu, Intense, Elixir)
+
+```
+El rey del ring 👑🥊
+Parte 3 de la serie Jean Paul Gaultier: la familia Scandal Pour Homme 👇
+🍮 Scandal Pour Homme → caramelo, haba tonka y mandarina
+🖤 Le Parfum → geranio, haba tonka y sándalo
+🌰 Absolu → ciruela mirabel, castaña y sándalo
+💙 Intense → salvia, cuero y vetiver
+🍒 Elixir → cereza negra, pachulí y haba tonka (¡la novedad 2026!)
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#jeanpaulgaultier #jpg #scandal #scandalpourhomme #scandalpourhommeleparfum #scandalabsolu #scandalintense #scandalelixir #gaultier #perfumes #perfumeshombre #perfumesoriginales #perfumesimportados #fragancias #fraganciasmasculinas #perfumedulce #perfumeparacitas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```
