@@ -511,7 +511,7 @@
     if (!s) { s = document.createElement('div'); s.id = 'xmArbolSel'; es.parentNode.insertBefore(s, es);
       s.addEventListener('click', function(ev){ var b = ev.target && ev.target.closest ? ev.target.closest('button[data-arbol]') : null; if (!b) return; window.__xmArbol = Number(b.getAttribute('data-arbol')); firmaEscena = ''; try { escena(); } catch (e) {} }); }
     if (s.nextElementSibling !== es) es.parentNode.insertBefore(s, es);
-    var OPC = [[1, 'Árbol'], [2, 'Camino de regalos']]; h = '<span>Vista previa · elegí la opción</span>'; for (i = 0; i < OPC.length; i++) h += '<button type="button" data-arbol="' + OPC[i][0] + '"' + ((tp === 2 ? 2 : 1) === OPC[i][0] ? ' class="on"' : '') + '><b>' + OPC[i][0] + '</b>' + OPC[i][1] + '</button>';
+    var OPC = [[1, 'Árbol'], [2, 'Bajar por el árbol']]; h = '<span>Vista previa · elegí la opción</span>'; for (i = 0; i < OPC.length; i++) h += '<button type="button" data-arbol="' + OPC[i][0] + '"' + ((tp === 2 ? 2 : 1) === OPC[i][0] ? ' class="on"' : '') + '><b>' + OPC[i][0] + '</b>' + OPC[i][1] + '</button>';
     if (s.__h !== h) { s.__h = h; s.innerHTML = h; } s.style.display = ''; }
   // ── paredes ──
   var MUROS = {
@@ -912,89 +912,133 @@
     return { svg: '<svg class="xm-copa" width="' + W + '" height="' + (H + 60) + '" viewBox="0 0 ' + W + ' ' + (H + 60) + '" aria-hidden="true"><defs>' + defs + '</defs>' + out + '</svg>', tiers: ts };
   }
 
-  // ══ CAMINO DE REGALOS (2026-12-06, opción 2, pedida por Ger): sin árbol. El piso bajo el árbol visto DESDE ARRIBA: una guirnalda de
-  //    luces va bajando y en cada vuelta hay un perfume (la botella recortada, sin caja ni marco) con su etiqueta: marca, nombre, precio
-  //    tachado, precio y descuento. Alrededor, regalos, galletas de jengibre, piñas, tazas… Al bajar, las cosas chicas se corren apenas
-  //    (dos capas) y cada perfume entra cuando llega a la pantalla. Tocar la botella abre la ficha de siempre. ══
-  var XP_PC = [28, 67, 33, 71, 29, 67, 34, 72, 44], XP_M = [29, 71, 29, 71, 29, 71, 29, 71, 29], RO_B = [-9, 7, -5, 10, -7, 6, -10, 8, -4];
+  // ══ BAJAR POR EL ÁRBOL (2026-12-06, opción 2, pedida por Ger). Todo es árbol: follaje de lado a lado (no se ven los costados ni el
+  //    fondo) y al bajar con el scroll se va bajando por el árbol. Un espumillón dorado baja en zigzag y en cada vuelta hay un perfume
+  //    (la foto recortada, sin marco) con su etiqueta: marca, nombre, precio tachado, precio y descuento. Con luces por piso y adornos
+  //    colgados; al final, el tronco (con cara) y los regalos al pie. Tocar un perfume abre la ficha de siempre. ══
+  var XP_PC = [28, 67, 33, 71, 29, 67, 34, 72, 44], XP_M = [29, 71, 29, 71, 29, 71, 29, 71, 29], RO_B = [-7, 6, -4, 8, -6, 5, -8, 7, -3];
   function decoT(t){ var R = '#d81e2c', V = '#178a55', O = '#f2b93b', C = '#fffdf7', K = '#c99a62';
     switch (t) { case 'g1': return A.regaloT(K, R, ''); case 'g2': return A.regaloT(R, C, 'escoces'); case 'g3': return A.regaloT(C, R, 'rayas', 150, R); case 'g4': return A.regaloT(V, O, 'lunares'); case 'g5': return A.regaloT(C, V, 'copos', 120, R);
       case 'g6': return A.regaloT(O, R, ''); case 'g7': return A.regaloT(R, O, 'copos', 160); case 'g8': return A.regaloT(K, V, 'lunares', 150, C); case 'gm': return A.galleta(); case 'ge': return A.galletaE(); case 'pi': return A.pina(); case 'na': return A.naranja();
-      case 'tz': return A.taza(); case 'ba': return A.baston(); case 'es': return A.estrella(); case 'br': return A.bolita('rojo', 1); case 'bo': return A.bolita('oro', 2); case 'bb': return A.bolita('blanco', 0); case 'ac': return A.acebo();
-      case 'ra': return A.rama(); case 'go': return A.gorro(); case 'ca': return A.cascanueces('rojo'); case 'cv': return A.cascanueces('verde'); }
+      case 'ba': return A.baston(); case 'es': return A.estrella(); case 'br': return A.bolita('rojo', 1); case 'bo': return A.bolita('oro', 2); case 'bb': return A.bolita('blanco', 0); case 'b2': return A.bolita('rojo', 3); case 'b3': return A.bolita('oro', 0);
+      case 'mr': return A.mono('#d81e2c'); case 'mo': return A.mono('#f2b93b'); case 'go': return A.gorro(); }
     return ''; }
-  // cada grupo: [tipo, corrimiento x, corrimiento y, ancho, giro] respecto del centro del grupo (medidas de PC; en el celular se achican)
+  // adornos colgados del árbol, por grupo: [tipo, corrimiento x, corrimiento y, ancho] respecto del centro del grupo (medidas de PC)
   var GRUPOS = [
-    [['g1', 0, 0, 150, -8], ['gm', 124, 52, 86, 14], ['pi', -96, 64, 50, -26], ['es', 104, -58, 42, 10]],
-    [['g2', 0, 0, 136, 9], ['tz', -138, 26, 116, -8], ['ba', 104, 62, 32, 30], ['ac', -34, -92, 56, 0]],
-    [['g3', 0, 0, 184, -5], ['ge', -132, 66, 76, 18], ['br', 132, -34, 46, 14], ['na', 104, 78, 58, 0]],
-    [['g6', 0, 0, 122, 10], ['bb', 100, 68, 42, -10], ['es', 86, -62, 40, 14], ['ca', -192, 18, 84, -78]],
-    [['g4', 0, 0, 146, 11], ['gm', -128, 40, 84, -16], ['pi', 112, 66, 50, 22], ['bo', 96, -62, 44, -12]],
-    [['g5', 0, 0, 132, -10], ['na', -112, -42, 56, 0], ['ge', 118, 44, 74, -14], ['ba', -98, 72, 32, -34]],
-    [['g7', 0, 0, 190, 6], ['tz', 150, 54, 112, 12], ['ac', -122, -52, 56, 0], ['es', -118, 70, 44, -12]],
-    [['g8', 0, 0, 176, -7], ['gm', 136, 30, 86, 10], ['br', -124, 62, 46, 8], ['pi', -108, -52, 48, 30]],
-    [['g2', 0, 0, 128, -12], ['go', 110, -30, 92, 18], ['ge', -106, 56, 70, 10]]
+    [['br', 0, 0, 66], ['gm', 112, 46, 78], ['es', -104, 34, 56], ['ba', 30, 118, 32]],
+    [['bo', 0, 0, 64], ['ge', -112, 40, 74], ['mr', 104, -6, 62], ['pi', -24, 112, 46]],
+    [['gm', 0, 0, 84], ['bb', 116, 24, 60], ['na', -108, 50, 58], ['es', 60, 122, 48]],
+    [['b2', 0, 0, 68], ['ba', -98, 30, 34], ['ge', 108, 50, 74], ['mo', -30, 118, 58]],
+    [['es', 0, 0, 66], ['br', -112, 48, 60], ['pi', 100, 36, 48], ['gm', 10, 124, 74]],
+    [['b3', 0, 0, 66], ['na', 108, 44, 58], ['mr', -108, 16, 62], ['ba', 24, 120, 32]],
+    [['ge', 0, 0, 82], ['bo', -114, 40, 60], ['bb', 110, 30, 58], ['pi', -10, 120, 46]],
+    [['br', 0, 0, 68], ['es', 110, 44, 56], ['gm', -112, 34, 76], ['na', 16, 122, 54]],
+    [['bo', 0, 0, 62], ['mr', -104, 30, 60], ['ge', 104, 44, 70]]
   ];
   function grupoHTML(g, x, y, k, n, cl){ var h = '<div class="xm-gr ' + (cl || '') + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px">', i, q;
-    for (i = 0; i < Math.min(n || 9, g.length); i++) { q = g[i]; if ((n || 9) < 9 && (q[0] === 'ca' || q[0] === 'cv')) continue; h += '<div class="xm-dc" style="left:' + (q[1] * k).toFixed(0) + 'px;top:' + (q[2] * k).toFixed(0) + 'px;--w:' + (q[3] * k).toFixed(0) + 'px;--ro:' + q[4] + 'deg;--i:' + i + '">' + decoT(q[0]) + '</div>'; }
+    for (i = 0; i < Math.min(n || 9, g.length); i++) { q = g[i]; h += '<div class="xm-dc' + (cl ? '' : ' col') + '" style="left:' + (q[1] * k).toFixed(0) + 'px;top:' + (q[2] * k).toFixed(0) + 'px;--w:' + (q[3] * k).toFixed(0) + 'px;--ro:' + (q[4] || 0) + 'deg;--i:' + i + ';--t:' + (3.6 + (i % 4) * 0.5) + 's;--d:-' + (i * 0.8) + 's"><span>' + decoT(q[0]) + '</span></div>'; }
     return h + '</div>'; }
   function btHTML(it, i, x, y, der){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora);
     return '<button type="button" class="xm-bt ' + (der ? 's-r' : 's-l') + '" data-xmid="' + it.id + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--ro:' + RO_B[i % 9] + 'deg" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
-      + '<span class="bo"><img decoding="async" src="' + 'navidad/botellas/' + Number(it.id) + '.webp" data-f="' + esc(foto(p)) + '" alt="" onerror="this.onerror=null;this.parentNode.className+=\' foto\';this.src=this.getAttribute(\'data-f\')">'
+      + '<span class="bo"><img decoding="async" src="navidad/botellas/' + Number(it.id) + '.webp" data-f="' + esc(foto(p)) + '" alt="" onerror="this.onerror=null;this.parentNode.className+=\' foto\';this.src=this.getAttribute(\'data-f\')">'
       + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '') + '</span>'
       + '<span class="tg">' + (n.marca ? '<i class="mk">' + esc(n.marca) + '</i>' : '') + '<span class="nm">' + esc(n.nombre) + '</span><span class="pr">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span></span></button>'; }
+  // el follaje: pisos de ramas de lado a lado (el árbol tan de cerca que no se le ven los costados)
+  function follaje(W, Hf, m){ var th0 = m ? 188 : 226, n = Math.max(2, Math.round(Hf / th0)), th = Hf / n, lob = Math.max(4, Math.round(W / (m ? 108 : 148))), pl = W / lob, drop = m ? 24 : 34, arco = m ? 12 : 24, out = '', defs = '', j, i, T = [];
+    var tonos = [['#0c4a33', '#16774f'], ['#0e5239', '#1a8659'], ['#0c4a33', '#178152'], ['#0f5a3e', '#1d9160'], ['#0c4a33', '#17804f'], ['#10603f', '#1f9a63']];
+    for (j = n - 1; j >= 0; j--) { var yb = (j + 1) * th - drop, des = (j % 2) * pl / 2, xr = W + pl + des, d, br = '', x1, x2;
+      var base = (function(yb){ return function(x){ var u = (x - W / 2) / (W / 2); return yb - arco * u * u; }; })(yb);
+      d = 'M' + (-pl * 2) + ' ' + (yb - th - drop - 60).toFixed(1) + ' H' + (xr + pl).toFixed(1) + ' V' + base(xr).toFixed(1);
+      for (i = 0; xr - (i + 1) * pl > -pl * 2; i++) { x1 = xr - (i + 0.5) * pl; x2 = xr - (i + 1) * pl;
+        d += ' Q' + x1.toFixed(1) + ' ' + (base(x1) + drop).toFixed(1) + ' ' + x2.toFixed(1) + ' ' + base(x2).toFixed(1);
+        br += 'M' + (x1 + pl * 0.3).toFixed(1) + ' ' + (base(x1 + pl * 0.3) - 6).toFixed(1) + ' Q' + x1.toFixed(1) + ' ' + (base(x1) + drop - 16).toFixed(1) + ' ' + (x1 - pl * 0.3).toFixed(1) + ' ' + (base(x1 - pl * 0.3) - 6).toFixed(1) + ' '; }
+      d += ' Z';
+      defs += '<linearGradient id="xmF' + j + '" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="' + tonos[j % 6][0] + '"/><stop offset="1" stop-color="' + tonos[j % 6][1] + '"/></linearGradient>';
+      out += '<path d="' + d + '" transform="translate(0 ' + (m ? 16 : 24) + ')" fill="#04170f" opacity=".4"/><path d="' + d + '" fill="url(#xmF' + j + ')" stroke="#1d1a3a" stroke-width="3" stroke-linejoin="round"/><path d="' + br + '" fill="none" stroke="#5fd9a0" stroke-width="3" stroke-linecap="round" opacity=".4"/>';
+      T.unshift(yb); }
+    return { svg: '<svg class="xm-fol" width="' + W + '" height="' + Math.round(Hf + 60) + '" viewBox="0 0 ' + W + ' ' + Math.round(Hf + 60) + '" aria-hidden="true"><defs>' + defs + '</defs>' + out + '</svg>', pisos: T, th: th }; }
+  // el espumillón: una cinta con flecos que baja en zigzag. pts = por dónde pasa
+  function espumillon(pts, W, H, m){ var L = [], R = [], C = '', i, j, k2 = 0, acum = 0, sep = m ? 7 : 9, a1 = m ? 15 : 22, a0 = m ? 7 : 10, px = null, py = null, dest = '';
+    for (i = 0; i < pts.length - 1; i++) { var a = pts[i], b = pts[i + 1], dy = (b[1] - a[1]) * 0.55, c1 = [a[0], a[1] + dy], c2 = [b[0], b[1] - dy];
+      C += (i ? '' : 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1)) + ' C' + c1[0].toFixed(1) + ' ' + c1[1].toFixed(1) + ' ' + c2[0].toFixed(1) + ' ' + c2[1].toFixed(1) + ' ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1);
+      for (j = 0; j <= 140; j++) { var t = j / 140, u = 1 - t, x = u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0], y = u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1];
+        if (px === null) { px = x; py = y; continue; }
+        var dx = x - px, dyy = y - py, dl = Math.sqrt(dx * dx + dyy * dyy); acum += dl; if (acum < sep || dl === 0) { if (dl) { px = x; py = y; } continue; }
+        acum = 0; var nx = -dyy / dl, ny = dx / dl, r1 = (k2 % 2 ? a1 : a0), r2 = (k2 % 2 ? a0 : a1);
+        L.push((x + nx * r1).toFixed(1) + ',' + (y + ny * r1).toFixed(1)); R.unshift((x - nx * r2).toFixed(1) + ',' + (y - ny * r2).toFixed(1));
+        if (k2 % 23 === 11) dest += '<path transform="translate(' + (x + nx * (k2 % 2 ? 12 : -12)).toFixed(0) + ' ' + (y + ny * 10).toFixed(0) + ') scale(' + (m ? 0.8 : 1.1) + ')" d="M0 -9 L2.2 -2.2 L9 0 L2.2 2.2 L0 9 L-2.2 2.2 L-9 0 L-2.2 -2.2 Z" fill="#fffdf7" class="xm-chis" style="animation-delay:-' + ((k2 % 7) * 0.4).toFixed(1) + 's"/>';
+        k2++; px = x; py = y; } }
+    var pol = L.concat(R).join(' ');
+    return '<svg class="xm-esp" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polygon points="' + pol + '" transform="translate(4 7)" fill="#04170f" opacity=".4"/>'
+      + '<polygon points="' + pol + '" fill="#f2b93b" stroke="#1d1a3a" stroke-width="2.4" stroke-linejoin="round"/><path d="' + C + '" fill="none" stroke="#c98a14" stroke-width="' + (m ? 6 : 9) + '" stroke-linecap="round" opacity=".55"/>'
+      + '<path d="' + C + '" fill="none" stroke="#ffe9a6" stroke-width="' + (m ? 2.4 : 3.4) + '" stroke-linecap="round" stroke-dasharray="2 ' + (m ? 9 : 12) + '"/>' + dest + '</svg>'; }
+  function troncoSVG(){ var T = '#1d1a3a';
+    return '<svg class="xm-trc" viewBox="0 0 200 300" aria-hidden="true"><path d="M30 -10 H170 V250 Q170 262 182 268 L196 276 Q200 288 188 288 H12 Q0 288 4 276 L18 268 Q30 262 30 250 Z" fill="#96643a" stroke="' + T + '" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M140 -10 H170 V250 Q170 262 182 268 L196 276 Q200 288 188 288 H150 Q140 200 140 -10 Z" fill="#7a4d2a" opacity=".7"/><path d="M30 -10 H170 V46 Q100 22 30 46 Z" fill="#04170f" opacity=".45"/>'
+      + '<path d="M52 60 Q48 120 54 170 M150 70 Q154 130 148 200 M70 232 Q74 252 66 270 M128 236 Q124 256 134 272" fill="none" stroke="#6b4222" stroke-width="3.4" stroke-linecap="round"/>'
+      + '<g class="xm-trc-cara"><ellipse cx="74" cy="118" rx="8" ry="10.5" fill="' + T + '"/><ellipse cx="126" cy="118" rx="8" ry="10.5" fill="' + T + '"/><circle cx="77" cy="114" r="3" fill="#fff"/><circle cx="129" cy="114" r="3" fill="#fff"/>'
+      + '<circle cx="56" cy="142" r="11" fill="#f59a8b" opacity=".7"/><circle cx="144" cy="142" r="11" fill="#f59a8b" opacity=".7"/><path d="M78 142 Q100 168 122 142 Q100 152 78 142 Z" fill="#fff" stroke="' + T + '" stroke-width="3" stroke-linejoin="round"/>'
+      + '<path d="M62 98 Q74 90 86 98 M114 98 Q126 90 138 98" fill="none" stroke="' + T + '" stroke-width="3.4" stroke-linecap="round"/></g>'
+      + '<path d="M22 182 Q100 204 178 182 L180 212 Q100 236 20 212 Z" fill="#d81e2c" stroke="' + T + '" stroke-width="3" stroke-linejoin="round"/><path d="M52 190 l-2 28 M84 197 l-1 28 M116 197 l1 28 M148 190 l2 28" stroke="#fffdf7" stroke-width="6" stroke-linecap="round"/>'
+      + '<path d="M132 208 L150 262 L128 256 L118 270 L108 212 Z" fill="#d81e2c" stroke="' + T + '" stroke-width="3" stroke-linejoin="round"/><path d="M122 232 l18 -4 M124 248 l14 -3" stroke="#fffdf7" stroke-width="5" stroke-linecap="round"/></svg>'; }
   var _ioP = null, _parOn = false;
   function parallax(){ if (_parOn) return; _parOn = true; var pend = false;
     function paso(){ pend = false; var es = $('xmEscena'); if (!es || es.className.indexOf('xm-cam') < 0 || es.style.display === 'none') return;
       if (document.documentElement.classList.contains('lite')) return;
       var r = es.getBoundingClientRect(), vh = window.innerHeight || 800; if (r.bottom < -200 || r.top > vh + 200) return; var s = -r.top;
       var c2 = es.querySelector('.xm-capa2'), c3 = es.querySelector('.xm-capa3');
-      if (c2) c2.style.transform = 'translate3d(0,' + (-s * 0.07).toFixed(1) + 'px,0)'; if (c3) c3.style.transform = 'translate3d(0,' + (s * 0.05).toFixed(1) + 'px,0)'; }
+      if (c2) c2.style.transform = 'translate3d(0,' + (-s * 0.06).toFixed(1) + 'px,0)'; if (c3) c3.style.transform = 'translate3d(0,' + (s * 0.05).toFixed(1) + 'px,0)'; }
     try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
     window.addEventListener('scroll', function(){ if (!pend) { pend = true; (window.requestAnimationFrame || setTimeout)(paso); } }, { passive: true }); }
   function escenaP(es, items, m, W){
-    var n = items.length, k = m ? 0.6 : Math.max(0.78, Math.min(1, W / 1440)), XP = m ? XP_M : XP_PC, ancho = Math.min(W, 1320), i, j;
-    var top0 = m ? 318 : 392, paso = m ? 292 : 304, H = top0 + Math.max(1, n) * paso + (m ? 270 : 330);
+    var n = items.length, k = m ? 0.62 : Math.max(0.78, Math.min(1, W / 1440)), XP = m ? XP_M : XP_PC, ancho = Math.min(W, 1320), i, j;
+    var top0 = m ? 318 : 392, paso = m ? 292 : 304, Hf = top0 + Math.max(1, n) * paso + (m ? 30 : 40), pie = m ? 318 : 396, H = Hf + pie;
+    var BW = m ? 150 : Math.round(256 * k), BH = m ? 168 : Math.round(244 * k), TW = m ? 148 : Math.round(228 * Math.max(0.84, k));
     function cx(pp){ return W / 2 + (pp - 50) / 100 * ancho; }
     var P = [], h = '';
     for (i = 0; i < n; i++) P.push([cx(XP[i % 9]), top0 + i * paso + (m ? 96 : 126)]);
-    // capa 3: nieve fina, se mueve un poco más lento que el piso
+    function ocupado(x, y, mx, my){ var q; if (y < (m ? 300 : 330) && Math.abs(x - W / 2) < Math.min(330, W * 0.48)) return true;
+      for (q = 0; q < P.length; q++) { var der = m ? (q % 2 === 1) : XP[q % 9] > 50, x0 = der ? P[q][0] - BW / 2 - TW - 16 : P[q][0] - BW / 2, x1 = der ? P[q][0] + BW / 2 : P[q][0] + BW / 2 + TW + 16;
+        if (x > x0 - mx && x < x1 + mx && Math.abs(y - P[q][1]) < BH / 2 + my) return true; } return false; }
+    // el árbol: follaje de lado a lado, y al pie el tronco
+    var fol = follaje(W, Hf, m);
+    h += '<div class="xm-pie" style="top:' + Math.round(Hf - 40) + 'px;height:' + (pie + 40) + 'px"></div>';
+    var tw = m ? 124 : 176;
+    h += '<div class="xm-trw" style="top:' + Math.round(Hf - 6) + 'px;width:' + tw + 'px;margin-left:' + (-tw / 2) + 'px">' + troncoSVG() + '</div>' + fol.svg;
+    // luces: una guirnalda por piso de ramas
+    var col = ['#ff3b4b', '#ffc83a', '#6fc3ff', '#ff8ad1', '#fff3c4'], nl = 0, Lg = m ? 196 : 290, sag = m ? 30 : 46, sepL = m ? 44 : 56;
+    for (j = 0; j < fol.pisos.length; j++) { var y0 = fol.pisos[j] - (m ? 84 : 108), des = (j % 2) * Lg / 2;
+      for (var x = -des + sepL / 2; x < W + 10; x += sepL) { var tt = (((x + des) % Lg) + Lg) % Lg / Lg, y = y0 + sag * 4 * tt * (1 - tt); if (x < 4 || x > W - 4 || ocupado(x, y, 14, 12)) continue;
+        h += '<i class="xm-luzar" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--c:' + col[nl % 5] + ';--d:-' + ((nl % 4) * 0.55).toFixed(2) + 's"></i>'; nl++; } }
+    // capa 3: nieve fina que cae por delante
     var sem = 11; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
-    h += '<div class="xm-capa3">'; for (i = 0; i < (m ? 46 : 90); i++) { var r0 = 2 + az() * 4; h += '<i class="xm-np" style="left:' + (az() * 100).toFixed(1) + '%;top:' + (az() * 100).toFixed(1) + '%;width:' + r0.toFixed(1) + 'px;height:' + r0.toFixed(1) + 'px;opacity:' + (0.35 + az() * 0.5).toFixed(2) + '"></i>'; } h += '</div>';
-    // ramas del árbol asomando desde arriba (estamos debajo)
-    var RM = m ? [[-6, -46, 250, 8, 1], [56, -52, 250, -6, -1], [22, -70, 230, 2, 1]] : [[-3, -64, 430, 10, 1], [18, -84, 400, 2, -1], [44, -92, 420, -3, 1], [68, -80, 410, 4, -1], [86, -58, 430, -9, 1]];
-    for (i = 0; i < RM.length; i++) h += '<div class="xm-rmt" style="left:' + RM[i][0] + '%;top:' + RM[i][1] + 'px;--w:' + RM[i][2] + 'px;transform:rotate(' + RM[i][3] + 'deg) scaleX(' + RM[i][4] + ')">' + A.rama() + '</div>';
-    // la guirnalda de luces que marca el camino
-    var d = '', col = ['#ff3b4b', '#ffc83a', '#6fc3ff', '#ff8ad1', '#fff3c4'], nl = 0, luz = '', pts = [[W / 2, m ? 250 : 300]].concat(P).concat([[W / 2, H - (m ? 262 : 330)]]), acum = 0, sep = m ? 40 : 50, BW = m ? 140 : Math.round(230 * k), BH = m ? 172 : Math.round(250 * k), bw = BW / 2 + 12, bh = BH / 2 + 8;
-    for (i = 0; i < pts.length - 1; i++) { var a = pts[i], b = pts[i + 1], dy = (b[1] - a[1]) * 0.55, c1 = [a[0], a[1] + dy], c2 = [b[0], b[1] - dy], ux = a[0], uy = a[1];
-      d += (i ? '' : 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1)) + ' C' + c1[0].toFixed(1) + ' ' + c1[1].toFixed(1) + ' ' + c2[0].toFixed(1) + ' ' + c2[1].toFixed(1) + ' ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1);
-      for (j = 1; j <= 60; j++) { var t = j / 60, u = 1 - t, x = u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0], y = u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1];
-        acum += Math.sqrt((x - ux) * (x - ux) + (y - uy) * (y - uy)); ux = x; uy = y;
-        if (acum >= sep) { acum = 0; var libre = true, q; for (q = 0; q < P.length; q++) { if (Math.abs(x - P[q][0]) < bw && Math.abs(y - P[q][1]) < bh) libre = false; }
-          if (libre) { luz += '<i class="xm-luzar" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--c:' + col[nl % 5] + ';--d:-' + ((nl % 4) * 0.55).toFixed(2) + 's"></i>'; nl++; } } } }
-    h += '<svg class="xm-cable" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><path d="' + d + '" fill="none" stroke="rgba(2,16,11,.55)" stroke-width="7" stroke-linecap="round" transform="translate(3 5)"/><path d="' + d + '" fill="none" stroke="#0a2e22" stroke-width="4" stroke-linecap="round"/><path d="' + d + '" fill="none" stroke="#2f7a5c" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="3 9"/></svg>' + luz;
-    // grupos de regalos y galletas: en PC al lado opuesto de cada perfume; en el celular, entre un perfume y el siguiente
+    h += '<div class="xm-capa3">'; for (i = 0; i < (m ? 40 : 76); i++) { var r0 = 2 + az() * 4; h += '<i class="xm-np" style="left:' + (az() * 100).toFixed(1) + '%;top:' + (az() * 100).toFixed(1) + '%;width:' + r0.toFixed(1) + 'px;height:' + r0.toFixed(1) + 'px;opacity:' + (0.3 + az() * 0.45).toFixed(2) + '"></i>'; } h += '</div>';
+    // el espumillón dorado que baja en zigzag de un perfume al siguiente
+    h += espumillon([[W / 2, m ? 262 : 300]].concat(P).concat([[cx(n % 2 ? (m ? 74 : 73) : (m ? 26 : 27)), Hf - (m ? 30 : 40)]]), W, Math.round(Hf + 20), m);
+    // adornos colgados: en PC del lado opuesto a cada perfume; en el celular, entre un perfume y el siguiente
     h += '<div class="xm-capa1">';
     for (i = 0; i < n; i++) { var g = GRUPOS[i % 9], xp = XP[i % 9];
-      if (m) h += grupoHTML(g, cx(i % 2 ? 27 : 73), P[i][1] + paso * 0.52, k, 3);
-      else if (xp === 44) { h += grupoHTML(g, cx(16), P[i][1] + 6, k) + grupoHTML(GRUPOS[(i + 5) % 9], cx(88), P[i][1] - 10, k); }
-      else h += grupoHTML(g, cx(100 - xp + (xp < 50 ? 9 : -9)), P[i][1] + (i % 2 ? -8 : 10), k); }
-    // el final del camino: un montón de regalos
-    h += grupoHTML([['g7', -150, 0, 200, -7], ['g1', 24, -30, 150, 9], ['g4', 156, 24, 132, -11], ['go', -276, 34, 96, -14], ['gm', 264, 56, 84, 12], ['ge', -46, -116, 64, -10], ['pi', -306, -58, 48, 20], ['es', 250, -52, 42, 12]], W / 2, H - (m ? 172 : 208), m ? 0.56 : k, 9, 'xm-fin');
+      if (m) h += grupoHTML(g, cx(i % 2 ? 27 : 73), P[i][1] + paso * 0.5 - 22, k, 3);
+      else if (xp === 44) { h += grupoHTML(g, cx(15), P[i][1] - 40, k) + grupoHTML(GRUPOS[(i + 5) % 9], cx(89), P[i][1] - 50, k); }
+      else h += grupoHTML(g, cx(100 - xp + (xp < 50 ? 9 : -9)), P[i][1] - 56, k); }
     h += '</div>';
-    // capa 2: cositas sueltas, se mueven un poco más rápido que el piso (dan profundidad al bajar)
-    var SU = ['es', 'bb', 'ac', 'ba', 'br', 'na', 'ge', 'bo', 'pi', 'ac', 'es'], ns = 0;
+    // capa 2: adornos sueltos en los bordes, se mueven un poco más rápido que el árbol al bajar
+    var SU = ['es', 'bb', 'mr', 'ba', 'br', 'na', 'ge', 'bo', 'pi', 'mo', 'b2'], ns = 0;
     h += '<div class="xm-capa2">';
-    for (var yy = (m ? 420 : 330); yy < H * 1.06; yy += (m ? 330 : 205)) { var izq = ns % 2 === 0, xs = m ? (izq ? 6 + az() * 5 : 89 + az() * 5) : (izq ? 4 + az() * 6 : 90 + az() * 6), tp = SU[ns % SU.length], ws = ({ ba: 28, ac: 50, pi: 44, na: 50, ge: 62 })[tp] || 40;
-      h += '<div class="xm-dc" style="left:' + xs.toFixed(1) + '%;top:' + (yy + az() * 60).toFixed(0) + 'px;--w:' + (ws * (m ? 0.72 : 1)).toFixed(0) + 'px;--ro:' + (az() * 60 - 30).toFixed(0) + 'deg">' + decoT(tp) + '</div>'; ns++; }
+    for (var yy = (m ? 430 : 350); yy < Hf * 1.04; yy += (m ? 330 : 214)) { var izq = ns % 2 === 0, xs = m ? (izq ? 7 + az() * 4 : 90 + az() * 4) : (izq ? 4 + az() * 6 : 90 + az() * 6), tp = SU[ns % SU.length], ws = ({ ba: 30, pi: 46, na: 54, ge: 66, mr: 56, mo: 56 })[tp] || 54, ys = yy + az() * 50;
+      ns++; if (ocupado(xs / 100 * W, ys, 40, 40)) continue;
+      h += '<div class="xm-dc col" style="left:' + xs.toFixed(1) + '%;top:' + ys.toFixed(0) + 'px;--w:' + (ws * (m ? 0.7 : 1)).toFixed(0) + 'px;--t:' + (3.8 + (ns % 4) * 0.5) + 's;--d:-' + (ns * 0.7).toFixed(1) + 's"><span>' + decoT(tp) + '</span></div>'; }
     h += '</div>';
-    // título: una tarjeta apoyada en el piso
-    h += '<div class="xm-ptit"><div class="tj"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2><b class="dia">Ofertas diferentes todos los días</b>'
-      + '<p>Seguí el camino de luces y tocá un perfume para verlo. <span data-xmcd="1"></span></p><span class="ho">' + A.acebo() + '</span></div></div>';
+    // los regalos al pie, a los lados del tronco
+    h += '<div class="xm-capa1 xm-arriba">' + grupoHTML([['g7', -262, 0, 196, -6], ['g5', -118, 44, 118, 8], ['g1', 150, 8, 150, 7], ['g4', 276, 40, 128, -10], ['ge', -372, 70, 64, -10], ['gm', 372, 72, 80, 10], ['go', -250, -96, 92, -12]], W / 2, H - (m ? 140 : 186), m ? 0.56 : k, 9, 'xm-fin') + '</div>';
+    // cartel colgado, con el duende asomado
+    h += '<div class="xm-ptit"><div class="xm-duende" style="left:50%;margin-left:-55px;bottom:calc(100% - 100px);--w:110px;--d:-3s">' + A.duende('rojo') + '</div><div class="so" style="height:' + (m ? 78 : 92) + 'px"><i></i><i></i></div>'
+      + '<div class="tj"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2><b class="dia">Ofertas diferentes todos los días</b>'
+      + '<p>Bajá por el árbol siguiendo el espumillón y tocá un perfume para verlo. <span data-xmcd="1"></span></p></div></div>';
     for (i = 0; i < n; i++) h += btHTML(items[i], i, P[i][0], P[i][1], m ? (i % 2 === 1) : XP[i % 9] > 50);
-    h += '<svg class="xm-piso" style="height:' + (m ? 70 : 96) + 'px" viewBox="0 0 1440 96" preserveAspectRatio="none" aria-hidden="true"><path d="M0 96 V40 Q200 4 480 30 Q720 54 960 26 Q1220 0 1440 34 V96 Z" fill="#e4f1ea"/><path d="M0 96 V62 Q260 30 560 54 Q800 74 1040 50 Q1260 30 1440 58 V96 Z" fill="var(--bg-body,#faf8f4)"/></svg>';
-    es.style.height = Math.round(H) + 'px'; es.style.setProperty('--bw', BW + 'px'); es.style.setProperty('--bh', BH + 'px'); es.style.setProperty('--tw', (m ? 152 : Math.round(228 * Math.max(0.84, k))) + 'px'); es.innerHTML = h;
-    // cada perfume y cada grupo entra cuando llega a la pantalla
+    h += '<svg class="xm-piso" style="height:' + (m ? 80 : 110) + 'px" viewBox="0 0 1440 110" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110 V44 Q200 6 480 34 Q720 60 960 30 Q1220 0 1440 38 V110 Z" fill="#e4f1ea"/><path d="M0 110 V70 Q260 36 560 62 Q800 84 1040 58 Q1260 36 1440 66 V110 Z" fill="var(--bg-body,#faf8f4)"/></svg>';
+    es.style.height = Math.round(H) + 'px'; es.style.setProperty('--bw', BW + 'px'); es.style.setProperty('--bh', BH + 'px'); es.style.setProperty('--tw', TW + 'px'); es.innerHTML = h;
+    // cada perfume y cada grupo de adornos entra cuando llega a la pantalla
     try { if (_ioP) { _ioP.disconnect(); _ioP = null; }
       var xs2 = es.querySelectorAll('.xm-bt,.xm-gr'), quieto = document.documentElement.classList.contains('lite') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       if (quieto || typeof IntersectionObserver === 'undefined') { for (i = 0; i < xs2.length; i++) xs2[i].classList.add('xm-in'); }

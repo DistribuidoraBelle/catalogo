@@ -412,6 +412,22 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     usar en esa sesión: `fimgs.net` está bloqueado en el entorno "Default"**. El entorno **"catalogo"** de Ger sí lo tiene habilitado
     (y también `elevenlabsusercontent.com`, Canva, Unsplash, Pixabay…): para bajar botellas hay que abrir la sesión en ese entorno.
     Para la campaña real hace falta la botella de cada producto que pueda entrar en la rotación (buscar su número de Fragrantica uno por uno).
+  - **OPCIÓN 2 pasó a ser "BAJAR POR EL ÁRBOL" (2026-12-06, misma tarde). Ger sobre el camino de regalos: "bien, vamos por buen camino".**
+    Pidió: (1) "prepará las fotos de los productos que vas a poner en la promo, **que no salgan cortados ni feos**"; (2) "que el fondo
+    verde sea **fondo de árbol, como pino**: en vez de verlo desde arriba es **bajar por un árbol, no se ven los costados**… es todo
+    árbol, no se ve fondo"; (3) "que la línea sea un **espumillón** que va zigzagueando"; (4) "que tenga **adornos y luces**, y al final
+    termine con un **tronco simpático** y los regalos como dejaste ahora, simple". Hecho, en la misma `escenaP` (clase `xm-cam`):
+    `follaje()` = pisos de ramas de lado a lado con contorno de tinta (el mismo dibujo del árbol 1, pero tan de cerca que ocupa todo el
+    ancho), una guirnalda de luces por piso, `espumillon()` = cinta dorada con flecos (polígono en zigzag calculado sobre la curva que
+    pasa por los perfumes, con chispas) y `troncoSVG()` = tronco con cara, que pestañea, y bufanda roja. Los adornos (`GRUPOS`) ahora
+    **cuelgan de un hilo y se hamacan** (bolitas, estrellas, galletas, piñas, naranjas, bastones, moños); los regalos vistos de arriba
+    quedaron solo al pie, a los lados del tronco, sobre la nieve. El cartel cuelga de dos sogas con el duende asomado, como en el
+    árbol 1. Se fueron el piso con textura, las ramas de arriba, la taza y el cascanueces acostado. Etiqueta, sello de descuento,
+    entrada al llegar a la pantalla y el corrimiento de las capas al bajar siguen igual.
+    **Fotos:** `docs/herramientas/navidad-recortar-fotos.py` recorta la foto del catálogo SIN partes fantasma ni bordes comidos: el
+    fondo es lo casi blanco conectado con el borde de la foto, y `rembg` se usa solo para sacar la sombra suelta (con `rembg` solo, los
+    frascos de vidrio quedaban medio transparentes). Las 9 de ejemplo se rehicieron así (producto entero: caja y frasco). **Para la
+    promo real falta correrlo sobre los productos que entren en la rotación** (hace falta tener instalada la rotación para saber cuáles).
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
