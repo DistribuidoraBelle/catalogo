@@ -187,7 +187,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   precios y fechas de la base. Se activa desde el panel (Ofertas → "Campaña activa"); si se activa antes de la hora, el inicio
   muestra la cuenta regresiva y la pestaña/precios arrancan solos. Vista previa: `index.html?vista=blackfriday`.
   `black-friday-prueba.html` es la maqueta vieja (datos inyectados a mano), no la toca nadie.
-- **Navidad 2026** (EN CURSO, armada el 2026-12-05; campaña creada y **pausada**, todavía sin productos): temática navideña de TODO el
+- **Navidad 2026 — AL AIRE desde el 2026-12-06 ~19:40 AR** (lanzada por pedido de Ger después de la verificación final; termina el
+  **26/12 00:00 AR**, o sea el 25 entero con ofertas: lo cierra solo `fn_campanias_mantenimiento`). La rotación arma 9 ofertas por día a
+  las 00:00 AR (`belle-navidad-tick`) y le avisa a Ger. `navidad_tick` no hace nada si la oferta de la campaña no está vigente (y cierra en
+  `navidad_rotacion` lo que quedó abierto). Verificado al lanzar: inicio, pestaña, árbol con los 9, carrito al precio de Navidad (también
+  desde la postal grande, con cantidad), total del pedido, tarjetas navideñas en Árabes, 9 anchos de pantalla + modo liviano, y que el panel
+  del vendedor toma el mismo precio (`_overrideProductoCampania`). El precio de oferta guardado en el carrito dura 3 h desde que se agregó
+  (`_ofertaSnapVigente`); después se recalcula con las ofertas del día, así que un producto que salió de la rotación vuelve a su precio.
+  `crear_pedido_web` solo exige que el precio no baje del mayorista salvo oferta vigente: las 9 de cada día están por debajo del x10, así
+  que dependen de esa oferta (la campaña). Para pausar de urgencia: `update ofertas_campanias set activa = false where slug = 'navidad'`.
+- **Navidad 2026 — historia de cómo se armó** (2026-12-05 / 06): temática navideña de TODO el
   catálogo + pestaña con el árbol de ofertas. Vive aparte, en `navidad/` (`arte.js` = dibujos vectoriales: trineo con Papá Noel y 3 renos,
   duendes, cascanueces, bolitas, gorro, acebo, bastón, moño, estrella, rama; `navidad.js` = lógica; `navidad.css` = estilos). Prefijo
   **`xm-`** (el `nv-` ya es del diseño "nuevo"). `index.html` solo tiene el cargador `#xmCarga` al final: trae la carpeta si la campaña

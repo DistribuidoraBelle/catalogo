@@ -210,6 +210,13 @@ begin
   if v_camp is null or coalesce(v_activa, false) is not true then return jsonb_build_object('ok', false, 'motivo', 'campaña pausada'); end if;
   if coalesce((select valor from configuracion where clave = 'navidad_rotacion'), 'off') <> 'on' then
     return jsonb_build_object('ok', false, 'motivo', 'rotación apagada'); end if;
+  -- la oferta de la campaña ya no está vigente (terminó o todavía no empezó): no se arma nada; lo publicado queda cerrado en el registro
+  -- (sin esto, el 26/12 entre las 00:00 y las 00:10 —hasta que el mantenimiento apaga la campaña— armaba un "día 26" y avisaba)
+  if not exists (select 1 from ofertas o where o.campania_id = v_camp and o.activa is not false
+                   and (o.fecha_desde is null or o.fecha_desde <= now()) and (o.fecha_hasta is null or o.fecha_hasta > now())) then
+    update navidad_rotacion set hasta = now(), salio_por = 'fin_campania' where hasta is null;
+    return jsonb_build_object('ok', false, 'motivo', 'la oferta de la campaña no está vigente');
+  end if;
 
   if not exists (select 1 from navidad_rotacion where fecha = v_hoy and motivo = 'diario') then
     return navidad_rotar(false, 'cron');
