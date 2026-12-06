@@ -18,6 +18,9 @@ self.addEventListener('fetch', function(event){
   if (req.mode === 'navigate'){
     event.respondWith(
       fetch(req.url, {cache:'reload', credentials:'same-origin'}).then(function(resp){
+        /* Si el servidor redirigió (ej. /navidad → /navidad/), el navegador NO acepta esa respuesta para abrir
+           una página (daba ERR_FAILED): se le contesta con la redirección para que vaya él a la dirección final. */
+        if (resp && resp.redirected && resp.url) { try { return Response.redirect(resp.url, 302); } catch(e){} }
         try { var copy = resp.clone(); caches.open(BELLE_NAV_CACHE).then(function(c){ c.put(req, copy); }); } catch(e){}
         return resp;
       }).catch(function(){

@@ -214,7 +214,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     pinta en un `<canvas>` estampando miles de veces 4 ramitas en 4 tonos, de abajo hacia arriba; luces cálidas con resplandor sobre las
     ramas, bolitas de vidrio `.xm-bv`, cartel de vidrio, piso de nieve; estilos bajo `#xmEscena.xm-real`). Cuál se muestra: `arbolTipo()` →
     `plantilla_textos.arbol` de la campaña (`2` = realista; sin nada = 1). En la vista previa hay un selector arriba del árbol
-    (`#xmArbolSel`) y también vale `?vista=navidad&arbol=2`. Link corto del árbol 2: **`distribuidorabelle.com/navidad/2`** (`navidad/2/index.html`; abre derecho en la pestaña Navidad — a Ger el `?arbol=2` escrito a mano no le funcionó). **Falta que Ger elija**; cuando
+    (`#xmArbolSel`) y también vale `?vista=navidad&arbol=2`. Link corto del árbol 2: **`distribuidorabelle.com/navidad/2/`** (`navidad/2/index.html`; abre derecho en la pestaña Navidad). **Los links a carpetas se pasan SIEMPRE con la barra final**: sin la barra GitHub Pages redirige y `sw.js` devolvía esa respuesta redirigida a una navegación → `ERR_FAILED` (le pasó a Ger con `/navidad/2` y con `/navidad?arbol=2`; `sw.js` ya contesta con la redirección, pero quien tenga el archivo viejo instalado falla la primera vez). **Falta que Ger elija**; cuando
     elija: `update ofertas_campanias set plantilla_textos = coalesce(plantilla_textos,'{}'::jsonb) || '{"arbol":2}'` (mirar antes el tipo de la columna).
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
