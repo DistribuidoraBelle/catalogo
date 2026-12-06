@@ -361,6 +361,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     madera colgando + tren de juguete manejado por un duende con 4 vagones) y **Cascanueces** (5 coronas colgando + 4 cascanueces
     sosteniendo un cartel + duende espiando). Falta que Ger elija; después: versión para celular, alta resolución (el generador tiene
     ajuste de resolución, salieron en 1K) o redibujarlo en SVG para que se mueva como el duende, y pasarlo a la página.
+  - **Sobre las 3 opciones en caricatura, Ger (2026-12-06): "no me gusta ninguna pero vamos por buen camino".** Pidió: **adornos
+    distintos entre sí** ("no todos bolitas") y **regalos distintos entre sí**; **integrar mejor el producto** ("queda feo con un degradé
+    que se transparenta el fondo blanco": foto del producto SIN fondo, recorte limpio, nada de aureola ni degradé); **que se vea bien el
+    nombre**, con detalles lindos; colores **rojo, dorado y verde**; "pasame las imágenes y después diseñamos". Hecho (pruebas en
+    imagen, `scratchpad/integ/var-a.png` y `var-b.png`): al generador se le piden DOS colores llave: **magenta** = donde va el producto,
+    **cian** = cinta o etiqueta en blanco donde va el nombre (así el cartel del nombre es parte del dibujo). `prep3.py` los detecta, los
+    rellena de crema liso con un borde parejo, pinta de dorado las puntas de las cintas y empareja cada producto con su etiqueta;
+    `arma3.js` pone el recorte (con 1 px comido del borde para sacar la aureola; si el hueco es chico el producto lo desborda un poco) y
+    escribe nombre y precio ajustados al ancho de la cinta. **A** = fondo crema: estrella, campana, bota, farol y casita + caja abierta,
+    cascanueces con cartel, trineo y sombrerera, dos duendes asomados. **B** = fondo verde: mitón, medallón, casita de jengibre, bola
+    y tambor + trencito con duende, caja, bolsa de Papá Noel y duende con cartel. Falta la devolución de Ger para pasar a diseñar.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
