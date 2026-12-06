@@ -485,6 +485,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     tinta y contorno grueso). De los 291 recortes, en 109 el frasco se separa solo.
     Probado como si la campaña tuviera las 9 ofertas del día 1 (`scratchpad/nav/real.js`: se agregan a la respuesta del catálogo, no se
     toca la base): se ven con su recorte, "Agregar" suma al carrito al precio de Navidad y la postal grande agrega con cantidad.
+  - **ARCHIVO DE FOTOS RECORTADAS (2026-12-06; Ger: "todas estas fotos mejoradas guardalas para futuras campañas y trabajos"):**
+    **`fotos/recortes/`** (permanente, NO es de Navidad: no borrarlo al terminar la campaña; ~27 MB). `producto/<id>.webp` = producto
+    entero sin fondo, hasta 1000 px de alto (298) · `frasco/<id>.webp` = el frasco solo (107, donde caja y frasco no se tocan) ·
+    `dibujo/<id>.webp` = frasco pasado a dibujo (12) · `indice.json` (id, nombre, medidas, `sin_recorte`) · `LEEME.md`.
+    `navidad/botellas/` sigue siendo la versión liviana (480 px) que carga la página. **Para cualquier pieza nueva (historias, videos,
+    campañas) buscar primero acá antes de recortar de nuevo.** Los nombres del índice se sacaron del catálogo abierto con Playwright
+    (`allProds`): **pedirle productos a la API pública con `curl` devuelve el cartel anti-copia de Ger y deja registrado el acceso; no hacerlo.**
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
