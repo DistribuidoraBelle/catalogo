@@ -324,13 +324,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     cero, en 90 días; sale de `movimientos_stock` tipo proveedor / entrada / ingreso_faltante y de `stock_historial`), ritmo = unidades
     por 30 días con stock; con menos de 30 días desde que volvió, o sin stock, no se juzga; sube directo (S ≥ 5/mes y 8 u., 1 ≥ 2,5,
     2 ≥ 1,2), **baja de a un escalón**, de 3 a N solo con 60 días con stock y cero ventas. Cada cambio queda en `categorias_historial`.
-    En seco da 86 cambios (1→2: 23 · 2→3: 51 · 2→1: 3 · 3→2: 6 · 3→N: 3; S y N sin cambios). `recalcular_categorias()` (la vieja, con
+    **Aplicada el 2026-12-06** (con un UPDATE directo, la función todavía no está instalada): 86 cambios (1→2: 23 · 2→3: 51 · 2→1: 3 ·
+    3→2: 6 · 3→N: 3; S y N sin cambios). El antes y después de cada producto quedó en `docs/sql/2026-12-06-categorias-cambios.csv`. `recalcular_categorias()` (la vieja, con
     cortes 24 / 12 / 6 por mes) no la llamaba nadie; pasa a llamar a la nueva. **No reconstruir "días con stock" con los renglones `venta`
     de `movimientos_stock`: su stock_antes / stock_despues no es confiable** (un tercio no coincide con el stock real).
     Cambiar `cat` no mueve precios: `_productos_sync_precios` recalcula x10 / x3 / lista en cada update, y hoy los 695 ya coinciden.
   - **Precio de lista = promedio entre `precio_ml` (Mercado Libre) y el x3** (`_productos_sync_precios`, redondeo a $100). Por eso los
     Shirley May (ML $85.000, x3 $19.300) tenían lista $52.200. Ger pidió **ML $60.000 para todos los Shirley May** → lista $39.700
-    (pendiente de aplicar: `update productos_priv set precio_ml = 60000 where nombre ilike '%shirley may%'`, 21 productos).
+    (aplicado el 2026-12-06 a los 21).
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
