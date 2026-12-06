@@ -196,6 +196,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (`_ofertaSnapVigente`); después se recalcula con las ofertas del día, así que un producto que salió de la rotación vuelve a su precio.
   `crear_pedido_web` solo exige que el precio no baje del mayorista salvo oferta vigente: las 9 de cada día están por debajo del x10, así
   que dependen de esa oferta (la campaña). Para pausar de urgencia: `update ofertas_campanias set activa = false where slug = 'navidad'`.
+  **Cartel del inicio "Ofertas de Navidad" (`#xmPromo`, 2026-12-06, a Ger le encanta; pidió explicar que cada día hay ofertas nuevas hasta
+  Navidad y que entren todos los días):** texto "Cada día a la medianoche cambian las ofertas del árbol… valen solo ese día. Entrá todos
+  los días hasta Navidad para aprovecharlas", cuenta regresiva hasta la medianoche AR (`[data-xmcd2]`, `cuentaDia` / `finDelDia`; el 25 dice
+  "Último día") y **calendario de ofertas** (`.xm-cal`, `calendario()`): un casillero por día desde hoy hasta el 25 (hoy en dorado con un
+  punto que late, los que vienen con un regalito, el 25 verde con el arbolito) y "quedan N días más". El cartel se rehace solo al cambiar
+  el día (la firma incluye `hoyAR()`). En el celular la tira se desplaza adentro (`minmax(0,1fr)`: si no, ensanchaba el cartel).
   **Arranque sin "tildado" (2026-12-06, Ger: "cuando carga al inicio como que se tilda"):** (1) `catalogo-1.js › _homePoner` ahora conserva
   `#hbFoto` al redibujar el inicio (antes se borraba en cada redibujo —2 o 3 al cargar— y la volvía a crear con retraso el armador del
   index: la página quedaba sin portada unos 300 ms; vale para siempre, no solo Navidad). (2) El cargador `#xmCarga` pregunta enseguida

@@ -118,7 +118,10 @@
     var r = fin - ah, h = Math.floor(r / 36e5), m = Math.floor(r % 36e5 / 6e4), s = Math.floor(r % 6e4 / 1e3);
     return { txt: txt, val: pad(h) + ':' + pad(m) + ':' + pad(s), pos: '' };
   }
-  function tic(){ if (!on) return; var c = cuenta(), xs = document.querySelectorAll('[data-xmcd]');
+  function cuentaDia(){ var r = Math.max(0, finDelDia() - Date.now()), h = Math.floor(r / 36e5), m = Math.floor(r % 36e5 / 6e4), sg = Math.floor(r % 6e4 / 1e3);
+    return (quedan() ? 'Las ofertas de hoy cambian en' : 'Último día · terminan en') + ' <b>' + pad(h) + ':' + pad(m) + ':' + pad(sg) + '</b>'; }
+  function tic(){ if (!on) return; var c2 = document.querySelectorAll('[data-xmcd2]'); if (c2.length) { var h2 = cuentaDia(); for (var j = 0; j < c2.length; j++) { if (c2[j].__h !== h2) { c2[j].__h = h2; c2[j].innerHTML = h2; } } }
+    var c = cuenta(), xs = document.querySelectorAll('[data-xmcd]');
     for (var i = 0; i < xs.length; i++) { var h = esc(c.txt) + ' <b>' + esc(c.val) + '</b>' + (c.pos ? ' ' + esc(c.pos) : ''); if (xs[i].__h !== h) { xs[i].__h = h; xs[i].innerHTML = h; } } }
 
   // ── barra de pestañas: luces, bolitas colgando y la pestaña Navidad ─────────────────────────
@@ -205,6 +208,19 @@
     c.innerHTML = h; document.body.appendChild(c);
   }
 
+  // ── cada día ofertas nuevas: cuándo cambian (00:00 de Argentina, UTC-3 sin horario de verano) y el calendario hasta Navidad ──
+  var DIA = 864e5, AR = 3 * 36e5, ULTIMO = Date.UTC(2026, 11, 25);   // el 25 es el último día con ofertas (la campaña cierra el 26 a las 00:00)
+  function hoyAR(){ return Math.floor((Date.now() - AR) / DIA) * DIA; }               // medianoche de hoy (en "días UTC" de Argentina)
+  function finDelDia(){ return hoyAR() + DIA + AR; }
+  var DSEM = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+  var REGALITO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="9" width="17" height="11.5" rx="1.6" fill="#d81e2c" stroke="#1d1a3a" stroke-width="1.6"/><rect x="2.5" y="6.5" width="19" height="4" rx="1.2" fill="#ee2b3a" stroke="#1d1a3a" stroke-width="1.6"/><path d="M12 6.5v14" stroke="#ffd866" stroke-width="2.6"/><path d="M12 6.5c-1.6-3.6-5.6-3.2-4.6-.6.6 1.4 3 .9 4.6.6zm0 0c1.6-3.6 5.6-3.2 4.6-.6-.6 1.4-3 .9-4.6.6z" fill="#ffd866" stroke="#1d1a3a" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+  var ARBOLITO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l3.6 5.2h-2l4 5.6h-2.3l4.2 5.7H4.5l4.2-5.7H6.4l4-5.6h-2z" fill="#2fd27f" stroke="#1d1a3a" stroke-width="1.5" stroke-linejoin="round"/><rect x="10.6" y="19" width="2.8" height="3" fill="#8a5a33"/><circle cx="12" cy="2.6" r="1.6" fill="#ffd866" stroke="#1d1a3a" stroke-width="1"/></svg>';
+  function calendario(){ var h = hoyAR(), out = '', d, k = 0;
+    for (d = h; d <= ULTIMO; d += DIA, k++) { var f = new Date(d), n = f.getUTCDate(), hoy = d === h, nav = d === ULTIMO;
+      out += '<span class="xm-cal-d' + (hoy ? ' hoy' : '') + (nav ? ' nav' : '') + '"><i>' + (hoy ? 'HOY' : nav ? 'NAVIDAD' : DSEM[f.getUTCDay()]) + '</i><b>' + n + '</b>' + (hoy ? '' : (nav ? ARBOLITO : REGALITO)) + '</span>'; }
+    return out; }
+  function quedan(){ return Math.max(0, Math.round((ULTIMO - hoyAR()) / DIA)); }    // días de ofertas que quedan después de hoy
+
   // ── tarjetas de oferta (inicio) ─────────────────────────────────────────────────────────────
   function ofHTML(it){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora);
     return '<button type="button" class="xm-of" data-xmid="' + it.id + '">' + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '')
@@ -237,7 +253,7 @@
   }
   function promo(){
     var hw = $('hbWrap'), rects = $('hbRects'); if (!hw || !rects) return;
-    var sel = seleccion().slice(0, 3), f = firma + '|' + sel.length + '|' + (movil() ? 'm' : 'p');
+    var sel = seleccion().slice(0, 3), f = firma + '|' + sel.length + '|' + (movil() ? 'm' : 'p') + '|' + hoyAR();
     var pr = $('xmPromo');
     if (!sel.length) { if (pr && pr.parentNode) pr.parentNode.removeChild(pr); firmaPromo = ''; return; }
     if (pr && f === firmaPromo) { if (pr.nextElementSibling !== rects) rects.parentNode.insertBefore(pr, rects); return; }
@@ -247,12 +263,13 @@
     pr.innerHTML = '<div class="xm-duende" style="--d:-2s">' + A.duende('verde') + '</div>'
       + '<div class="xm-casca" style="--d:-1s">' + A.cascanueces('verde') + '</div>'
       + '<div class="xm-pm"><div class="xm-pm-nieve"></div><div class="xm-casca xm-casca-m" style="--d:-1s">' + A.cascanueces('verde') + '</div>'
-      + '<div class="xm-pm-tx"><span class="xm-pm-k">' + (HOY.length ? 'Ofertas de hoy' : 'Todos los días, ofertas nuevas') + '</span>'
+      + '<div class="xm-pm-tx"><span class="xm-pm-k">Todos los días, ofertas nuevas · hasta Navidad</span>'
       + '<h2>Ofertas de <em>Navidad</em></h2>'
-      + '<p class="xm-pm-p">Elegí tu regalo del árbol: perfumes originales con precio especial de Navidad.</p>'
-      + '<span class="xm-pm-cd" data-xmcd="1"></span>'
+      + '<p class="xm-pm-p">' + (quedan() ? '<b>Cada día a la medianoche cambian las ofertas del árbol</b>: perfumes originales con precio especial que valen solo ese día. Entrá todos los días hasta Navidad para aprovecharlas.' : 'Hoy es el <b>último día</b> de ofertas: aprovechalas.') + '</p>'
+      + '<span class="xm-pm-cd"><span data-xmcd2="1"></span></span>'
       + '<button type="button" class="xm-btn" id="xmIrArbol">Ver el árbol de ofertas <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>'
-      + '<div class="xm-pm-ofs">' + tiles + '</div></div>';
+      + '<div class="xm-pm-ofs">' + tiles + '</div>'
+      + '<div class="xm-cal"><div class="xm-cal-t"><b>Tu calendario de ofertas</b><span>' + (quedan() ? 'Un regalo nuevo para descubrir cada día · quedan ' + quedan() + ' días más' : '¡Feliz Navidad!') + '</span></div><div class="xm-cal-r">' + calendario() + '</div></div></div>';
     rects.parentNode.insertBefore(pr, rects);
     var b = $('xmIrArbol'); if (b) b.onclick = irNavidad;
     tic();
