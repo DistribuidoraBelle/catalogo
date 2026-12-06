@@ -299,6 +299,18 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     entre regalos sigue de largo. Lo de `fila()` / `pila()` / patrones de la novena tanda ya no existe. Son **48 perfumes** reales
     (`f01…f48.webp`: 32 árabes + 16 internacionales; si faltan, se completan con cajas, nunca se repite uno). El osito va adelante, en
     el medio. El cartel suma "Ofertas diferentes todos los días" (`.dia`).
+  - **Undécima tanda (2026-12-06): CINCO opciones del árbol** (Ger: "sigue sin convencerme el árbol… lo que muestra está bien, lo que no
+    me gusta es el diseño del árbol, de los adornos, de los regalos"; pidió 5 "buenas, de calidad y distintas"). Misma composición en
+    todas (pino cortado y de cerca, tronco, base llena pegada a los regalos); cambia follaje, adornos, luces, bolitas y regalos con
+    producto, regalitos del montón, pie, piso, pared y cartel: **1 Rojo y oro** (abeto tupido, cintas doradas, moños de terciopelo, falda
+    roja) · **2 Nórdico nevado** (abeto azulado con nieve, estrellas de madera, papel madera, canasto de mimbre, tablas blancas) ·
+    **3 Blanco y champagne** (árbol flocado, perlas, oro rosa, moños bordó, piel blanca) · **4 Noche azul y plata** (follaje oscuro, plata y
+    hielo, luces frías, falda azul) · **5 Rústico escocés** (aguja larga, piñas, rodajas de naranja, cintas escocesas, cajón de madera,
+    ladrillo). Los temas viven en `TEMAS` (los reciben `escena4`, `pintarPino` y `pintarBase`; clase `xm-o1…xm-o5` en `#xmEscena`);
+    `A.regalito` acepta papeles con dibujo (rayas, lunares, escocés, copos). Cuál se ve: `arbolTipo()` → en la vista previa
+    `?vista=navidad&arbol=N` o los links **`/navidad/1/` … `/navidad/5/`** (con el selector arriba del árbol); al aire,
+    `plantilla_textos.arbol` de la campaña (1 a 5; sin nada = 1). **Falta que Ger elija.** Flojo, a saber: en PC el pie del árbol queda
+    casi tapado por el montón en la 1, 3 y 4; la 4 tira a verde azulado, no a azul noche; no se miraron `html.lite` ni anchos intermedios.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
