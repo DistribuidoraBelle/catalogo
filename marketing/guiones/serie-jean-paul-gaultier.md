@@ -55,13 +55,15 @@ Las mujeres de Gaultier: de Classique a La Belle.
 Intro: los frascos con forma de torso los bloquea el filtro de IA de ElevenLabs (Gemini y GPT): se generó SOLO el fondo y se pusieron los frascos reales encima en el motor.
 ¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.
 
-## PARTE 6 · DIVINE Y LA FAVORITE (5)
-En 2023 la marinera se volvió diosa: Gaultier Divine. Lirio, merengue, sal marina y frutos rojos, como un día de playa elegante. [Divine · verano · día a día]
-Le Parfum la llevó a la noche: lirio, frangipani y ámbar. [Le Parfum · eventos · noche]
-Elixir, sal, nardo y vainilla… sensual al máximo. [Elixir · citas · noche]
-Couture, el más goloso: frambuesa, merengue y vainilla. [Couture · citas]
-Y en 2026, la gran apuesta de la casa: La Favorite. Dama de noche, jazmín, rosa y vainilla, en un frasco que homenajea al mítico Fragile. [La Favorite · eventos]
-¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com. Seguinos: se viene la colección de lujo.
+## PARTE 6 · DIVINE Y LA FAVORITE (5) — datos verificados 2026-12-06 (página oficial JPG + Fragrantica + tiendas)
+Las diosas de Gaultier: Divine y La Favorite.
+1. Gaultier Divine (2023, EDP): sal marina · lirio · merengue (oficial: "notes de sel, fleur de lys, meringue"). Frasco de vidrio con el corset dorado de conos. Estrella: lirio. [verano · día a día]
+2. Divine Le Parfum (2024, EDP intense): nota salada · lirio y frangipani · benjuí (oficial). Toda de oro. Estrella: frangipani. [eventos · noche]
+3. Divine Elixir (2025, parfum): nota salada · nardo · haba tonka (oficial). Estrella: nardo. [citas · noche]
+4. Divine Couture (2026): frambuesa · merengue · benjuí. Estrella: frambuesa. [citas · día a día]  (NO usar "goloso")
+5. La Favorite (2026, EDP): dama de noche · benjuí · haba tonka (oficial). OJO: la libreta vieja decía jazmín, rosa y vainilla (no figuran). Primer gran femenino de la casa en 10 años; frasco con una diva de vestido negro sobre un pedestal. Estrella: dama de noche. [eventos · noche]
+Intro: fondo IA (terraza de mármol frente al mar) + frascos reales encima (los torsos los bloquea el filtro de IA).
+¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.
 
 ## PARTE 7 · LES ATELIERS GAULTIER (7)
 Para cerrar, lo más exclusivo de la casa: Les Ateliers Gaultier, seis perfumes unisex de alta perfumería. [intro de lujo]

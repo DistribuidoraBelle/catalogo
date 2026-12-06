@@ -945,3 +945,19 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #jeanpaulgaultier #jpg #classique #classiquejpg #madame #labelle #labelleleparfum #labelleparadisegarden #labellerosea #gaultier #perfumes #perfumesmujer #perfumesoriginales #perfumesimportados #fragancias #fraganciasfemeninas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
 ```
+
+## 45. Serie Jean Paul Gaultier · Parte 6 · Divine y La Favorite (Divine, Divine Le Parfum, Divine Elixir, Divine Couture, La Favorite)
+
+```
+Las diosas de Gaultier ✨
+Parte 6 de la serie Jean Paul Gaultier: Divine y La Favorite 👇
+🌊 Gaultier Divine → sal marina, lirio y merengue
+🌟 Divine Le Parfum → lirio, frangipani y benjuí
+🤎 Divine Elixir → notas saladas, nardo y haba tonka
+💗 Divine Couture → frambuesa, merengue y benjuí
+🖤 La Favorite → dama de noche, benjuí y haba tonka (¡la gran apuesta 2026!)
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#jeanpaulgaultier #jpg #gaultierdivine #divine #divineleparfum #divineelixir #divinecouture #lafavorite #gaultier #perfumes #perfumesmujer #perfumesoriginales #perfumesimportados #fragancias #fraganciasfemeninas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```
