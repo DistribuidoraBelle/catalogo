@@ -219,6 +219,8 @@
     for (d = h; d <= ULTIMO; d += DIA, k++) { var f = new Date(d), n = f.getUTCDate(), hoy = d === h, nav = d === ULTIMO;
       out += '<span class="xm-cal-d' + (hoy ? ' hoy' : '') + (nav ? ' nav' : '') + '"><i>' + (hoy ? 'HOY' : nav ? 'NAVIDAD' : DSEM[f.getUTCDay()]) + '</i><b>' + n + '</b>' + (hoy ? '' : (nav ? ARBOLITO : REGALITO)) + '</span>'; }
     return out; }
+  function textoDia(){ return quedan() ? '<b>Cada día a la medianoche cambian las ofertas del árbol</b>: perfumes originales con precio especial que valen solo ese día. Entrá todos los días hasta Navidad para aprovecharlas.' : 'Hoy es el <b>último día</b> de ofertas: aprovechalas.'; }
+  function calHTML(){ return '<div class="xm-cal"><div class="xm-cal-t"><b>Tu calendario de ofertas</b><span>' + (quedan() ? 'Ofertas nuevas para descubrir cada día · quedan ' + quedan() + (quedan() === 1 ? ' día más' : ' días más') : '¡Feliz Navidad!') + '</span></div><div class="xm-cal-r">' + calendario() + '</div></div>'; }
   function quedan(){ return Math.max(0, Math.round((ULTIMO - hoyAR()) / DIA)); }    // días de ofertas que quedan después de hoy
 
   // ── tarjetas de oferta (inicio) ─────────────────────────────────────────────────────────────
@@ -265,11 +267,11 @@
       + '<div class="xm-pm"><div class="xm-pm-nieve"></div><div class="xm-casca xm-casca-m" style="--d:-1s">' + A.cascanueces('verde') + '</div>'
       + '<div class="xm-pm-tx"><span class="xm-pm-k">Todos los días, ofertas nuevas · hasta Navidad</span>'
       + '<h2>Ofertas de <em>Navidad</em></h2>'
-      + '<p class="xm-pm-p">' + (quedan() ? '<b>Cada día a la medianoche cambian las ofertas del árbol</b>: perfumes originales con precio especial que valen solo ese día. Entrá todos los días hasta Navidad para aprovecharlas.' : 'Hoy es el <b>último día</b> de ofertas: aprovechalas.') + '</p>'
-      + '<span class="xm-pm-cd"><span data-xmcd2="1"></span></span>'
+      + '<p class="xm-pm-p">' + textoDia() + '</p>'
+      + '<span class="xm-cdw"><span class="in" data-xmcd2="1"></span></span>'
       + '<button type="button" class="xm-btn" id="xmIrArbol">Ver el árbol de ofertas <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>'
       + '<div class="xm-pm-ofs">' + tiles + '</div>'
-      + '<div class="xm-cal"><div class="xm-cal-t"><b>Tu calendario de ofertas</b><span>' + (quedan() ? 'Un regalo nuevo para descubrir cada día · quedan ' + quedan() + ' días más' : '¡Feliz Navidad!') + '</span></div><div class="xm-cal-r">' + calendario() + '</div></div></div>';
+      + calHTML() + '</div>';
     rects.parentNode.insertBefore(pr, rects);
     var b = $('xmIrArbol'); if (b) b.onclick = irNavidad;
     tic();
@@ -612,19 +614,20 @@
     window.addEventListener('scroll', function(){ if (!pend) { pend = true; (window.requestAnimationFrame || setTimeout)(paso); } }, { passive: true }); }
   function escenaP(es, items, m, W){
     var n = items.length, k = m ? 0.62 : Math.max(0.78, Math.min(1, W / 1440)), XP = m ? XP_M : XP_PC, ancho = Math.min(W, 1320), i, j, T = TEMAS[1];
-    var top0 = m ? 318 : 392, paso = m ? 300 : 312, Hf = top0 + Math.max(1, n) * paso + (m ? 40 : 60), pie = m ? 330 : 410, H = Hf + pie;
+    var TOPE = m ? 540 : 530;   // hasta dónde llega el cartel colgado (ahí no van luces ni adornos)
+    var top0 = m ? 560 : 590, paso = m ? 300 : 312, Hf = top0 + Math.max(1, n) * paso + (m ? 40 : 60), pie = m ? 330 : 410, H = Hf + pie;
     var BW = m ? 138 : Math.round(256 * k), BH = m ? 166 : Math.round(244 * k), TW = m ? Math.max(150, Math.min(196, Math.round(W - (W / 2 - 0.21 * ancho + BW / 2 + 8) - 8))) : Math.round(304 * Math.max(0.84, k));
     function cx(pp){ return W / 2 + (pp - 50) / 100 * ancho; }
     var P = [], h = '';
     for (i = 0; i < n; i++) P.push([cx(XP[i % 9]), top0 + i * paso + (m ? 96 : 126)]);
-    function ocupado(x, y, mx, my){ var q; if (y < (m ? 300 : 330) && Math.abs(x - W / 2) < Math.min(330, W * 0.48)) return true;
+    function ocupado(x, y, mx, my){ var q; if (y < TOPE && Math.abs(x - W / 2) < Math.min(330, W * 0.48)) return true;
       for (q = 0; q < P.length; q++) { var der = m ? (q % 2 === 1) : XP[q % 9] > 50, x0 = der ? P[q][0] - BW / 2 - TW - 16 : P[q][0] - BW / 2, x1 = der ? P[q][0] + BW / 2 : P[q][0] + BW / 2 + TW + 16;
         if (x > x0 - mx && x < x1 + mx && Math.abs(y - P[q][1]) < BH / 2 + my) return true; } return false; }
     // adornos grandes colgados a los costados (solo donde hay lugar): uno del lado del perfume y otro en la otra punta
     var CG = [], np = 0, hC = '';
     function cgPon(t, x, y){ var md = cgMed(t, np, m ? 0.56 : k), w = md[0], hh = md[1], hl = m ? 18 : Math.round(26 + (CG.length % 3) * 12), mg = m ? 2 : 16, q, r = [x - w / 2 - 8, y - hl, x + w / 2 + 8, y + hh + 8];
       if (r[0] < 6 || r[2] > W - 6 || r[3] > Hf - (m ? 250 : 330)) return;
-      if (r[1] < (m ? 300 : 330) && r[2] > W / 2 - Math.min(330, W * 0.48) && r[0] < W / 2 + Math.min(330, W * 0.48)) return;
+      if (r[1] < TOPE && r[2] > W / 2 - Math.min(330, W * 0.48) && r[0] < W / 2 + Math.min(330, W * 0.48)) return;
       for (q = 0; q < P.length; q++) { var der = m ? (q % 2 === 1) : XP[q % 9] > 50, x0 = der ? P[q][0] - BW / 2 - TW - 16 : P[q][0] - BW / 2, x1 = der ? P[q][0] + BW / 2 : P[q][0] + BW / 2 + TW + 16;
         if (r[2] > x0 - 26 && r[0] < x1 + 26 && r[3] > P[q][1] - BH / 2 - mg && r[1] < P[q][1] + BH / 2 + mg) return; }
       for (q = 0; q < CG.length; q++) { if (r[2] > CG[q][0] - 6 && r[0] < CG[q][2] + 6 && r[3] > CG[q][1] - 6 && r[1] < CG[q][3] + 6) return; }
@@ -659,8 +662,9 @@
     h += '</div>';
     // cartel colgado
     h += '<div class="xm-ptit"><div class="so" style="height:' + (m ? 78 : 92) + 'px"><i></i><i></i></div>'
-      + '<div class="tj"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2><b class="dia">Ofertas diferentes todos los días</b>'
-      + '<p>Bajá por el árbol siguiendo el espumillón y tocá un perfume para verlo. <span data-xmcd="1"></span></p></div></div>';
+      + '<div class="tj"><small>Todos los días, ofertas nuevas · hasta Navidad</small><h2>Ofertas de <em>Navidad</em></h2>'
+      + '<p class="xp">' + textoDia() + '</p><span class="xm-cdw"><span class="in" data-xmcd2="1"></span></span>'
+      + calHTML() + '<p class="ay">Bajá por el árbol siguiendo el espumillón y tocá un perfume para verlo.</p></div></div>';
     for (i = 0; i < n; i++) h += btHTML(items[i], i, P[i][0], P[i][1], m ? (i % 2 === 1) : XP[i % 9] > 50);
     // el piso: nieve donde se apoyan los regalos y se clava el tronco (tapa el pie del tronco, no los regalos)
     h += '<svg class="xm-piso" style="height:' + (m ? 206 : 244) + 'px" viewBox="0 0 1440 244" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="xmNv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4faf7"/><stop offset=".55" stop-color="#e3eeec"/><stop offset="1" stop-color="#eef3f0"/></linearGradient></defs>'

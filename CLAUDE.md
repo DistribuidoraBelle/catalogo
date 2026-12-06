@@ -202,6 +202,10 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   "Último día") y **calendario de ofertas** (`.xm-cal`, `calendario()`): un casillero por día desde hoy hasta el 25 (hoy en dorado con un
   punto que late, los que vienen con un regalito, el 25 verde con el arbolito) y "quedan N días más". El cartel se rehace solo al cambiar
   el día (la firma incluye `hoyAR()`). En el celular la tira se desplaza adentro (`minmax(0,1fr)`: si no, ensanchaba el cartel).
+  **Segunda vuelta (Ger):** lo mismo en el **cartel del árbol** (`.xm-ptit`: texto `textoDia()`, cuenta regresiva y calendario `calHTML()`;
+  el árbol arranca más abajo: `top0` 590 PC / 560 celular y `TOPE` = zona sin luces ni adornos). La cuenta regresiva ya no es negra: **blanca
+  con borde de bastón de caramelo** rojo / crema / verde y reloj (`.xm-cdw > .in`, la usan los dos carteles). Frase del calendario: **"Ofertas
+  nuevas para descubrir cada día"** (Ger: "regalo nuevo" se podía entender como algo gratis; **no usar "regalo" para referirse a ofertas**).
   **Arranque sin "tildado" (2026-12-06, Ger: "cuando carga al inicio como que se tilda"):** (1) `catalogo-1.js › _homePoner` ahora conserva
   `#hbFoto` al redibujar el inicio (antes se borraba en cada redibujo —2 o 3 al cargar— y la volvía a crear con retraso el armador del
   index: la página quedaba sin portada unos 300 ms; vale para siempre, no solo Navidad). (2) El cargador `#xmCarga` pregunta enseguida
