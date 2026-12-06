@@ -322,6 +322,21 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     (3×3, tipo calendario) `MAHc9lsAEkw`, vidriera de lujo `MAHc9jOJjqQ` (2720×1536; la casa 2336×1760). **Desde este entorno no se
     pueden bajar** (los dominios de Canva están bloqueados; solo llega una miniatura de 200 px): Ger los abre con el link de Canva y,
     para usar uno, lo baja y lo manda por el chat (o habilita el dominio). Falta que elija.
+  - **Aclaración de Ger y camino actual (2026-12-06): "las imágenes eran para que las integres a la idea original: quiero mantener la
+    idea del árbol (parte de abajo), tronco y regalos, pero que cambies el ESTILO que venías usando".** O sea: misma composición, otro
+    estilo de IMAGEN (no dibujo por código). Hecho: **5 estilos con fondo generado** (ElevenLabs, `creative_generate_image`, modelo
+    `gpt-image-2.5-sunburst`, ~3 centavos de dólar cada imagen; flujo `Qbf6W0OM54LzXCJKCMmV`): **1 Miniatura 3D** (ramas tipo arcilla
+    con nieve, casitas), **2 Jengibre y caramelo**, **3 Vidriera de lujo** (abeto real, moños de terciopelo, madera y damasco),
+    **4 Estudio a rayas** (árbol de fieltro, pared rayada, piso verde), **5 Papel recortado**. Por estilo hay dos imágenes en
+    `navidad/fondos/`: `eN-a.webp` = pared de ramas (va arriba y se repite) y `eN-b.webp` = parte de abajo del árbol + tronco + piso
+    vacío. En `navidad.js`: `ESTILOS` (copia un tema base de `TEMAS` para los colores de bolitas / regalos / cartel y le suma `img`
+    con `f` / `g` / `t` = dónde terminan las ramas, la línea del piso y el pie del tronco en la imagen b, y `suelo` = color con que
+    sigue el piso), y `escena4` en modo imagen (`IM`): no pinta lienzos, pone `.xm-fa` + `.xm-fb`, una tira de luces (`guirnalda`) sobre
+    cada unión, y saca `yPiso` / `yBase` de la imagen. Bolitas, regalos, montón de perfumes y movimiento siguen igual. Links
+    `/navidad/1/` … `/navidad/5/`. **Las imágenes son la vista previa de 1024 px** (la descarga en tamaño completo fue denegada en este
+    entorno): para el estilo que elija Ger hay que rehacerlas en 2K o más (y una vertical para el celular) y conseguir el archivo
+    (que Ger lo baje del flujo de ElevenLabs y lo mande, o habilitar la descarga). Los 5 temas pintados por código (`TEMAS`) quedaron
+    solo como base de colores. **Falta que Ger elija.**
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo

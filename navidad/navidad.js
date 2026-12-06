@@ -268,7 +268,7 @@
     if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; selector(es); return; }
     firmaEscena = f;
     if (!es) { es = document.createElement('section'); es.id = 'xmEscena'; es.setAttribute('aria-label', 'Árbol de ofertas de Navidad'); lc.parentNode.insertBefore(es, lc); }
-    es.className = 'xm-real xm-zoom xm-o' + tp; TEMA = TEMAS[tp];
+    TEMA = ESTILOS[tp]; es.className = 'xm-real xm-zoom' + (TEMA.img ? ' xm-img' : '') + ' xm-o' + (TEMA.cls || tp);
     escena4(es, bolas, regalos, m, W, TEMA); listaCab(es, lc); selector(es); tic();
   }
   // bolitas y regalos entran cuando aparecen en pantalla (caen / saltan, de a uno)
@@ -481,6 +481,26 @@
   var TEMA = TEMAS[1];
   // cuál se muestra: en la vista previa, el que se eligió en el selector o el del link (?arbol=N); al aire, el de la campaña
   // (plantilla_textos.arbol, de 1 a 5); sin nada, el 1.
+  // ── ESTILOS (2026-12-06, Ger: "mantener la idea del árbol —parte de abajo—, tronco y regalos, pero cambiar el estilo"): la
+  //    composición es la misma, pero el follaje, el tronco y el piso son una IMAGEN (fondos generados, en navidad/fondos/), no
+  //    dibujo por código. Cada estilo: eN-a.webp = pared de ramas (va arriba, se repite) y eN-b.webp = parte de abajo del árbol +
+  //    tronco + piso. f = dónde terminan las ramas en la imagen b (fracción del alto), g = línea del piso, t = pie del tronco,
+  //    suelo = color con que sigue el piso debajo de la imagen. Los colores de bolitas, regalos y cartel salen del tema base (cls).
+  function estilo(base, nom, img){ var o = {}, k; for (k in TEMAS[base]) o[k] = TEMAS[base][k]; o.nom = nom; o.img = img; o.cls = base; return o; }
+  var ESTILOS = {
+    1: estilo(1, 'Miniatura 3D', { n: 1, f: 0.35, g: 0.555, t: 0.575, suelo: '#d0cfd6', luz: ['#ffe2a0', '#fff3d6', '#ffd27a'] }),
+    2: estilo(2, 'Jengibre y caramelo', { n: 2, f: 0.355, g: 0.55, t: 0.56, suelo: '#e2dad5', luz: ['#fff3d6', '#ff8f9a', '#ffe2a0', '#9be0b4'] }),
+    3: estilo(3, 'Vidriera de lujo', { n: 3, f: 0.30, g: 0.507, t: 0.52, suelo: '#502a14', luz: ['#ffd98a', '#fff0c4', '#ffc65a'] }),
+    4: estilo(1, 'Estudio a rayas', { n: 4, f: 0.31, g: 0.47, t: 0.53, suelo: '#3e4b3c', luz: ['#ffe2a0', '#f0c04a', '#fff3d6'] }),
+    5: estilo(5, 'Papel recortado', { n: 5, f: 0.37, g: 0.58, t: 0.59, suelo: '#dfdedc', luz: ['#fff3d6', '#ffd27a', '#ff8f9a'] })
+  };
+  // tira de luces que cruza el follaje: tapa la unión entre una imagen y la otra
+  function guirnalda(y, W, cols, m){ var sag = m ? 16 : 26, tr = Math.max(2, Math.round(W / (m ? 190 : 300))), n = Math.max(7, Math.round(W / (m ? 44 : 60))), x, d = '', h = '', i;
+    function yy(x){ return 10 + sag * Math.abs(Math.sin(Math.PI * x * tr / W)); }
+    for (x = -10; x <= W + 10; x += 8) d += (d ? ' L' : 'M') + x + ' ' + yy(x).toFixed(1);
+    h = '<div class="xm-gui" style="top:' + Math.round(y - 14) + 'px"><svg width="' + W + '" height="' + (sag + 30) + '" aria-hidden="true"><path d="' + d + '" fill="none" stroke="rgba(14,22,16,.85)" stroke-width="2.2"/></svg>';
+    for (i = 0; i < n; i++) { x = (i + 0.5) * W / n; h += '<i class="xm-gl" style="left:' + x.toFixed(0) + 'px;top:' + (yy(x) + 2).toFixed(0) + 'px;--c:' + cols[i % cols.length] + ';--d:-' + ((i % 7) * 0.37).toFixed(2) + 's"></i>'; }
+    return h + '</div>'; }
   function arbolTipo(){ var n = 0; try {
       if (previa()) { n = Number(window.__xmArbol) || 0; if (!n) { var mm = /[?&#]arbol=(\d)/i.exec(location.search + location.hash); if (mm) n = Number(mm[1]); } }
       if (!n) { var c = camp(), pt = c && c.plantilla_textos; if (typeof pt === 'string') { try { pt = JSON.parse(pt); } catch (e1) { pt = null; } } if (pt && pt.arbol) n = Number(pt.arbol); }
@@ -490,7 +510,7 @@
     if (!s) { s = document.createElement('div'); s.id = 'xmArbolSel'; es.parentNode.insertBefore(s, es);
       s.addEventListener('click', function(ev){ var b = ev.target && ev.target.closest ? ev.target.closest('button[data-arbol]') : null; if (!b) return; window.__xmArbol = Number(b.getAttribute('data-arbol')); firmaEscena = ''; try { escena(); } catch (e) {} }); }
     if (s.nextElementSibling !== es) es.parentNode.insertBefore(s, es);
-    h = '<span>Vista previa · elegí el árbol</span>'; for (i = 1; i <= 5; i++) h += '<button type="button" data-arbol="' + i + '"' + (i === tp ? ' class="on"' : '') + '><b>' + i + '</b>' + TEMAS[i].nom + '</button>';
+    h = '<span>Vista previa · elegí el estilo</span>'; for (i = 1; i <= 5; i++) h += '<button type="button" data-arbol="' + i + '"' + (i === tp ? ' class="on"' : '') + '><b>' + i + '</b>' + ESTILOS[i].nom + '</button>';
     if (s.__h !== h) { s.__h = h; s.innerHTML = h; } s.style.display = ''; }
   // ── paredes ──
   var MUROS = {
@@ -570,13 +590,18 @@
     if (bolas.length < 5) { var ult = pos[Math.max(0, bolas.length - 1)][1]; H = Math.max(m ? 620 : 700, ult + (m ? 380 : 430)); }
     var filas = m ? Math.ceil(regalos.length / 2) : (regalos.length ? 1 : 0);
     var altoM = m ? 150 : 0;                                                  // en el celular el montón va entre el tronco y los regalos
-    var yPiso = H + (m ? 104 : 124), yBase = yPiso + (m ? 78 : 112), yReg = m ? yBase + altoM : yPiso - 110, altoReg = m ? filas * 322 + 6 : (regalos.length ? 372 : 0);
+    var IM = T.img || null, Wb = IM ? (m ? Math.round(660 * 16 / 9) : W) : 0, hB = Wb * 9 / 16, y0 = IM ? Math.round(H - IM.f * hB) : 0;      // con fondo de imagen, piso y tronco salen de ella
+    var yPiso = IM ? Math.round(y0 + IM.g * hB) : H + (m ? 104 : 124), yBase = IM ? Math.round(y0 + IM.t * hB) : yPiso + (m ? 78 : 112), yReg = m ? yBase + altoM : yPiso - 110, altoReg = m ? filas * 322 + 6 : (regalos.length ? 372 : 0);
     var total = (m ? yReg + altoReg + 34 : yPiso + 548), arco = m ? 46 : 118, Lmax = 225 * (m ? 0.78 : 1) * Z, yB = H - Lmax * 0.86;
     function yInf(x){ var u = (x - cx) / (W / 2); return yB + arco * u * u; }
     var sem = 17; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
     function libre(x, y, mx, my){ for (var q = 0; q < bolas.length; q++) { var px = pos[q][0] / 100 * W, py = pos[q][1]; if (Math.abs(x - px) < PW / 2 + mx && y > py - 30 && y < py + (m ? 300 : 350) + my) return false; }
       if (Math.abs(x - cx) < Math.min(330, W * 0.5) && y < (m ? 250 : 240)) return false; return y < yInf(x) + Lmax * 0.45; }
     var topB = H - (m ? 200 : 250), h = '<canvas class="xm-base5" aria-hidden="true" style="top:' + topB + 'px"></canvas>';
+    if (IM) { var src = 'navidad/fondos/e' + IM.n, ys;
+      h = '<div class="xm-fa" style="height:' + (y0 + 50) + 'px;background-image:url(' + src + '-a.webp);background-size:' + Wb + 'px ' + hB.toFixed(1) + 'px"></div>'
+        + '<div class="xm-fb" style="top:' + y0 + 'px;height:' + Math.ceil(hB) + 'px;background-image:url(' + src + '-b.webp);background-size:' + Wb + 'px ' + hB.toFixed(1) + 'px"></div>';
+      for (ys = y0 + 50; ys > 120; ys -= hB) h += guirnalda(ys - 22, W, IM.luz, m); }
     // ── bajo el árbol: toda la base LLENA de perfumes y cajas, pegados a los regalos con producto (Ger: "más pegados a los regalos",
     //    "toda la base llena", "sin una veta de separación"). Son los 48 perfumes más vendidos de Belle (32 árabes + 16
     //    internacionales; fotos reales recortadas, en navidad/frascos/), cajas de regalo y el osito. Los regalos con producto van
@@ -656,7 +681,8 @@
     h += '<div class="xm-t5"><i class="s1"></i><i class="s2"></i><div class="pl"><b class="nv"></b><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2><b class="dia">Ofertas diferentes todos los días</b><p>Tocá una bolita o un regalo para verlo. <span data-xmcd="1"></span></p></div></div>';
     for (i = 0; i < bolas.length; i++) h += b3HTML(bolas[i], i, pos[i][0] / 100 * W, pos[i][1], PW, m);
     if (regalos.length) { h += '<div id="xmRegalos" class="xm-r3 xm-r5" style="top:' + yReg + 'px">'; for (i = 0; i < regalos.length; i++) h += g3HTML(regalos[i], i); h += '</div>'; }
-    es.style.background = T.fondo; es.style.height = total + 'px'; es.innerHTML = h; var mt = monton(); total = Math.round(mt.total); es.style.height = total + 'px'; es.insertAdjacentHTML('beforeend', mt.h); animar(es);
+    es.style.background = IM ? IM.suelo : T.fondo; es.style.height = total + 'px'; es.innerHTML = h; var mt = monton(); total = Math.round(mt.total); es.style.height = total + 'px'; es.insertAdjacentHTML('beforeend', mt.h); animar(es);
+    if (IM) return;
     pintarBase(es.querySelector('.xm-base5'), W, total - topB, m, { cx: cx, yPiso: yPiso - topB, yBase: yBase - topB, tw: m ? 84 : 132, rx: m ? Math.min(W * 0.43, 180) : 340, b: T.base });
     pintarPino(es.querySelector('.xm-lienzo'), W, H, m, { cx: cx, yB: yB, hwT: W * 0.82, sl: 0.06, zoom: Z, arco: arco, adornos: adornos, bajo: arco + Lmax * 1.25, pal: T.pal, int: T.int, som: T.som, nsom: T.nsom, aguja: T.aguja, nieve: T.nieve }, luces);
   }
