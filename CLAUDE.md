@@ -196,6 +196,15 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (`_ofertaSnapVigente`); después se recalcula con las ofertas del día, así que un producto que salió de la rotación vuelve a su precio.
   `crear_pedido_web` solo exige que el precio no baje del mayorista salvo oferta vigente: las 9 de cada día están por debajo del x10, así
   que dependen de esa oferta (la campaña). Para pausar de urgencia: `update ofertas_campanias set activa = false where slug = 'navidad'`.
+  **Arranque sin "tildado" (2026-12-06, Ger: "cuando carga al inicio como que se tilda"):** (1) `catalogo-1.js › _homePoner` ahora conserva
+  `#hbFoto` al redibujar el inicio (antes se borraba en cada redibujo —2 o 3 al cargar— y la volvía a crear con retraso el armador del
+  index: la página quedaba sin portada unos 300 ms; vale para siempre, no solo Navidad). (2) El cargador `#xmCarga` pregunta enseguida
+  `ofertas_campanias?slug=eq.navidad` (sin esperar los productos), mira cada 150 ms en vez de 1,5 s y trae `arte.js` y `navidad.js` a la
+  vez (`async=false`). (3) `navidad.js › previo()`: con `html.xm-pre` (quien ya la vio al aire, o la consulta rápida) dibuja luces, nieve,
+  pestañas, carrito y portada sin esperar a los datos; si la base dice que no está al aire, `apagar()`. `vigilarInicio()` repone la
+  portada en el momento si el catálogo la saca. (4) `_rec = null`: antes `recordar(false)` no borraba `belle_xm_hasta`. Resultado
+  medido: decoración a los 0,7 s (antes 3 s) para quien vuelve y 1,3 s (antes 4,4 s) la primera vez. Las tarjetas de categorías blancas
+  del principio son del catálogo (arma la foto en un lienzo cuando llegan los productos).
 - **Navidad 2026 — historia de cómo se armó** (2026-12-05 / 06): temática navideña de TODO el
   catálogo + pestaña con el árbol de ofertas. Vive aparte, en `navidad/` (`arte.js` = dibujos vectoriales: trineo con Papá Noel y 3 renos,
   duendes, cascanueces, bolitas, gorro, acebo, bastón, moño, estrella, rama; `navidad.js` = lógica; `navidad.css` = estilos). Prefijo

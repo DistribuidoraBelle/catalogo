@@ -4860,7 +4860,9 @@ function renderSeccionesPestana(tab){
 // 2026-11-03 arranque limpio: pone el HTML del inicio conservando la portada Cyber (si está) y sin re-dibujar
 // cuando el contenido es idéntico (evita el parpadeo de imágenes al volver al inicio).
 function _homePoner(el,html){
-  var keep=[]; ['cyHero','cyMarquee'].forEach(function(id){ var e=document.getElementById(id); if(e&&el.contains(e)) keep.push(e); });
+  // 2026-12-06: también se conserva la portada (#hbFoto, con la foto y lo que tenga encima): al redibujar el inicio se borraba y se
+  // volvía a crear con retraso, y mientras tanto la página quedaba sin portada (se veía como si se tildara al entrar)
+  var keep=[]; ['hbFoto','cyHero','cyMarquee'].forEach(function(id){ var e=document.getElementById(id); if(e&&el.contains(e)) keep.push(e); });
   if(el._htmlPuesto===html && el.querySelector('#homeDynamic,#homeDynamicWait')) return false;
   el.innerHTML=html; el._htmlPuesto=html;
   var ref=el.firstChild; keep.forEach(function(e){ el.insertBefore(e,ref); });

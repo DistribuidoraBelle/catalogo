@@ -747,7 +747,7 @@
     d.onclick = function(){ window.__xmPreviaCerrada = 1; if (d.parentNode) d.parentNode.removeChild(d); }; document.body.appendChild(d); }
 
   // ── prender / apagar ────────────────────────────────────────────────────────────────────────
-  var _rec = '';
+  var _rec = null;   // null = todavía no se guardó nada en esta visita (con '' no se borraba el recuerdo al apagarse)
   function recordar(si){ try { if (previa()) return; var v = si ? String(FIN > Date.now() ? FIN : NAVIDAD + 864e5) : '';
     if (v === _rec) return; _rec = v; if (si) localStorage.setItem('belle_xm_hasta', v); else localStorage.removeItem('belle_xm_hasta'); } catch (e) {} }
   function apagar(){ try {
@@ -765,12 +765,26 @@
   function termino(){ try { if (enTab(SLUG) && typeof switchTab === 'function') { var ts = document.querySelectorAll('.tabs .tab'), ini = null;
     for (var i = 0; i < ts.length; i++) { if (/switchTab\(['"]inicio['"]/.test(ts[i].getAttribute('onclick') || '')) ini = ts[i]; }
     if (ini) ini.click(); try { window.scrollTo(0, 0); } catch (e2) {} } } catch (e) {} }
+  // quien ya vio la campaña al aire (html.xm-pre, lo pone el cargador de index.html) ve la decoración que no depende de los productos
+  // apenas carga la página, sin esperar a la base: luces, nieve, pestañas, carrito y portada. Si después la base dice que no está al
+  // aire, se apaga todo (apagar). Las ofertas, el árbol y las tarjetas esperan a los datos como siempre.
+  var pre = false;
+  function previo(){ try { if (on || !document.documentElement.classList.contains('xm-pre')) return;
+    pre = true; document.documentElement.classList.add('xm');
+    luces(); cielo(); tabNav(); tabsColores(); carro(true); if (enInicio() && $('homePage')) portada(); vigilarInicio(); } catch (e) {} }
+  // cuando llegan los productos el catálogo vuelve a dibujar el inicio y se lleva la portada: se repone en el momento (antes de que se
+  // pinte la pantalla), así no parpadea
+  var _obsH = null;
+  function vigilarInicio(){ try { if (_obsH || typeof MutationObserver === 'undefined' || !document.body) return;   // mira toda la página: el catálogo a veces cambia el contenedor entero
+    _obsH = new MutationObserver(function(){ try { if ((on || pre) && $('hbFoto') && !$('xmPortada') && enInicio()) portada(); } catch (e) {} });
+    _obsH.observe(document.body, { childList: true, subtree: true }); } catch (e) {} }
   function asegurar(){
     try {
-      if (!sync()) { if (on) { on = false; apagar(); if (fue) termino(); }
-        else if ((window.allProds || []).length && Array.isArray(window._ofertaCampaniasTodas)) { recordar(false); document.documentElement.classList.remove('xm-pre'); }   // la base dice que no está al aire
+      if (!sync()) { if (on) { on = false; pre = false; apagar(); if (fue) termino(); }
+        else if ((window.allProds || []).length && Array.isArray(window._ofertaCampaniasTodas)) { recordar(false); document.documentElement.classList.remove('xm-pre'); if (pre) { pre = false; apagar(); } }   // la base dice que no está al aire
+        else previo();
         return; }
-      if (!on) { on = true; fue = true; document.documentElement.classList.add('xm'); }
+      if (!on) { on = true; fue = true; pre = false; document.documentElement.classList.add('xm'); }
       recordar(true);
       luces(); cielo(); avisoPrevia();
       var t = tabNav(); if (!t) traerPestana();
@@ -780,7 +794,7 @@
       var enNav = enTab(SLUG);
       document.body.setAttribute('data-xmtab', enNav ? '1' : '0');
       if (DEMO) document.body.setAttribute('data-xmdemo', '1'); else document.body.removeAttribute('data-xmdemo');
-      if (enInicio() && $('homePage')) portada();
+      if (enInicio() && $('homePage')) portada(); vigilarInicio();
       if (enNav) escena(); else ocultarEscena();
       tira();
       marcar(); vigilar(true);
@@ -788,7 +802,7 @@
   }
   // al cambiar de pestaña o al rearmar la barra se acomoda en el momento (sin esperar el repaso)
   try { if (typeof switchTab === 'function') { var _st = switchTab; switchTab = function(){ var r = _st.apply(this, arguments); try { if (on) asegurar(); } catch (e) {} return r; }; window.switchTab = switchTab; } } catch (e) {}
-  try { if (typeof buildTabs === 'function') { var _bt = buildTabs; buildTabs = function(){ var r = _bt.apply(this, arguments); try { if (on) { tabNav(); tabsColores(); } } catch (e) {} return r; }; window.buildTabs = buildTabs; } } catch (e) {}
+  try { if (typeof buildTabs === 'function') { var _bt = buildTabs; buildTabs = function(){ var r = _bt.apply(this, arguments); try { if (on || pre) { tabNav(); tabsColores(); } } catch (e) {} return r; }; window.buildTabs = buildTabs; } } catch (e) {}
   try { if (typeof updateCartCount === 'function') { var _uc = updateCartCount; updateCartCount = function(){ var r = _uc.apply(this, arguments); try { if (on) carro(true); } catch (e) {} return r; }; window.updateCartCount = updateCartCount; } } catch (e) {}
   // en la pestaña Navidad se muestra solo lo que hay
   try { if (typeof getTabProds === 'function') { var _gtp = getTabProds; getTabProds = function(){ var r = _gtp.apply(this, arguments);
@@ -802,6 +816,6 @@
     try { if (on && DEMO && DEMO_IDS[Number(id)]) { if (typeof showToast === 'function') showToast('Vista previa: este precio es de ejemplo, todavía no se puede pedir'); return; } } catch (e) {}
     return _ac.apply(this, arguments); }; window.addCart = addCart; } } catch (e) {}
   var _rz = 0; window.addEventListener('resize', function(){ clearTimeout(_rz); _rz = setTimeout(function(){ if (on) asegurar(); }, 180); });
-  setInterval(asegurar, 700); setInterval(tic, 1000); setTimeout(asegurar, 60);
+  setInterval(asegurar, 700); setInterval(tic, 1000); setTimeout(asegurar, 60); setTimeout(asegurar, 250);
   window.XM = { ficha: ficha, apagar: apagar, estado: function(){ return { on: on, demo: DEMO, lista: LIST.length, hoy: HOY.length, ini: INI, fin: FIN }; } };
 })();
