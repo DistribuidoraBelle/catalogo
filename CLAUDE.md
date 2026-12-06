@@ -337,6 +337,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     entorno): para el estilo que elija Ger hay que rehacerlas en 2K o más (y una vertical para el celular) y conseguir el archivo
     (que Ger lo baje del flujo de ElevenLabs y lo mande, o habilitar la descarga). Los 5 temas pintados por código (`TEMAS`) quedaron
     solo como base de colores. **Falta que Ger elija.**
+  - **RECHAZADOS también los 5 estilos con fondo de foto (2026-12-06).** Ger: (1) "seguís con los mismos adornos de siempre… repetís
+    las bolitas de los productos y los regalos abajo igual, hacé algo distinto"; (2) "poner una foto y los efectos por delante queda
+    horrible, se re nota que es una foto de fondo, **nada está integrado con nada**"; (3) estilo: **"que no sea hiperrealista, más
+    tirando a la animación y el dibujo elegante"**. **Lecciones: no reusar las bolitas `.xm-b3` ni los regalos `.xm-g3` como soporte de
+    los productos; no pegar elementos de la página encima de una imagen de fondo; el soporte del producto tiene que ser PARTE del
+    dibujo (misma luz, misma sombra) y el perfume ir ADENTRO.** Técnica que sí integra (probada en imagen, sin tocar la página): pedirle
+    al generador la escena con los soportes ya dibujados y su interior de **magenta liso** (#FF00FF) —5 marcos ovalados dorados
+    colgando de cintas y 4 cajas abiertas mirando al frente—; `prep.py` detecta los huecos por color (da la caja de cada uno), los
+    rellena de crema con sombra interior y saca los reflejos magenta; el producto se pone adentro (recorte sin fondo, tinte cálido y
+    sombra) y la etiqueta va colgando debajo. Pruebas: `scratchpad/integ/integrado-animado.png` (estilo animación, el que pidió) e
+    `integrado-real.png`; guiones `prep.py` y `arma.js` (efímeros). **Falta:** que Ger apruebe el camino, versión vertical para el
+    celular (otra imagen con sus huecos), imágenes en alta (la descarga a tamaño completo está denegada acá: que Ger las baje del flujo
+    de ElevenLabs o habilite la descarga), y recién ahí pasarlo a la página y sacar los estilos viejos.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
