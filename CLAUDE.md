@@ -203,6 +203,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   - En la vista previa, si la campaña no tiene productos muestra 10 **de ejemplo** (no se guardan ni se cobran así).
   - Para poner la pestaña como la quiere la web hay que ganarle a reglas con `!important` del diseño "nuevo": el fondo de la pestaña
     va en línea (`tabNav`) y la portada usa `html.xm.nv:not(.cyber) #hbFoto`.
+  - **Segunda tanda (2026-12-06, pedida por Ger):** el trineo pasa cada 9 s (dos pasadas alternadas: `#xmVuelo` y `#xmVuelo2`, este más chico y
+    al revés); todas las pestañas en rojo / verde / crema (`tabsColores`, estilos en línea con `!important`; la activa, dorada); el carrito es
+    un arbolito (arriba: `.cart-btn::before` y `#nvBmCart::before`; menú de abajo: `carro()` cambia el dibujo y lo devuelve al apagar); los
+    productos del árbol van **primero en todas las pestañas** (`MAPA` + envoltorio de `_ordenArribaProd`) y su tarjeta va toda navideña
+    (`decorar` agrega `.xm-cd`: nieve, acebo, moño y cinta "Oferta de Navidad"; borde rojo y verde, panel de precios rojo; un
+    `MutationObserver` —`vigilar`— la decora apenas se dibuja). En la vista previa los 10 de ejemplo se cargan en memoria como si fueran
+    de la campaña (para ver orden y tarjetas) y `addCart` los rechaza con un aviso: no se pueden pedir.
+  - **Dos árboles (Ger eligió dejar los dos como opción):** 1 = dibujo (el primero), 2 = **realista** (`escena2` + `pintarPino`: el pino se
+    pinta en un `<canvas>` estampando miles de veces 4 ramitas en 4 tonos, de abajo hacia arriba; luces cálidas con resplandor sobre las
+    ramas, bolitas de vidrio `.xm-bv`, cartel de vidrio, piso de nieve; estilos bajo `#xmEscena.xm-real`). Cuál se muestra: `arbolTipo()` →
+    `plantilla_textos.arbol` de la campaña (`2` = realista; sin nada = 1). En la vista previa hay un selector arriba del árbol
+    (`#xmArbolSel`) y también vale `?vista=navidad&arbol=2` o `distribuidorabelle.com/navidad?arbol=2`. **Falta que Ger elija**; cuando
+    elija: `update ofertas_campanias set plantilla_textos = coalesce(plantilla_textos,'{}'::jsonb) || '{"arbol":2}'` (mirar antes el tipo de la columna).
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`

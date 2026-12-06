@@ -14,7 +14,7 @@
   var A = window.XM_ARTE; if (!A) return;
   var SLUG = 'navidad', NAVIDAD = new Date('2026-12-25T00:00:00-03:00').getTime();
   var on = false, fue = false, firma = '', LIST = [], HOY = [], INI = 0, FIN = 0, DEMO = false, ultimoRepaso = 0, refProds = null, nProds = 0;
-  var anchoLuces = 0, firmaEscena = '', firmaPromo = '';
+  var anchoLuces = 0, firmaEscena = '', firmaPromo = '', MAPA = {}, DEMO_IDS = {}, DEMO_FIJO = false;
 
   // ── utilidades ──────────────────────────────────────────────────────────────────────────────
   function $(id){ return document.getElementById(id); }
@@ -47,6 +47,7 @@
     refProds = prods; nProds = prods.length; ultimoRepaso = Date.now();
     var lista = [], hoy = [], vistos = {}, i, p;
     INI = 0; FIN = 0;
+    if (!DEMO_FIJO) DEMO = false;
     if (c) {
       var of = null, ofs = window._ofertas || [];
       for (i = 0; i < ofs.length; i++) { if (ofs[i] && ofs[i].campania_id === c.id) { of = ofs[i]; break; } }
@@ -77,17 +78,24 @@
         if (!(n2 > 0) || vistos[o.producto_id]) continue; vistos[o.producto_id] = 1;
         hoy.push({ id: Number(o.producto_id), antes: a2, ahora: n2, hasta: o.fecha_hasta ? new Date(o.fecha_hasta).getTime() : 0, hoy: true });
       } } catch (e) {}
-    DEMO = false;
     if (!lista.length && !hoy.length) {
       if (!previa()) return false;
-      // vista previa sin productos cargados: 10 de EJEMPLO para ver el diseño (no se guardan ni se cobran así)
-      DEMO = true;
-      var cand = prods.filter(function(x){ return x.activo !== false && !x.oculto && (x.stock_actual || 0) > 0 && /^http/.test(x.imagen_url || '') && (parseFloat(x.precio_min_ars) || 0) > 20000; });
+      // vista previa sin productos cargados: 10 de EJEMPLO para ver el diseño. Quedan solo en la memoria de esta página
+      // (no se guardan en la base) y no se pueden pedir. Si hay campaña, se cargan como si fueran de ella, así las
+      // tarjetas, el orden y los precios se ven igual que cuando esté al aire.
+      DEMO = true; DEMO_IDS = {};
+      var cand = prods.filter(function(x){ return x.activo !== false && !x.oculto && (x.stock_actual || 0) > 0 && /^http/.test(x.imagen_url || '') && (parseFloat(x.precio_min_ars) || 0) > 20000 && !(parseFloat(x.precio_pestana) > 0); });
       cand.sort(function(a, b){ return (b.stock_actual || 0) - (a.stock_actual || 0) || a.id - b.id; });
-      for (i = 0; i < cand.length && lista.length < 10; i += 3) { var l = parseFloat(cand[i].precio_min_ars) || 0; lista.push({ id: Number(cand[i].id), antes: l, ahora: Math.round(l * 0.8 / 500) * 500, o: lista.length + 1 }); }
+      for (i = 0; i < cand.length && lista.length < 10; i += 3) { var l = parseFloat(cand[i].precio_min_ars) || 0; lista.push({ id: Number(cand[i].id), antes: l, ahora: Math.round(l * 0.8 / 500) * 500, o: lista.length + 1 }); DEMO_IDS[cand[i].id] = 1; }
+      if (c && window._ofertaCampaniaProductosOv && window._ofertaCampaniaProductos) { var ovd = {}, idsd = [];
+        for (i = 0; i < lista.length; i++) { ovd[lista[i].id] = { precio_unico: lista[i].ahora, orden: i + 1 }; idsd.push(lista[i].id); }
+        window._ofertaCampaniaProductosOv[c.id] = ovd; window._ofertaCampaniaProductos[c.id] = idsd; }
     }
     var f = (c ? c.id : 'demo') + '|' + INI + '|' + FIN + '|' + lista.map(function(x){ return x.id + ':' + x.ahora; }).join(',') + '|' + hoy.map(function(x){ return x.id + ':' + x.ahora; }).join(',');
-    if (f !== firma) { firma = f; LIST = lista; HOY = hoy; }
+    if (DEMO) DEMO_FIJO = true;
+    if (f !== firma) { firma = f; LIST = lista; HOY = hoy; MAPA = {}; var sl = seleccion(); for (i = 0; i < sl.length; i++) MAPA[sl[i].id] = i + 1;
+      // cambió la selección: las pestañas se reordenan (las ofertas de Navidad van primero)
+      setTimeout(function(){ try { if (!enInicio() && typeof applyFilters === 'function') applyFilters(); } catch (e) {} }, 30); }
     return true;
   }
   // lo que va en el árbol: primero las de hoy, después la selección de la campaña (sin repetir)
@@ -133,6 +141,23 @@
     if (t.__xmf !== fondo) { t.__xmf = fondo; t.style.setProperty('background', fondo, 'important'); t.style.setProperty('color', '#fff', 'important');
       t.style.setProperty('border', '1.5px solid #1d1a3a', 'important'); t.style.setProperty('box-shadow', '1.5px 2px 0 #1d1a3a', 'important'); }
     return t; }
+  // el resto de las pestañas, en colores navideños (en línea y con !important: le gana a los colores del catálogo)
+  var TAB_COL = [['#d81e2c', '#ffffff', '#a50f1c'], ['#178a55', '#ffffff', '#0d5c3a'], ['#fffdf7', '#a50f1c', '#d81e2c']];
+  function tabsColores(){ try { var ts = document.querySelectorAll('.tabs .tab'), n = 0;
+    for (var i = 0; i < ts.length; i++) { var t = ts[i]; if (t.classList.contains('xmTab')) continue;
+      var act = t.classList.contains('act'), c = act ? ['#f2b93b', '#1d1a3a', '#1d1a3a'] : TAB_COL[n % 3], k = c.join('|') + (act ? 'a' : ''); n++;
+      if (t.__xmc === k && t.style.getPropertyValue('background')) continue; t.__xmc = k;
+      t.style.setProperty('background', c[0], 'important'); t.style.setProperty('color', c[1], 'important');
+      t.style.setProperty('border', '1.5px solid ' + c[2], 'important'); t.style.setProperty('border-radius', '999px', 'important');
+      t.style.setProperty('box-shadow', act ? '1.5px 2px 0 #1d1a3a' : '0 2px 0 rgba(29,26,58,.16)', 'important'); t.style.setProperty('font-weight', '800', 'important'); } } catch (e) {} }
+  function tabsSinColores(){ try { var ts = document.querySelectorAll('.tabs .tab'); for (var i = 0; i < ts.length; i++) { var t = ts[i]; if (!t.__xmc) continue; t.__xmc = '';
+    ['background', 'color', 'border', 'border-radius', 'box-shadow', 'font-weight'].forEach(function(p){ t.style.removeProperty(p); }); } } catch (e) {} }
+  // el carrito del menú de abajo pasa a ser un arbolito
+  var CARRO_AR = '<svg class="xm-carro" viewBox="0 0 40 48" aria-hidden="true"><path d="M20 7 L30 21 H25 L34 33 H26 L36 43 H4 L14 33 H6 L15 21 H10 Z" style="fill:#1fa468 !important;stroke:#1d1a3a !important;stroke-width:2.6px !important;stroke-linejoin:round"/><rect x="17" y="43" width="6" height="4" rx="1" style="fill:#8a5a33 !important;stroke:#1d1a3a !important;stroke-width:1.6px !important"/><path d="M20 0 L21.9 4.9 L27 5.3 L23.1 8.7 L24.4 13.8 L20 11 L15.6 13.8 L16.9 8.7 L13 5.3 L18.1 4.9 Z" style="fill:#ffd866 !important;stroke:#1d1a3a !important;stroke-width:1.4px !important;stroke-linejoin:round"/><circle cx="16" cy="27" r="2.3" style="fill:#ff3b4b !important;stroke:none !important"/><circle cx="24" cy="35" r="2.3" style="fill:#ffd866 !important;stroke:none !important"/><circle cx="14" cy="38" r="2.3" style="fill:#fff !important;stroke:none !important"/></svg>';
+  function carro(si){ try { var bm = $('bmBottom'); if (!bm) return; var bs = bm.querySelectorAll('button,a');
+    for (var i = 0; i < bs.length; i++) { var b = bs[i]; if (!/carrito/i.test(b.textContent || '')) continue; var sv = b.querySelector('svg'); if (!sv) continue;
+      if (si && !sv.classList.contains('xm-carro')) { b.__xmSvg = sv.outerHTML; sv.outerHTML = CARRO_AR; }
+      else if (!si && sv.classList.contains('xm-carro') && b.__xmSvg) { sv.outerHTML = b.__xmSvg; b.__xmSvg = ''; } } } catch (e) {} }
   function irNavidad(){ var t = tabNav(); if (t) { t.click(); try { window.scrollTo(0, 0); } catch (e) {} } }
   // quien tenía el catálogo abierto desde antes no tiene cargada la pestaña: se la trae sin recargar
   var _pestT = 0;
@@ -154,7 +179,7 @@
     function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
     for (var i = 0; i < n; i++) { var copo = i % 4 === 0, s = copo ? 14 + az() * 10 : 4 + az() * 6;
       h += '<div class="xm-nv' + (copo ? '' : ' p') + '" style="--x:' + (az() * 100).toFixed(1) + 'vw;--s:' + s.toFixed(1) + 'px;--o:' + (0.55 + az() * 0.4).toFixed(2) + ';--t:' + (11 + az() * 12).toFixed(1) + 's;--d:-' + (az() * 20).toFixed(1) + 's;--dx:' + ((az() - 0.5) * 16).toFixed(1) + 'vw">' + (copo ? A.copo() : '') + '</div>'; }
-    h += '<div id="xmVuelo">' + A.vuelo() + '</div>';
+    h += '<div id="xmVuelo">' + A.vuelo() + '</div><div id="xmVuelo2">' + A.vuelo() + '</div>';
     c.innerHTML = h; document.body.appendChild(c);
   }
 
@@ -253,11 +278,15 @@
   function escena(){
     var lc = $('listContainer'); if (!lc || !lc.parentNode) return;
     var sel = seleccion(), bolas = sel.slice(0, 5), regalos = sel.slice(5, 10), m = movil(), W = document.documentElement.clientWidth || window.innerWidth || 1200;
-    var f = firma + '|' + W + '|' + (m ? 'm' : 'p');
+    var tipo = arbolTipo();
+    var f = firma + '|' + W + '|' + (m ? 'm' : 'p') + '|a' + tipo;
     var es = $('xmEscena');
-    if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; return; }
+    if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; var sl0 = $('xmArbolSel'); if (sl0) sl0.style.display = ''; return; }
     firmaEscena = f;
     if (!es) { es = document.createElement('section'); es.id = 'xmEscena'; es.setAttribute('aria-label', 'Árbol de ofertas de Navidad'); lc.parentNode.insertBefore(es, lc); }
+    es.className = tipo === 2 ? 'xm-real' : ''; selector(es);
+    if (tipo === 2) { escena2(es, bolas, regalos, m, W); listaCab(es, lc); tic(); return; }
+    _pinta++;
     var pos = m ? POS_M : POS_PC, H = m ? 1250 : 760, i;
     if (bolas.length < 5) { var ult = pos[Math.max(0, bolas.length - 1)][1]; H = Math.max(m ? 560 : 640, ult + (m ? 290 : 330)); }
     var copa = copaSVG(W, H, m);
@@ -298,12 +327,137 @@
     else if (m && regalos.length % 2 === 1) { h += '<div class="xm-casca" style="left:5%;bottom:70px;--w:70px">' + A.cascanueces('rojo') + '</div><div class="xm-casca" style="right:5%;bottom:70px;--w:70px;--d:-1.7s">' + A.cascanueces('verde') + '</div>'; }
     else if (m) { h += '<div class="xm-casca" style="left:6%;top:' + (H - 96) + 'px;--w:58px">' + A.cascanueces('rojo') + '</div><div class="xm-casca" style="right:6%;top:' + (H - 96) + 'px;--w:58px;--d:-1.7s">' + A.cascanueces('verde') + '</div>'; }
     es.style.height = total + 'px'; es.innerHTML = h;
+    listaCab(es, lc);
+    tic();
+  }
+  function listaCab(es, lc){
     var cab = $('xmListaCab'); if (!cab) { cab = document.createElement('div'); cab.id = 'xmListaCab'; lc.parentNode.insertBefore(cab, lc); }
     cab.style.display = '';
     cab.innerHTML = '<h3>Todas las ofertas de Navidad</h3><p>Los mismos precios del árbol, en lista. Sumá lo que quieras a tu pedido.</p>';
     if (es.nextElementSibling !== cab) lc.parentNode.insertBefore(cab, lc);
-    tic();
   }
+
+  // ── qué árbol se muestra: 1 = dibujo, 2 = realista ──────────────────────────────────────────
+  // Sale de la campaña (plantilla_textos.arbol). En la vista previa se puede probar con el selector o con ?arbol=2.
+  var ARB = 0;
+  function arbolTipo(){
+    if (ARB) return ARB;
+    try { var q = /[?&]arbol=([12])(?:&|$)/.exec(location.search); if (q) return Number(q[1]); } catch (e) {}
+    try { var c = camp(), pt = c && c.plantilla_textos; if (typeof pt === 'string') pt = JSON.parse(pt); if (pt && String(pt.arbol) === '2') return 2; } catch (e2) {}
+    return 1;
+  }
+  function selector(es){
+    var sl = $('xmArbolSel');
+    if (!previa()) { if (sl && sl.parentNode) sl.parentNode.removeChild(sl); return; }
+    if (!sl) { sl = document.createElement('div'); sl.id = 'xmArbolSel'; es.parentNode.insertBefore(sl, es);
+      sl.onclick = function(ev){ var t = ev.target; while (t && t !== sl) { var v = t.getAttribute && t.getAttribute('data-arb'); if (v) { ARB = Number(v); firmaEscena = ''; escena(); return; } t = t.parentNode; } }; }
+    sl.style.display = ''; var a = arbolTipo();
+    sl.innerHTML = '<span>Vista previa · elegí el árbol</span><button type="button" data-arb="1"' + (a === 1 ? ' class="on"' : '') + '>1 · Dibujo</button><button type="button" data-arb="2"' + (a === 2 ? ' class="on"' : '') + '>2 · Realista</button>';
+    if (sl.nextElementSibling !== es) es.parentNode.insertBefore(sl, es);
+  }
+
+  // ── árbol 2: realista. El pino se pinta rama por rama en un lienzo; luces, bolitas y regalos van encima ──
+  var _pinta = 0;
+  function escena2(es, bolas, regalos, m, W){
+    var pos = m ? POS_M : POS_PC, H = m ? 1250 : 760, i, j;
+    if (bolas.length < 5) { var ult = pos[Math.max(0, bolas.length - 1)][1]; H = Math.max(m ? 560 : 640, ult + (m ? 290 : 330)); }
+    var tw = m ? 92 : 150, th = m ? 150 : 190;
+    var filas = m ? Math.ceil(regalos.length / 2) : (regalos.length ? 1 : 0), altoReg = m ? filas * 318 + 10 : (regalos.length ? 372 : 0);
+    var total = H + (regalos.length ? altoReg + (m ? 110 : 96) : 150);
+    var cx = W / 2, yB = H - 150, hwT = W * (m ? 0.12 : 0.14), hwB = W * (m ? 0.92 : 0.5), sl = (hwB - hwT) / yB;
+    function hw(y){ return hwT + sl * y; }
+    var sem = 11; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
+    var h = '<div class="xm-fondo-est">';
+    for (i = 0; i < 34; i++) h += '<i style="left:' + (az() * 100).toFixed(1) + '%;top:' + (az() * 62).toFixed(1) + '%;--t:' + (2 + az() * 3).toFixed(1) + 's;--d:-' + (az() * 4).toFixed(1) + 's"></i>';
+    h += '</div><div class="xm-halo" style="height:' + (H + 120) + 'px"></div>';
+    h += '<div class="xm-tronco" style="top:' + (H - 120) + 'px;width:' + tw + 'px;height:' + (th + 126) + 'px"></div>';
+    h += '<canvas class="xm-lienzo" aria-hidden="true"></canvas>';
+    // luces: tiras que cruzan el árbol en diagonal, como enroscadas
+    var col = ['#ffe2a0', '#ffe2a0', '#ff5560', '#ffe2a0', '#ffc24a', '#ffe2a0', '#7ee0a8', '#ffe2a0', '#8fd0ff'], luces = [], nl = 0;
+    var pasoY = m ? 118 : 128, pasoX = m ? 44 : 58, nt = 0;
+    for (var y0 = m ? 150 : 70; y0 < H - 40; y0 += pasoY, nt++) { var dir = nt % 2 ? 1 : -1;
+      for (var x = -W * 0.1; x < W * 1.1; x += pasoX) { var u = (x - cx) / (W / 2), y = y0 + dir * u * (m ? 30 : 44) + 26 * Math.cos(u * 3.1) + (az() - 0.5) * 16, xx = x + (az() - 0.5) * 14;
+        if (xx < 6 || xx > W - 6 || y > H - 24 || Math.abs(xx - cx) > hw(Math.min(y, yB)) * 0.9 + (m ? 70 : 110)) continue;
+        luces.push([xx, y, col[nl % col.length]]);
+        h += '<i class="xm-luzar" style="left:' + xx.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--c:' + col[nl % col.length] + ';--d:-' + ((nl % 5) * 0.47).toFixed(2) + 's"></i>'; nl++; } }
+    // bolitas de vidrio, lejos de las que llevan producto y del cartel
+    var gx = m ? 104 : 150, gy = m ? 132 : 124, nb = 0;
+    for (var yy = m ? 210 : 150; yy < H - 70; yy += gy) { for (var xg = gx * 0.4 + ((Math.round(yy / gy) % 2) ? gx * 0.5 : 0); xg < W; xg += gx) {
+        var bx = xg + (az() - 0.5) * gx * 0.5, by = yy + (az() - 0.5) * gy * 0.5, ok = true;
+        if (bx < 26 || bx > W - 26 || Math.abs(bx - cx) > hw(Math.min(by, yB)) * 0.9 + (m ? 40 : 70)) continue;
+        for (i = 0; i < bolas.length; i++) { var px = pos[i][0] / 100 * W, py = pos[i][1]; if (Math.abs(bx - px) < (m ? 96 : 128) && by > py - 50 && by < py + (m ? 300 : 340)) ok = false; }
+        if (Math.abs(bx - cx) < Math.min(310, W * 0.48) && by < (m ? 260 : 236)) ok = false;
+        if (!ok) continue;
+        h += '<i class="xm-bv k' + (nb % 4) + '" style="left:' + bx.toFixed(0) + 'px;top:' + by.toFixed(0) + 'px;--w:' + (m ? 24 + (nb % 3) * 5 : 30 + (nb % 3) * 7) + 'px;--t:' + (4.2 + (nb % 4) * 0.6) + 's;--d:-' + (nb * 0.8).toFixed(1) + 's"></i>'; nb++; } }
+    // cartel
+    h += '<div id="xmCartel"><div class="xm-ct"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2>'
+      + '<p>Tocá una bolita o un regalo para verlo. <span data-xmcd="1"></span></p></div></div>';
+    for (i = 0; i < bolas.length; i++) h += pbHTML(bolas[i], i, pos[i], m);
+    h += '<div class="xm-nieve2" style="height:' + (m ? 190 : 214) + 'px"></div>';
+    if (regalos.length) { h += '<div id="xmRegalos" style="top:' + (H + (m ? 62 : 34)) + 'px">'; for (i = 0; i < regalos.length; i++) h += prHTML(regalos[i], i).replace(/#1d1a3a/g, 'rgba(40,8,10,.55)'); h += '</div>'; }
+    if (!m && W >= 1180) { h += '<div class="xm-casca" style="left:' + Math.max(8, W * 0.035) + 'px;bottom:44px;--w:124px">' + A.cascanueces('rojo') + '</div><div class="xm-casca" style="right:' + Math.max(8, W * 0.035) + 'px;bottom:44px;--w:124px;--d:-1.7s">' + A.cascanueces('verde') + '</div>'; }
+    es.style.height = total + 'px'; es.innerHTML = h;
+    pintarPino(es.querySelector('canvas'), W, H, m, { cx: cx, yB: yB, hwT: hwT, sl: sl }, luces);
+  }
+  function pintarPino(cv, W, H, m, g, luces){
+    if (!cv || !cv.getContext) return; var id = ++_pinta, lite = document.documentElement.classList.contains('lite');
+    var dpr = lite ? 1 : Math.min(window.devicePixelRatio || 1, m ? 2 : 1.5), CH = H + 80;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(CH * dpr); cv.style.width = W + 'px'; cv.style.height = CH + 'px';
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.lineCap = 'round';
+    var s = 20261224; function rnd(){ s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }
+    var cx = g.cx, sc = m ? 0.78 : 1;
+    function hw(y){ return g.hwT + g.sl * Math.min(y, g.yB); }
+    // ramita: se dibuja una vez por tono y después se estampa miles de veces
+    var PAL = [['#03110b', '#04160f', '#061e14', '#08281a'], ['#071f14', '#0a3120', '#0d3c27', '#11482f'], ['#0c3423', '#125236', '#176142', '#1f744f'], ['#13503a', '#207a55', '#2f8d65', '#52a580']];
+    function ramita(pal){ var k = dpr, sp = document.createElement('canvas'); sp.width = Math.round(190 * k); sp.height = Math.round(110 * k); var q = sp.getContext('2d'); q.setTransform(k, 0, 0, k, 10 * k, 55 * k); q.lineCap = 'round';
+      var seg = [[], [], []], ram = [], x, sd, n, d, a, l, nl, i2;
+      function ag(x0, y0, an, ln){ var ci = Math.floor(rnd() * 3); seg[ci].push(x0, y0, x0 + Math.cos(an) * ln, y0 + Math.sin(an) * ln); }
+      for (x = 14; x < 140; x += 16) for (sd = -1; sd <= 1; sd += 2) { a = sd * (0.5 + rnd() * 0.22); l = (160 - x) * 0.42 + 8; n = Math.floor(l / 2.4);
+        for (i2 = 1; i2 <= n; i2++) { d = i2 * 2.4; nl = (4.5 + rnd() * 5) * (1 - 0.3 * i2 / n); ag(x + Math.cos(a) * d, Math.sin(a) * d, a + 0.6 + rnd() * 0.35, nl); ag(x + Math.cos(a) * d, Math.sin(a) * d, a - 0.6 - rnd() * 0.35, nl); }
+        ram.push(x, 0, x + Math.cos(a) * l, Math.sin(a) * l); }
+      for (x = 2; x < 160; x += 2.2) { nl = (7.5 + rnd() * 6) * (1 - 0.35 * x / 160); ag(x, 0, 0.55 + rnd() * 0.4, nl); ag(x, 0, -0.55 - rnd() * 0.4, nl); }
+      q.strokeStyle = pal[0]; q.lineWidth = 1.3; q.beginPath(); q.moveTo(0, 0); q.lineTo(160, 0); for (i2 = 0; i2 < ram.length; i2 += 4) { q.moveTo(ram[i2], ram[i2 + 1]); q.lineTo(ram[i2 + 2], ram[i2 + 3]); } q.stroke();
+      for (var ci = 0; ci < 3; ci++) { q.strokeStyle = pal[ci + 1]; q.lineWidth = 1.15; q.beginPath(); var sg = seg[ci]; for (i2 = 0; i2 < sg.length; i2 += 4) { q.moveTo(sg[i2], sg[i2 + 1]); q.lineTo(sg[i2 + 2], sg[i2 + 3]); } q.stroke(); }
+      return sp; }
+    var SP = [ramita(PAL[0]), ramita(PAL[1]), ramita(PAL[2]), ramita(PAL[3])];
+    function sello(x, y, an, largo, niv){ var e = largo / 160, co = Math.cos(an) * e, si = Math.sin(an) * e, fl = rnd() < 0.5 ? -1 : 1;
+      c.setTransform(dpr * co, dpr * si, -dpr * si * fl, dpr * co * fl, dpr * x, dpr * y); c.drawImage(SP[niv], -10, -55, 190, 110); }
+    // sombra del interior, para que entre rama y rama no se vea el cielo
+    c.save(); c.shadowColor = '#04160f'; c.shadowBlur = 40; c.fillStyle = '#04160f'; c.beginPath(); c.moveTo(cx - hw(-30) * 0.9, -30);
+    for (var y = -30; y <= g.yB + 30; y += 30) c.lineTo(cx + hw(y) * 0.96 + (m ? 40 : 90), y);
+    c.lineTo(cx + hw(g.yB) * 0.9, g.yB + 120); c.lineTo(cx - hw(g.yB) * 0.9, g.yB + 120);
+    for (y = g.yB + 30; y >= -30; y -= 30) c.lineTo(cx - hw(y) * 0.96 - (m ? 40 : 90), y);
+    c.closePath(); c.fill(); c.restore();
+    // ramas: de abajo hacia arriba, cada fila tapa el arranque de la de abajo
+    var R = [], fy = (m ? 40 : 46) * (lite ? 1.3 : 1), fx = (m ? 50 : 66) * (lite ? 1.3 : 1), fila = 0;
+    for (var by = g.yB; by > -230 * sc; by -= fy, fila++) { var ancho = hw(by), fl2 = [];
+      for (var bx = -ancho + (fila % 2 ? fx * 0.5 : 0); bx <= ancho; bx += fx) { var x0 = cx + bx + (rnd() - 0.5) * fx * 0.6, u = Math.max(-1, Math.min(1, (x0 - cx) / ancho));
+        if (x0 < -260 || x0 > W + 260) { rnd(); rnd(); continue; }
+        fl2.push({ x: x0, y: by + (rnd() - 0.5) * fy * 0.6, a: u * 1.12 + (rnd() - 0.5) * 0.22, L: (150 + rnd() * 75) * sc * (1 + 0.42 * Math.abs(u)) * (fila < 2 ? 0.62 + rnd() * 0.5 : 1), u: u }); }   // las dos filas de abajo, desparejas
+      fl2.sort(function(p, q2){ return Math.abs(q2.u) - Math.abs(p.u); });   // las del borde primero: las del frente quedan encima
+      for (var k = 0; k < fl2.length; k++) R.push(fl2[k]); }
+    function rama(b){ var dx = Math.sin(b.a), dy = Math.cos(b.a), x1 = b.x + dx * b.L, y1 = b.y + dy * b.L, qx = (b.x + x1) / 2 + dx * b.L * 0.1, qy = (b.y + y1) / 2 - b.L * 0.13;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.strokeStyle = 'rgba(2,10,7,.26)'; c.lineWidth = b.L * 0.5; c.beginPath(); c.moveTo(b.x, b.y + 18); c.quadraticCurveTo(qx, qy + 22, x1, y1 + 14); c.stroke();
+      var n = Math.max(3, Math.round(b.L / (33 * sc)));
+      for (var q = 0; q <= n; q++) { var t = q / n, it = 1 - t, px = it * it * b.x + 2 * it * t * qx + t * t * x1, py = it * it * b.y + 2 * it * t * qy + t * t * y1;
+        var th = Math.atan2(2 * it * (qy - b.y) + 2 * t * (y1 - qy), 2 * it * (qx - b.x) + 2 * t * (x1 - qx));
+        for (var sd = -1; sd <= 1; sd += 2) { var lum = 0.12 + 0.62 * t + rnd() * 0.2 - 0.1 * Math.abs(b.u) + (sd * b.u < 0 ? 0.05 : 0) + (b.u < 0 ? 0.04 : 0);
+          sello(px, py, th + sd * (0.48 + rnd() * 0.3) * (1 - 0.4 * t), (150 - 50 * t) * sc * (0.85 + rnd() * 0.3), lum < 0.34 ? 0 : lum < 0.58 ? 1 : lum < 0.84 ? 2 : 3); } }
+      sello(x1 - dx * 30 * sc, y1 - dy * 30 * sc, Math.atan2(y1 - qy, x1 - qx), 128 * sc, rnd() < 0.4 ? 3 : 2); }
+    var i = 0, T0 = Date.now();
+    function fin(){ c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // el resplandor de cada luz sobre las ramas
+      c.globalCompositeOperation = 'screen';
+      for (var l2 = 0; l2 < luces.length; l2++) { var lz = luces[l2], rr = (m ? 40 : 48), gr = c.createRadialGradient(lz[0], lz[1], 0, lz[0], lz[1], rr);
+        gr.addColorStop(0, hexA(lz[2], 0.36)); gr.addColorStop(0.35, hexA(lz[2], 0.13)); gr.addColorStop(1, hexA(lz[2], 0));
+        c.fillStyle = gr; c.fillRect(lz[0] - rr, lz[1] - rr, rr * 2, rr * 2); }
+      c.globalCompositeOperation = 'source-over'; cv.setAttribute('data-listo', '1'); try { window.__xmPinoMs = Date.now() - T0; } catch (e) {} }
+    function paso(){ if (id !== _pinta || !document.body.contains(cv)) return; var t0 = Date.now();
+      while (i < R.length && Date.now() - t0 < 14) rama(R[i++]);
+      if (i < R.length) { if (window.requestAnimationFrame) requestAnimationFrame(paso); else setTimeout(paso, 16); } else fin(); }
+    paso();
+  }
+  function hexA(h, a){ var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // tira arriba de las listas de las otras pestañas: lleva al árbol
   function tira(){ var lc = $('listContainer'), t = $('xmTira');
     var va = !enInicio() && !enTab(SLUG) && lc && lc.parentNode && lc.offsetParent !== null && seleccion().length > 0;
@@ -312,7 +466,7 @@
       t.innerHTML = '<span class="xm-duende" style="--w:74px;--d:-1s">' + A.duende('rojo') + '</span><span class="tx"><b>Ofertas de Navidad</b><i data-xmcd="1"></i></span><span class="ir">Ver el árbol <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>';
       t.onclick = irNavidad; }
     if (t.nextElementSibling !== lc) { lc.parentNode.insertBefore(t, lc); tic(); } }
-  function ocultarEscena(){ var es = $('xmEscena'); if (es && es.style.display !== 'none') es.style.display = 'none'; var cab = $('xmListaCab'); if (cab && cab.style.display !== 'none') cab.style.display = 'none'; }
+  function ocultarEscena(){ var es = $('xmEscena'); if (es && es.style.display !== 'none') es.style.display = 'none'; var cab = $('xmListaCab'); if (cab && cab.style.display !== 'none') cab.style.display = 'none'; var sl = $('xmArbolSel'); if (sl && sl.style.display !== 'none') sl.style.display = 'none'; }
 
   // ── ficha rápida ────────────────────────────────────────────────────────────────────────────
   function itemDe(id){ var s = seleccion(); for (var i = 0; i < s.length; i++) { if (s[i].id === Number(id)) return s[i]; } return null; }
@@ -335,7 +489,6 @@
       if (t === v || (t.className && String(t.className).indexOf('xm-fi-x') >= 0)) { cerrarFicha(); return; }
       var dq = t.getAttribute && t.getAttribute('data-q'); if (dq) { q = Math.min(max, Math.max(1, q + parseInt(dq, 10))); var s = $('xmFiQ'); if (s) s.textContent = q; } });
     $('xmFiAdd').onclick = function(){
-      if (DEMO) { try { showToast('Vista previa: todavía no hay ofertas de Navidad cargadas'); } catch (e) {} return; }
       try { if (typeof cstate === 'undefined' || typeof addCart !== 'function') return; var st = cstate[it.id] || {}; st.qty = q; cstate[it.id] = st; addCart(it.id); } catch (e) {}
       cerrarFicha(); };
     $('xmFiVer').onclick = function(){ cerrarFicha(); try { if (!enTab(SLUG)) irNavidad(); setTimeout(function(){ try { if (typeof scrollToProduct === 'function') scrollToProduct(it.id); } catch (e) {} }, enTab(SLUG) ? 60 : 700); } catch (e) {} };
@@ -345,9 +498,22 @@
   document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape') cerrarFicha(); });
 
   // ── tarjetas del catálogo que están en oferta de Navidad ────────────────────────────────────
+  function decorar(card){ card.setAttribute('data-xm', '1'); if (card.querySelector('.xm-cd')) return;
+    var d = document.createElement('span'); d.className = 'xm-cd'; d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = '<i class="xm-cd-nieve"></i><span class="xm-cd-acebo">' + A.acebo() + '</span><span class="xm-cd-mono">' + A.mono('#f2b93b') + '</span><b class="xm-cd-cinta">Oferta de Navidad</b>';
+    card.appendChild(d); }
+  function sinDecorar(card){ card.removeAttribute('data-xm'); var d = card.querySelector('.xm-cd'); if (d) card.removeChild(d); }
   function marcar(){ try { var lc = $('listContainer'); if (!lc) return; var mapa = {}, s = seleccion(), i; for (i = 0; i < s.length; i++) mapa[s[i].id] = 1;
     var cs = lc.querySelectorAll('.card:not([data-xmv="' + firma.length + '"])');
-    for (i = 0; i < cs.length; i++) { var mm = (cs[i].id || '').match(/card_(\d+)/); cs[i].setAttribute('data-xmv', firma.length); if (mm && mapa[Number(mm[1])] && !DEMO) cs[i].setAttribute('data-xm', '1'); else cs[i].removeAttribute('data-xm'); } } catch (e) {} }
+    for (i = 0; i < cs.length; i++) { var mm = (cs[i].id || '').match(/card_(\d+)/); cs[i].setAttribute('data-xmv', firma.length); if (mm && mapa[Number(mm[1])]) decorar(cs[i]); else sinDecorar(cs[i]); } } catch (e) {} }
+
+  // las tarjetas se redibujan seguido (filtros, ofertas que llegan): se decoran en el momento, sin esperar la pasada
+  var _obs = null, _obsT = 0;
+  function vigilar(si){ try { var lc = $('listContainer');
+    if (!si || !lc || typeof MutationObserver === 'undefined') { if (_obs) { _obs.disconnect(); _obs = null; } return; }
+    if (_obs && _obs.__lc === lc) return; if (_obs) _obs.disconnect();
+    _obs = new MutationObserver(function(){ if (_obsT) return; _obsT = setTimeout(function(){ _obsT = 0; if (on) marcar(); }, 0); });
+    _obs.__lc = lc; _obs.observe(lc, { childList: true, subtree: true }); } catch (e) {} }
 
   // ── aviso de vista previa ───────────────────────────────────────────────────────────────────
   function avisoPrevia(){ if (!previa() || $('xmPrevia') || window.__xmPreviaCerrada) return; var c = camp(), viva = c && c.activa !== false && !DEMO;
@@ -362,11 +528,12 @@
   function apagar(){ try {
     recordar(false); document.documentElement.classList.remove('xm-pre');
     document.documentElement.classList.remove('xm'); document.body.removeAttribute('data-xmtab'); document.body.removeAttribute('data-xmdemo');
-    var ids = ['xmLuces', 'xmColgantes', 'xmCielo', 'xmPortada', 'xmGorroLogo', 'xmKicker', 'xmPromo', 'xmEscena', 'xmListaCab', 'xmFicha', 'xmPrevia', 'xmTira'];
+    var ids = ['xmLuces', 'xmColgantes', 'xmCielo', 'xmPortada', 'xmGorroLogo', 'xmKicker', 'xmPromo', 'xmEscena', 'xmListaCab', 'xmFicha', 'xmPrevia', 'xmTira', 'xmArbolSel'];
     for (var i = 0; i < ids.length; i++) { var e = $(ids[i]); if (e && e.parentNode) e.parentNode.removeChild(e); }
+    tabsSinColores(); carro(false); vigilar(false);
     var t = document.querySelector('.tabs .tab.xmTab'); if (t) { t.classList.remove('xmTab'); t.removeAttribute('style'); t.__xmf = ''; t.textContent = 'Navidad'; }
     var rn = document.querySelectorAll('.hb-rect[data-xmn]'); for (i = 0; i < rn.length; i++) { rn[i].removeAttribute('data-xmn'); var x = rn[i].querySelector('.xm-rn'); if (x) rn[i].removeChild(x); }
-    var cs = document.querySelectorAll('#listContainer .card[data-xmv]'); for (i = 0; i < cs.length; i++) { cs[i].removeAttribute('data-xmv'); cs[i].removeAttribute('data-xm'); }
+    var cs = document.querySelectorAll('#listContainer .card[data-xmv]'); for (i = 0; i < cs.length; i++) { cs[i].removeAttribute('data-xmv'); sinDecorar(cs[i]); }
     anchoLuces = 0; firmaEscena = ''; firmaPromo = ''; firma = '';
   } catch (e) {} }
   // terminó con el catálogo abierto: si el cliente estaba parado en la pestaña, vuelve al inicio
@@ -382,24 +549,30 @@
       recordar(true);
       luces(); cielo(); avisoPrevia();
       var t = tabNav(); if (!t) traerPestana();
+      tabsColores(); carro(true);
       var enNav = enTab(SLUG);
       document.body.setAttribute('data-xmtab', enNav ? '1' : '0');
       if (DEMO) document.body.setAttribute('data-xmdemo', '1'); else document.body.removeAttribute('data-xmdemo');
       if (enInicio() && $('homePage')) portada();
       if (enNav) escena(); else ocultarEscena();
       tira();
-      marcar();
+      marcar(); vigilar(true);
     } catch (e) { try { console.error('[navidad]', e); } catch (e2) {} }
   }
   // al cambiar de pestaña o al rearmar la barra se acomoda en el momento (sin esperar el repaso)
   try { if (typeof switchTab === 'function') { var _st = switchTab; switchTab = function(){ var r = _st.apply(this, arguments); try { if (on) asegurar(); } catch (e) {} return r; }; window.switchTab = switchTab; } } catch (e) {}
-  try { if (typeof buildTabs === 'function') { var _bt = buildTabs; buildTabs = function(){ var r = _bt.apply(this, arguments); try { if (on) tabNav(); } catch (e) {} return r; }; window.buildTabs = buildTabs; } } catch (e) {}
+  try { if (typeof buildTabs === 'function') { var _bt = buildTabs; buildTabs = function(){ var r = _bt.apply(this, arguments); try { if (on) { tabNav(); tabsColores(); } } catch (e) {} return r; }; window.buildTabs = buildTabs; } } catch (e) {}
   // en la pestaña Navidad se muestra solo lo que hay
   try { if (typeof getTabProds === 'function') { var _gtp = getTabProds; getTabProds = function(){ var r = _gtp.apply(this, arguments);
     try { if (on && enTab(SLUG) && r && r.filter) { var out = r.filter(function(p){ return (p.stock_actual || 0) > 0; }), ya = {}, i, hp;
       for (i = 0; i < out.length; i++) ya[out[i].id] = 1;
       for (i = HOY.length - 1; i >= 0; i--) { hp = prod(HOY[i].id); if (hp && !ya[hp.id]) { out.unshift(hp); ya[hp.id] = 1; } }      // las de hoy van primero
       return out; } } catch (e) {} return r; }; window.getTabProds = getTabProds; } } catch (e) {}
+  try { if (typeof _ordenArribaProd === 'function') { var _oa = _ordenArribaProd; _ordenArribaProd = function(p){
+    try { if (on && p && MAPA[Number(p.id)]) return MAPA[Number(p.id)]; } catch (e) {} return _oa.apply(this, arguments); }; window._ordenArribaProd = _ordenArribaProd; } } catch (e) {}
+  try { if (typeof addCart === 'function') { var _ac = addCart; addCart = function(id){
+    try { if (on && DEMO && DEMO_IDS[Number(id)]) { if (typeof showToast === 'function') showToast('Vista previa: este precio es de ejemplo, todavía no se puede pedir'); return; } } catch (e) {}
+    return _ac.apply(this, arguments); }; window.addCart = addCart; } } catch (e) {}
   var _rz = 0; window.addEventListener('resize', function(){ clearTimeout(_rz); _rz = setTimeout(function(){ if (on) asegurar(); }, 180); });
   setInterval(asegurar, 700); setInterval(tic, 1000); setTimeout(asegurar, 60);
   window.XM = { ficha: ficha, apagar: apagar, estado: function(){ return { on: on, demo: DEMO, lista: LIST.length, hoy: HOY.length, ini: INI, fin: FIN }; } };
