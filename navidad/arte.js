@@ -378,7 +378,44 @@
       + '<rect x="5" y="' + (y - 12) + '" width="90" height="18" rx="6" fill="' + c1 + '"' + ST + '/><rect x="41" y="' + (y - 12) + '" width="18" height="18" fill="' + c2 + '" stroke="' + T + '" stroke-width="2.4"/>'
       + lazo(50, y - 14, 0.46, c2, c2)); }
 
-  window.XM_ARTE = { vuelo: vuelo, reno: reno, duende: duende, cascanueces: cascanueces, bolita: bolita, destello: destello, copo: copo, acebo: acebo, gorro: gorro, baston: baston, mono: mono, estrella: estrella, rama: rama, adorno: adorno, regalo: regalo, cajita: cajita, lazo: lazo,
+  // ══ Cosas vistas DESDE ARRIBA para el "camino de regalos" (2026-12-06): regalos, galletas, piña, naranja, taza ═════════
+  function regaloT(c1, c2, pat, ancho, c3){ var w = ancho || 120, h = 120, c = 'xmRt' + (++_nc), d = '', i, k = c3 || '#ffffff';
+    if (pat === 'rayas') { for (i = -6; i < 16; i++) d += '<path d="M' + (i * 18) + ' -4 L' + (i * 18 - 70) + ' 124" stroke="' + k + '" stroke-width="7" opacity=".55"/>'; }
+    else if (pat === 'lunares') { for (i = 0; i < 40; i++) d += '<circle cx="' + (12 + (i % 8) * 20 + (Math.floor(i / 8) % 2) * 10) + '" cy="' + (14 + Math.floor(i / 8) * 22) + '" r="3.6" fill="' + k + '" opacity=".7"/>'; }
+    else if (pat === 'escoces') { for (i = 0; i < 9; i++) d += '<rect x="' + (8 + i * 26) + '" y="0" width="9" height="120" fill="' + k + '" opacity=".28"/><rect x="0" y="' + (8 + i * 26) + '" width="' + w + '" height="9" fill="' + k + '" opacity=".28"/><rect x="' + (20 + i * 26) + '" y="0" width="2.4" height="120" fill="' + T + '" opacity=".22"/><rect x="0" y="' + (20 + i * 26) + '" width="' + w + '" height="2.4" fill="' + T + '" opacity=".22"/>'; }
+    else if (pat === 'copos') { for (i = 0; i < 12; i++) { var x = 18 + (i % 4) * 34 + (Math.floor(i / 4) % 2) * 14, y = 20 + Math.floor(i / 4) * 38; d += '<path d="M' + x + ' ' + (y - 6) + ' V' + (y + 6) + ' M' + (x - 5.2) + ' ' + (y - 3) + ' L' + (x + 5.2) + ' ' + (y + 3) + ' M' + (x - 5.2) + ' ' + (y + 3) + ' L' + (x + 5.2) + ' ' + (y - 3) + '" stroke="' + k + '" stroke-width="2" stroke-linecap="round" opacity=".75"/>'; } }
+    return S('0 0 ' + w + ' ' + h, 'xm-rt-svg', '<defs><clipPath id="' + c + '"><rect x="4" y="4" width="' + (w - 8) + '" height="' + (h - 8) + '" rx="9"/></clipPath></defs>'
+      + '<rect x="4" y="4" width="' + (w - 8) + '" height="' + (h - 8) + '" rx="9" fill="' + c1 + '"/><g clip-path="url(#' + c + ')">' + d
+      + '<path d="M4 ' + (h - 22) + ' H' + (w - 4) + ' V' + (h - 4) + ' H4 Z" fill="' + T + '" opacity=".1"/></g>'
+      + '<rect x="4" y="4" width="' + (w - 8) + '" height="' + (h - 8) + '" rx="9" fill="none"' + ST + '/>'
+      + '<rect x="' + (w / 2 - 9) + '" y="4" width="18" height="' + (h - 8) + '" fill="' + c2 + '" stroke="' + T + '" stroke-width="2.4"/><rect x="4" y="51" width="' + (w - 8) + '" height="18" fill="' + c2 + '" stroke="' + T + '" stroke-width="2.4"/>'
+      + '<path d="M14 16 H' + (w * 0.36) + '" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".45"/>' + lazo(w / 2, 58, 0.62, c2, c2)); }
+  function galleta(){ var G = '#c07a3c', G2 = '#9a5c26';
+    return S('0 0 100 112', 'xm-ga-svg', '<path d="M50 5 C63 5 70 15 68 27 C67 31 66 33 64 35 L84 33 C95 33 96 50 85 51 L66 52 L66 68 L80 91 C85 101 71 108 65 99 L50 79 L35 99 C29 108 15 101 20 91 L34 68 L34 52 L15 51 C4 50 5 33 16 33 L36 35 C34 33 33 31 32 27 C30 15 37 5 50 5 Z" fill="' + G + '"' + ST + '/>'
+      + '<path d="M64 62 L78 88 C80 94 74 98 70 94 L58 76 Z" fill="' + G2 + '" opacity=".4"/>'
+      + '<circle cx="43" cy="21" r="2.6" fill="' + T + '"/><circle cx="57" cy="21" r="2.6" fill="' + T + '"/><path d="M42 28 Q50 35 58 28" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'
+      + '<circle cx="50" cy="47" r="4" fill="' + ROJO + '" stroke="' + T + '" stroke-width="1.8"/><circle cx="50" cy="61" r="4" fill="' + VERDE + '" stroke="' + T + '" stroke-width="1.8"/>'
+      + '<path d="M14 38 q4 5 0 10 M86 38 q-4 5 0 10 M24 88 q6 -1 9 4 M76 88 q-6 -1 -9 4" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>'); }
+  function galletaE(){ var P = [], Q = [], i, a, r;
+    for (i = 0; i < 10; i++) { a = (-90 + 36 * i) * Math.PI / 180; r = i % 2 ? 22 : 42; P.push(f1(50 + r * Math.cos(a)) + ',' + f1(52 + r * Math.sin(a))); r = i % 2 ? 15 : 30; Q.push(f1(50 + r * Math.cos(a)) + ',' + f1(52 + r * Math.sin(a))); }
+    return S('0 0 100 100', 'xm-ga-svg', '<polygon points="' + P.join(' ') + '" fill="' + T + '" stroke="' + T + '" stroke-width="13" stroke-linejoin="round"/><polygon points="' + P.join(' ') + '" fill="#c07a3c" stroke="#c07a3c" stroke-width="7.5" stroke-linejoin="round"/>'
+      + '<polygon points="' + Q.join(' ') + '" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-dasharray="1 0"/>'
+      + '<circle cx="50" cy="52" r="3.4" fill="' + ROJO + '"/><circle cx="41" cy="44" r="2.2" fill="' + ORO + '"/><circle cx="60" cy="46" r="2.2" fill="' + VERDE + '"/><circle cx="46" cy="63" r="2.2" fill="' + VERDE + '"/><circle cx="58" cy="61" r="2.2" fill="' + ORO + '"/>'); }
+  function pina(){ var d = '', i, j;
+    for (i = 0; i < 6; i++) for (j = 0; j < 4; j++) { var x = 14 + j * 14 + (i % 2) * 7, y = 22 + i * 13; if (x > 58) continue; d += '<path d="M' + (x - 8) + ' ' + y + ' Q' + x + ' ' + (y + 12) + ' ' + (x + 8) + ' ' + y + '" fill="none" stroke="' + MARRON2 + '" stroke-width="2.6" stroke-linecap="round"/>'; }
+    return S('0 0 70 104', 'xm-pi-svg', '<defs><clipPath id="xmPi' + (++_nc) + '"><path d="M35 8 C58 14 64 44 60 66 C57 86 46 98 35 98 C24 98 13 86 10 66 C6 44 12 14 35 8 Z"/></clipPath></defs>'
+      + '<path d="M35 8 C58 14 64 44 60 66 C57 86 46 98 35 98 C24 98 13 86 10 66 C6 44 12 14 35 8 Z" fill="' + MARRON + '"' + ST + '/><g clip-path="url(#xmPi' + _nc + ')">' + d + '<path d="M44 10 C62 22 64 60 54 92 L70 100 V0 Z" fill="' + MARRON2 + '" opacity=".35"/></g>'
+      + '<path d="M30 9 Q35 0 40 9 Z" fill="' + MARRON2 + '"' + ST + '/><path d="M18 24 q3 -5 8 -3 M40 20 q5 -3 8 1" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".9"/>'); }
+  function naranja(){ var d = '', i, a;
+    for (i = 0; i < 8; i++) { a = i * Math.PI / 4; d += '<path d="M50 50 L' + f1(50 + 31 * Math.cos(a)) + ' ' + f1(50 + 31 * Math.sin(a)) + '" stroke="#fff3d6" stroke-width="3" stroke-linecap="round"/>'; }
+    return S('0 0 100 100', 'xm-na-svg', '<circle cx="50" cy="50" r="44" fill="#f08a1d"' + ST + '/><circle cx="50" cy="50" r="35" fill="#ffc15c"/>' + d + '<circle cx="50" cy="50" r="5" fill="#fff3d6"/><path d="M22 34 Q28 20 42 15" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".55"/>'); }
+  function taza(){
+    return S('0 0 124 100', 'xm-tz-svg', '<path d="M86 34 H104 Q118 34 118 50 Q118 66 104 66 H86" fill="none" stroke="' + T + '" stroke-width="15" stroke-linecap="round"/><path d="M86 34 H104 Q118 34 118 50 Q118 66 104 66 H86" fill="none" stroke="' + ROJO + '" stroke-width="9" stroke-linecap="round"/>'
+      + '<circle cx="50" cy="50" r="44" fill="' + ROJO + '"' + ST + '/><circle cx="50" cy="50" r="34" fill="#6b3d1e" stroke="' + T + '" stroke-width="2.4"/><path d="M26 44 Q34 30 50 26" fill="none" stroke="#8a5632" stroke-width="5" stroke-linecap="round"/>'
+      + '<rect x="34" y="38" width="15" height="13" rx="4" transform="rotate(-14 41 44)" fill="' + CREMA + '" stroke="' + T + '" stroke-width="2"/><rect x="52" y="48" width="15" height="13" rx="4" transform="rotate(18 59 54)" fill="' + CREMA + '" stroke="' + T + '" stroke-width="2"/><rect x="40" y="58" width="13" height="12" rx="4" transform="rotate(8 46 64)" fill="#ffd9de" stroke="' + T + '" stroke-width="2"/>'
+      + '<path d="M14 30 Q22 14 38 9" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".5"/>'); }
+
+  window.XM_ARTE = { vuelo: vuelo, reno: reno, duende: duende, cascanueces: cascanueces, bolita: bolita, destello: destello, copo: copo, acebo: acebo, gorro: gorro, baston: baston, mono: mono, estrella: estrella, rama: rama, adorno: adorno, regalo: regalo, cajita: cajita, lazo: lazo, regaloT: regaloT, galleta: galleta, galletaE: galletaE, pina: pina, naranja: naranja, taza: taza,
     col: { T: T, ROJO: ROJO, ROJO2: ROJO2, VERDE: VERDE, VERDE2: VERDE2, ORO: ORO, ORO2: ORO2, BLANCO: BLANCO } };
 })();
 

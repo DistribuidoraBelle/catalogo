@@ -388,6 +388,30 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     dentro de `.xm-rgw`). Todo lo anterior (`escena4`, `TEMAS`, `ESTILOS`, `pintarPino`, `navidad/fondos/`, `navidad/frascos/`, las
     bolitas `.xm-b3` y regalos `.xm-g3`) quedó en el archivo SIN USO: borrarlo cuando Ger apruebe este. Los links `/navidad/1/` …
     `/navidad/5/` abren todos el mismo árbol. Para volver a ver el primero: `git archive e3bc4b5 index.html navidad js`.
+  - **OPCIÓN 2 · "CAMINO DE REGALOS" (2026-12-06, pedida por Ger después del árbol dibujado, sin decir nada del árbol).** Textual: "haceme una
+    opción sin el árbol ni nada… un camino de regalos donde se van viendo cada perfume, poné la foto de la **botella sola**… visto
+    **desde arriba**: regalos, galletas de jengibre, perfumes… tocás la botella y se abre el modal; **afuera solo la botella, el precio
+    tachado y el real, el descuento, marca y nombre, nada más**… más que mesa sería el **piso abajo del árbol**… a medida que bajás con
+    el scroll te vas moviendo". Mandó de referencia una portada china de tienda (fondo verde oscuro, regalos y cosméticos vistos de
+    arriba, piñas, franja de nieve). Hecho: `escenaP` en `navidad.js` (clase `xm-cam`): piso verde con textura, ramas asomando arriba,
+    tarjeta roja del título, una **guirnalda de luces que baja en zigzag** (curvas calculadas, `.xm-cable` + `.xm-luzar`) y en cada
+    vuelta un perfume (`.xm-bt`: `.bo` = la foto recortada apoyada en el piso con sombra, sello dorado del descuento, y `.tg` = etiqueta
+    crema con marca, nombre, tachado y precio); alrededor, grupos de cosas vistas de arriba (`GRUPOS` + `decoT`: `A.regaloT` con papeles
+    liso / rayas / lunares / escocés / copos, `A.galleta`, `A.galletaE`, `A.pina`, `A.naranja`, `A.taza`, cascanueces acostado, gorro…)
+    y un montón de regalos al final. Movimiento: cada perfume y cada grupo entra al llegar a la pantalla (IntersectionObserver, clase
+    `xm-in`), y al bajar la capa de cositas sueltas (`.xm-capa2`) va un poco más rápido y la nieve (`.xm-capa3`) un poco más lento que
+    el piso (`parallax()`). Se dibujó en el estilo plano del sitio (regla de Ger: nada hiperrealista) aunque la referencia era una foto:
+    **falta saber si lo quiere así o fotográfico.** Cuál se ve: `arbolTipo()` = 2 → camino, cualquier otro → árbol dibujado; en la vista
+    previa hay un selector de dos botones (`#xmArbolSel`) y los links **`/navidad/1/`** (árbol) y **`/navidad/2/`** (camino); al aire,
+    `plantilla_textos.arbol` = 2.
+    **Fotos de las botellas:** `navidad/botellas/<id del producto>.webp` (recorte sin fondo); si no existe el archivo, la escena muestra
+    sola la foto del catálogo en una tarjeta crema (`.bo.foto`), así que funciona con cualquier producto de la rotación. **Las 9 que
+    hay son de prueba y NO son la botella sola:** salen de la foto del catálogo recortada con `rembg` (caja y frasco juntos; solo en
+    Momento y Asad Bourbon se pudo separar el frasco). La receta de Ger (Fragrantica: `fimgs.net/mdimg/perfume-thumbs/dark-375x500.<ID>.2x.avif`,
+    ya viene sin fondo; pasar a PNG con Chromium, recortar al borde, centrar por el cuerpo; nunca generar el frasco con IA) **no se pudo
+    usar en esa sesión: `fimgs.net` está bloqueado en el entorno "Default"**. El entorno **"catalogo"** de Ger sí lo tiene habilitado
+    (y también `elevenlabsusercontent.com`, Canva, Unsplash, Pixabay…): para bajar botellas hay que abrir la sesión en ese entorno.
+    Para la campaña real hace falta la botella de cada producto que pueda entrar en la rotación (buscar su número de Fragrantica uno por uno).
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
