@@ -190,8 +190,8 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (verificado). Se apaga sola cuando la campaña termina o se pausa (limpia todo y, si el cliente estaba en la pestaña, vuelve al inicio).
   - Base: `ofertas_campanias` slug `navidad` (id `9a69bcaa-217c-4bc0-89ba-2d49ea7d9748`), pestaña id 14 (`navidad`, orden -1), oferta
     `precio_unico` sin fecha de inicio y con fin el **25/12 00:00 AR** (a confirmar con Ger).
-  - De dónde salen los productos: `ofertas_campania_productos` (precio_unico + **orden**: 1 a 5 = bolitas del árbol, 6 a 10 = regalos al
-    pie; el resto va a la lista de abajo) y las **ofertas de cada día** = ofertas SUELTAS de un producto (sin campaña) con fechas y la
+  - De dónde salen los productos: `ofertas_campania_productos` (precio_unico + **orden**: 1 a 5 = bolitas del árbol, 6 a 9 = regalos al
+    pie (son 4 desde el 2026-12-06); el resto va a la lista de abajo) y las **ofertas de cada día** = ofertas SUELTAS de un producto (sin campaña) con fechas y la
     etiqueta con la palabra "Navidad" (ej. "OFERTA DE NAVIDAD"): van primero en el árbol y en el inicio, con cuenta regresiva.
     El precio que se ve es el que cobra el carrito (lo aplica el motor de ofertas de siempre; probado: campaña y oferta del día).
   - Qué dibuja: luces de colores bajo la barra de pestañas (`#xmLuces`), bolitas colgando en los márgenes de PC (`#xmColgantes`), nieve y
@@ -225,6 +225,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     **Tarjeta de producto en oferta rehecha:** marco de bastón de caramelo, nieve, panel de precios verde pino, precio en etiqueta crema
     ("Precio de Navidad" reemplaza por CSS el texto de `.pol`), botón Agregar rojo, sello dorado con el % (`.xm-cd-pct`, lo agrega `decorar`
     dentro de `.cright`). Los selectores repiten `#listContainer#listContainer` para ganarle al diseño "nuevo".
+  - **Cuarta tanda (2026-12-06, pedida por Ger):** **los regalos son 4** (no 5): `orden` 1 a 5 = bolitas, **6 a 9 = regalos** (en celular
+    quedan 2 y 2). Nombre y marca con protagonismo: nombre en **Playfair Display** 800 (se carga en `#xmCarga`), marca arriba en
+    mayúsculas espaciadas (`.mk` en bolitas y regalos; en la tarjeta se muestra `.nv-ren-marca` y se oculta `.cbrand-txt`), **precio
+    grande y el tachado chico** ("Antes $…"). Efectos: bolitas y regalos entran cuando aparecen en pantalla (`animar` con
+    IntersectionObserver: clase `xm-in` = entrada `xmCae` / `xmSalta`, y al terminar pasa a `xm-ya` = movimiento de siempre), bolitas con
+    halo y chispas y "campanazo" al pasar el mouse, regalos que pegan un saltito de a uno (`xmBrinco`) y se abren con luz y chispas.
+    **Carrito:** el arbolito suma un regalito al pie por cada producto distinto del pedido, hasta 5 (`carroSvg(n)` + `cuantos()`; el
+    dibujo de arriba va por la variable `--xm-carro`, el del menú de abajo se reemplaza; se actualiza al envolver `updateCartCount`).
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
