@@ -456,6 +456,18 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     Agregar no abre la postal, tocar la postal sí, y cierra con la cruz (`scratchpad/nav/postal.js`).
     **Pendiente: borrar la opción 1 y lo que no usa la 2 cuando Ger lo confirme, y poner `plantilla_textos.arbol = 2` en la campaña
     (hoy, sin ese dato, al aire saldría el árbol 1).**
+  - **Ajuste y FOTOS DE LA PROMO (2026-12-06, noche).** Ger aclaró: "cuando decía que no se vea la base, era la base del tronco, no la
+    base general" → los regalos van más arriba y **apoyados en un piso de nieve** (`.xm-piso`, por detrás de los regalos y por delante
+    del pie del tronco). Y pidió "armá las fotos de los productos que van a estar en promo": se recortaron las de **todos los que hoy
+    pueden entrar en la rotación** (303 según las reglas de `_navidad_candidatos`, consultado con un SELECT: N 109 · 3 117 · 2 41 ·
+    1 36). Quedaron **291 recortes** en `navidad/botellas/<id>.webp` (480 px de alto, ~10 MB en total; más 7 de los ejemplos).
+    Se revisaron TODAS a ojo en hojas de control: el método de `docs/herramientas/navidad-recortar-fotos.py` anda bien salvo con
+    cajas blancas o muy claras (se las come el fondo); para esas 103 dudosas (`iou` < 0,93 o vistas mal) se hizo una segunda variante
+    con la máscara de `rembg` endurecida (isnet + u2net, `rm > 90`, huecos rellenos) y se eligió una por una: 45 usan la segunda.
+    **Sin recorte (la página les pone la foto del catálogo en la tarjeta crema, que queda prolija):** 2041, 2152, 2204, 2367, 2373,
+    2380, 2403, 2421, 2474, 2482, 2546 (ninguno de los dos métodos las deja bien) y 2677 (su foto está en otro sitio, no se pudo bajar).
+    Son el producto entero (caja y frasco). **Si entra a la rotación un producto nuevo o cambia una foto, hay que recortarlo**
+    (o queda con la tarjeta crema). La lista de candidatos cambia con el stock y las categorías.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
