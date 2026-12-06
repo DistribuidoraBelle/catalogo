@@ -1005,7 +1005,7 @@
     window.addEventListener('scroll', function(){ if (!pend) { pend = true; (window.requestAnimationFrame || setTimeout)(paso); } }, { passive: true }); }
   function escenaP(es, items, m, W){
     var n = items.length, k = m ? 0.62 : Math.max(0.78, Math.min(1, W / 1440)), XP = m ? XP_M : XP_PC, ancho = Math.min(W, 1320), i, j, T = TEMAS[1];
-    var top0 = m ? 318 : 392, paso = m ? 300 : 312, Hf = top0 + Math.max(1, n) * paso + (m ? 40 : 60), pie = m ? 356 : 452, H = Hf + pie;
+    var top0 = m ? 318 : 392, paso = m ? 300 : 312, Hf = top0 + Math.max(1, n) * paso + (m ? 40 : 60), pie = m ? 330 : 410, H = Hf + pie;
     var BW = m ? 138 : Math.round(256 * k), BH = m ? 166 : Math.round(244 * k), TW = m ? Math.max(150, Math.min(196, Math.round(W - (W / 2 - 0.21 * ancho + BW / 2 + 8) - 8))) : Math.round(304 * Math.max(0.84, k));
     function cx(pp){ return W / 2 + (pp - 50) / 100 * ancho; }
     var P = [], h = '';
@@ -1031,7 +1031,7 @@
     // los regalos al pie, con volumen, a los lados del tronco
     var RG = T.rg, GP = m ? [[-138, 6, 118, 0], [92, 14, 108, 1], [-64, 50, 86, 2], [150, 60, 76, 5], [-20, 66, 82, 3], [40, 86, 72, 4], [-156, 96, 68, 4], [108, 110, 62, 0], [-92, 116, 60, 1], [2, 128, 58, 5], [56, 140, 50, 2], [-46, 146, 48, 0]]
       : [[-338, -10, 226, 0], [172, 0, 206, 1], [-176, 34, 156, 2], [344, 36, 156, 3], [-484, 62, 132, 4], [484, 78, 122, 5], [-66, 78, 130, 3], [62, 90, 116, 4], [-262, 104, 122, 5], [266, 112, 116, 0], [-4, 136, 96, 1], [-150, 146, 92, 1], [150, 152, 88, 2], [-392, 148, 86, 3], [400, 158, 82, 1], [-80, 174, 70, 5], [84, 180, 66, 0]];
-    h += '<div class="xm-regs" style="top:' + Math.round(Hf + (m ? 96 : 110)) + 'px">';
+    h += '<div class="xm-regs" style="top:' + Math.round(Hf + (m ? 58 : 62)) + 'px">';
     for (i = 0; i < GP.length; i++) { var gq = GP[i], rr = RG[gq[3] % RG.length]; h += '<div class="xm-rg2" style="left:' + gq[0] + 'px;top:' + gq[1] + 'px;--w:' + gq[2] + 'px;z-index:' + (10 + Math.round(gq[1] + gq[2] * 0.9)) + '">' + A.regalito(rr[0], rr[1], rr[2], gq[0] > 0 ? -1 : 1, rr[3]) + '</div>'; }
     h += '</div>';
     // cartel colgado
@@ -1039,7 +1039,10 @@
       + '<div class="tj"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2><b class="dia">Ofertas diferentes todos los días</b>'
       + '<p>Bajá por el árbol siguiendo el espumillón y tocá un perfume para verlo. <span data-xmcd="1"></span></p></div></div>';
     for (i = 0; i < n; i++) h += btHTML(items[i], i, P[i][0], P[i][1], m ? (i % 2 === 1) : XP[i % 9] > 50);
-    h += '<svg class="xm-piso" style="height:' + (m ? 80 : 110) + 'px" viewBox="0 0 1440 110" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110 V44 Q200 6 480 34 Q720 60 960 30 Q1220 0 1440 38 V110 Z" fill="#e4f1ea"/><path d="M0 110 V70 Q260 36 560 62 Q800 84 1040 58 Q1260 36 1440 66 V110 Z" fill="var(--bg-body,#faf8f4)"/></svg>';
+    // el piso: nieve donde se apoyan los regalos y se clava el tronco (tapa el pie del tronco, no los regalos)
+    h += '<svg class="xm-piso" style="height:' + (m ? 206 : 244) + 'px" viewBox="0 0 1440 244" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="xmNv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4faf7"/><stop offset=".55" stop-color="#e3eeec"/><stop offset="1" stop-color="#eef3f0"/></linearGradient></defs>'
+      + '<path d="M0 244 V58 Q180 20 420 40 Q600 54 720 22 Q860 -6 1040 34 Q1260 70 1440 30 V244 Z" fill="#cfe0e2"/><path d="M0 244 V72 Q200 34 430 54 Q610 68 720 38 Q850 10 1030 48 Q1250 84 1440 46 V244 Z" fill="url(#xmNv)"/>'
+      + '<path d="M0 244 V196 Q260 164 560 188 Q800 208 1040 184 Q1260 164 1440 190 V244 Z" fill="var(--bg-body,#faf8f4)"/></svg>';
     es.style.height = Math.round(H) + 'px'; es.style.setProperty('--bw', BW + 'px'); es.style.setProperty('--bh', BH + 'px'); es.style.setProperty('--tw', TW + 'px'); es.innerHTML = h;
     // pintar el pino; cuando termina las ramas, encima van el espumillón y los adornos (así quedan con su sombra sobre el follaje)
     var camino = [[W / 2, m ? 262 : 300]].concat(P).concat([[cx(n % 2 ? (m ? 74 : 73) : (m ? 26 : 27)), Hf - (m ? 262 : 330)]]);
