@@ -34,6 +34,11 @@
   se borraron los 148 `.mp4` de `marketing/` (quedan en el historial: `git checkout aab14a0 -- <ruta>` los recupera).
   Solo quedaron los de `marketing/videos/vibras/` (serie en producción). Falta decidir dónde guardar los videos nuevos;
   mientras tanto, no sumar más `.mp4` al repo sin avisarle.
+  **2026-12-06, pedido de Ger: NADA de media de videos en el repo.** Se sacaron todos los `.mp4/.mp3/.wav/.png/.jpg/…` de
+  `marketing/videos/` (≈1 GB, incluidos los de `vibras/` y las series): quedan solo los archivos de texto (guiones, motores html/js/py,
+  json). `.gitignore` bloquea esas extensiones bajo `marketing/videos/`. Ger guarda los videos en su compu: se le mandan desde el scratchpad
+  (efímero) y NO se commitean. Para volver a renderizar una serie hay que regenerar/bajar de nuevo las imágenes y audios (o pedírselos a Ger).
+- **Palabras prohibidas en textos/voz:** "goloso/golosa" (Ger: "queda feo, es como decir trola"). Usar "dulce", "dulce y seductora", etc.
 
 ## Arquitectura
 - SPA **estática multi-archivo, ES5**, servida por GitHub Pages. PostgREST contra Supabase.

@@ -289,3 +289,9 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
 ### Vibras · escenas (regla de Ger, 2026-12-04)
 - Las escenas de vibra van SIEMPRE con **videos reales** de stock. Nada de fotos animadas (Ken Burns) ni imágenes/videos de IA en las escenas: Ger lo rechazó ("quiero que muestre videos reales, no IA y no fotos"). La IA queda solo para la transformación de la botella (Kling).
 - Fuentes: Mixkit (sin clave) y **Pixabay** (más variedad: palacios, oro, tesoros). Pixabay solo por API (`pixabay.com/api/videos/?key=…`); la web bloquea descargas automáticas. La clave es de Ger: no se guarda en el repo. Filtrar los resultados con tags "ai generated", "3d", "animation".
+
+## Palabras prohibidas (2026-12-06)
+- No usar "goloso/golosa" en textos ni en la voz (a Ger le suena mal). Usar "dulce", "dulce y seductora".
+
+## Media fuera del repo (2026-12-06)
+- Ni videos ni audios ni imágenes de los videos se suben al repo (Pages se pone lento). Se mandan a Ger y él los guarda.
