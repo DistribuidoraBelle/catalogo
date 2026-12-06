@@ -246,6 +246,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     perfume y osito adelante (`.xm-j4`, de `A.regalito` / `A.frasco` / `A.oso` al final de `arte.js`), los 4 regalos con producto
     partidos 2 y 2 a los lados del tronco (`.xm-r5`), viñeta y luces fuera de foco (`.xm-vin5` / `.xm-bok5`) y el cartel de terciopelo
     rojo con nieve (`.xm-t5`). Bolitas `.xm-b3` con la etiqueta colgando de un hilo. Selector con 4 botones; `plantilla_textos.arbol` = 2, 3 o 4.
+  - **Sexta tanda (2026-12-06): a Ger le gustó el árbol 4 ("De cerca")**; pidió la parte verde un poquito menos alta (H 790 en PC,
+    1234 en celular; las bolitas suben con `sube`) y arreglar dónde termina el follaje (se veía oscuro y cortado recto): el lienzo ahora
+    llega hasta donde llegan las ramas (`g.bajo`), la sombra del interior termina más arriba, hay un fleco de ramas claras en el borde
+    (`cl`) y la viñeta se desvanece abajo. **Tarjeta con varios precios:** si la tarjeta en oferta muestra los tres precios por cantidad
+    (pasa cuando la oferta no es de precio único, o con un cliente al que no le aplica), el precio grande se pisaba con el decant: el
+    precio grande y el cartel "Precio de Navidad" van SOLO en la caja única de la oferta (`.popt.lit[style*="grid-column"]`). En la
+    vista previa, si el catálogo vuelve a traer las ofertas y pisa los productos de ejemplo, se cargan de nuevo en el momento y se
+    redibujan las tarjetas (`pisado` / `reiny` en `sync`).
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
