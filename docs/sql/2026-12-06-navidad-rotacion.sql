@@ -7,11 +7,15 @@
 --   costo_ars si está cargado, si no (costo_ind + costo_log) × configuracion.cotizacion_usd.
 -- Qué se elige: dentro de cada categoría, primero lo que nunca se publicó en esta campaña y, de eso, el stock más parado
 --   (unidades × días sin venderse, contados desde la última venta o el último ingreso, con tope de 120 días).
---   Sin repetir marca en el mismo día si se puede. Quedan afuera kits, desodorantes, body splash, productos sin foto, sin costo,
---   con menos de 2 unidades, con otra oferta propia vigente, o donde el precio de oferta no queda por debajo del mayorista.
+--   Sin repetir marca en el mismo día si se puede. Los kits SÍ entran. Quedan afuera: lo que no es perfume (body splash, body mist,
+--   cremas, desodorantes sueltos), las marcas Tubbees y Swiss Arabian (Shirley May), productos sin foto, sin costo, con menos de
+--   2 unidades o con otra oferta propia vigente.
+-- Rebaja mínima (Ger): la oferta tiene que quedar al menos 20 % por debajo del precio de lista; si no, ese producto no se usa.
+--   La categoría N es la excepción: entra con cualquier rebaja. Sin tope de unidades por cliente.
 -- Todo es NUEVO y aparte: solo escribe en ofertas_campania_productos de la campaña 'navidad' (lo que ya lee y cobra el catálogo,
 --   el panel de ventas y el admin) y en navidad_rotacion (el registro). No toca productos, precios ni stock.
--- Dos llaves para que arranque: la campaña 'navidad' activa Y configuracion.navidad_rotacion = 'on'. Con cualquiera apagada no hace nada.
+-- Dos llaves: la campaña 'navidad' activa Y configuracion.navidad_rotacion = 'on' (queda en 'on': con activar la campaña alcanza).
+-- Con cualquiera apagada no hace nada.
 
 create table if not exists public.navidad_plan (
   orden        int primary key,
@@ -53,7 +57,7 @@ create policy staff_lee on public.navidad_plan     for select to authenticated u
 create policy staff_lee on public.navidad_rotacion for select to authenticated using ((select public.is_staff()));
 
 insert into public.configuracion (clave, valor)
-select 'navidad_rotacion', 'off' where not exists (select 1 from public.configuracion where clave = 'navidad_rotacion');
+select 'navidad_rotacion', 'on' where not exists (select 1 from public.configuracion where clave = 'navidad_rotacion');
 
 -- ── Candidatos de una categoría, del más conveniente al menos ─────────────────────────────────────────────────────────
 create or replace function public._navidad_candidatos(p_cat text, p_ganancia numeric, p_excluir bigint[], p_usados bigint[])
@@ -76,7 +80,9 @@ as $$
        and p.cat = p_cat
        and coalesce(p.stock_actual, 0) >= 2
        and p.imagen_url like 'http%'
-       and p.nombre !~* '(kit|set |desodorante|body|crema|locion|loción|splash|mist|mini|decant)'
+       and (p.nombre ~* 'kit' or p.nombre !~* '(body|splash|mist|crema|loci[oó]n|desodorante)')
+       and upper(coalesce(p.empresa, '')) not in ('TUBBEES', 'SWISS ARABIAN')
+       and p.nombre !~* '(tubbees|shirley may)'
        and not (p.id = any(coalesce(p_excluir, '{}')))
        and not exists (select 1 from ofertas o where o.producto_id = p.id and o.activa is not false
                           and (o.fecha_hasta is null or o.fecha_hasta > now()))
@@ -85,7 +91,8 @@ as $$
   select x.id, x.empresa, x.nombre, round(x.costo, 2), x.cotiz, x.precio, x.precio_min_ars::numeric, x.precio_may_ars::numeric,
          x.stock_actual, x.dias, x.veces
     from x
-   where x.precio < least(coalesce(nullif(x.precio_may_ars, 0), x.precio_min_ars), x.precio_min_ars)     -- tiene que ser una rebaja de verdad
+   where x.precio < x.precio_min_ars
+     and (p_cat = 'N' or x.precio <= x.precio_min_ars * 0.80)     -- rebaja mínima del 20 % sobre la lista, salvo categoría N
    order by x.veces asc, (x.stock_actual * least(x.dias, 120)) desc, x.stock_actual desc, x.id;
 $$;
 
@@ -189,14 +196,14 @@ begin
 end;
 $$;
 
--- ── Cada minuto: arma el día si falta y reemplaza lo que se agotó ──────────────────────────────────────────────────────
+-- ── Cada minuto: arma el día si falta, saca lo que se agotó y completa los lugares vacíos ─────────────────────────────
 create or replace function public.navidad_tick()
 returns jsonb
 language plpgsql security definer set search_path to 'public', 'priv', 'pg_temp'
 as $$
 declare
   v_camp uuid; v_activa boolean; v_hoy date := (now() at time zone 'America/Argentina/Buenos_Aires')::date;
-  r record; e record; v_cambios int := 0; v_txt text := ''; v_ids bigint[]; v_sale text;
+  r record; e record; pl record; v_cambios int := 0; v_txt text := ''; v_ids bigint[];
 begin
   if auth.uid() is not null and not public.is_admin() then raise exception 'Solo el administrador'; end if;
   select id, activa into v_camp, v_activa from ofertas_campanias where slug = 'navidad';
@@ -208,29 +215,36 @@ begin
     return navidad_rotar(false, 'cron');
   end if;
 
-  -- lo publicado que se quedó sin stock (o se desactivó): sale y entra otro de la misma categoría
+  -- 1) lo publicado que se quedó sin stock (o se desactivó) sale
   for r in
-    select nr.id, nr.orden, nr.producto_id, nr.cat, p.nombre
+    select nr.id, nr.producto_id, p.nombre
       from navidad_rotacion nr join productos_priv p on p.id = nr.producto_id
      where nr.hasta is null
        and (coalesce(p.stock_actual, 0) <= 0 or p.activo is false or coalesce(p.oculto, false))
      order by nr.orden
   loop
-    select coalesce(array_agg(producto_id), '{}') into v_ids from navidad_rotacion where fecha = v_hoy;
     update navidad_rotacion set hasta = now(), salio_por = 'agotado' where id = r.id;
     delete from ofertas_campania_productos where campania_id = v_camp and producto_id = r.producto_id;
-    v_sale := regexp_replace(r.nombre, '\s*\|.*$', '');
-    select * into e from _navidad_elegir(v_ids, '{}'::bigint[], r.orden) limit 1;
+    v_txt := v_txt || case when v_txt = '' then '' else ' · ' end || 'Se agotó ' || regexp_replace(r.nombre, '\s*\|.*$', '');
+    v_cambios := v_cambios + 1;
+  end loop;
+
+  -- 2) todo lugar del árbol que quedó vacío se completa con otro de su misma categoría
+  for pl in
+    select np.orden from navidad_plan np
+     where not exists (select 1 from navidad_rotacion nr where nr.hasta is null and nr.orden = np.orden)
+     order by np.orden
+  loop
+    select coalesce(array_agg(nr.producto_id), '{}') into v_ids from navidad_rotacion nr where nr.fecha = v_hoy;
+    select * into e from _navidad_elegir(v_ids, '{}'::bigint[], pl.orden) limit 1;
     if found then
       insert into ofertas_campania_productos (campania_id, producto_id, precio_unico, orden) values (v_camp, e.producto_id, e.precio, e.orden)
         on conflict (campania_id, producto_id) do update set precio_unico = excluded.precio_unico, orden = excluded.orden;
       insert into navidad_rotacion (fecha, orden, producto_id, cat, ganancia_pct, costo, cotiz, precio, precio_lista, precio_may, stock_al_entrar, dias_parado, motivo)
       values (v_hoy, e.orden, e.producto_id, e.cat, e.ganancia_pct, e.costo, e.cotiz, e.precio, e.precio_lista, e.precio_may, e.stock, e.dias_parado, 'reemplazo');
-      v_txt := v_txt || case when v_txt = '' then '' else ' · ' end || 'Se agotó ' || v_sale || ' → entró ' || regexp_replace(e.nombre, '\s*\|.*$', '') || ' $' || to_char(e.precio, 'FM999G999G999');
-    else
-      v_txt := v_txt || case when v_txt = '' then '' else ' · ' end || 'Se agotó ' || v_sale || ' y no quedó otro de categoría ' || r.cat || ' para reemplazarlo';
+      v_txt := v_txt || case when v_txt = '' then '' else ' · ' end || 'Entró ' || regexp_replace(e.nombre, '\s*\|.*$', '') || ' $' || to_char(e.precio, 'FM999G999G999');
+      v_cambios := v_cambios + 1;
     end if;
-    v_cambios := v_cambios + 1;
   end loop;
 
   if v_cambios > 0 then
@@ -239,7 +253,7 @@ begin
     exception when others then null;
     end;
   end if;
-  return jsonb_build_object('ok', true, 'reemplazos', v_cambios, 'detalle', v_txt);
+  return jsonb_build_object('ok', true, 'cambios', v_cambios, 'detalle', v_txt);
 end;
 $$;
 
@@ -251,7 +265,8 @@ revoke all on function public.navidad_rotar(boolean, text, boolean)             
 grant execute on function public.navidad_simular(int)                  to authenticated;
 grant execute on function public.navidad_rotar(boolean, text, boolean) to authenticated;
 
--- El reloj (queda programado pero no hace nada mientras la campaña esté pausada o la rotación en 'off'):
---   select cron.schedule('belle-navidad-tick', '* * * * *', $$select public.navidad_tick()$$);
--- Para prender:   update configuracion set valor = 'on' where clave = 'navidad_rotacion';   y activar la campaña 'navidad'.
+-- El reloj: no hace nada mientras la campaña esté pausada.
+select cron.unschedule('belle-navidad-tick') where exists (select 1 from cron.job where jobname = 'belle-navidad-tick');
+select cron.schedule('belle-navidad-tick', '* * * * *', $cron$select public.navidad_tick()$cron$);
 -- Para ver qué saldría sin guardar nada:   select public.navidad_simular(5);
+-- Para apagar la rotación sin pausar la campaña:   update configuracion set valor = 'off' where clave = 'navidad_rotacion';

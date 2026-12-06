@@ -308,10 +308,29 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     día: reescribe `ofertas_campania_productos` de la campaña, que es lo que ya cobran catálogo, ventas y admin) y `navidad_tick()` (cada
     minuto: arma el día si falta y reemplaza lo agotado; avisa al admin). Precio = costo de Reportes × (1 + ganancia), para arriba a
     $500. Dos llaves: campaña `navidad` activa **y** `configuracion.navidad_rotacion = 'on'`.
-    **ESTADO: el SQL está escrito pero NO aplicado** (Supabase pidió confirmación y no hubo respuesta); falta aplicarlo, programar el
-    reloj (`belle-navidad-tick`, cada minuto) y que Ger confirme: que "ganancia" es sobre el costo, si quiere tope de unidades por
-    cliente (hoy no existe) y si recategoriza antes. Las categorías: `recalcular_categorias()` (S ≥ 24 / 1 ≥ 12 / 2 ≥ 6 por mes) **no
-    está programada** y sus cortes quedaron altos para lo que se vende hoy; N es marca manual ("clavados") y no se toca sola.
+    **Reglas que confirmó Ger (2026-12-06, segunda vuelta):** la ganancia es sobre el costo (`costo_ind + costo_log`, el de Reportes) ·
+    **sin tope de unidades por cliente** ("si el revendedor se quiere llevar todo, con gusto") · **rebaja mínima del 20 % sobre la lista**:
+    si la oferta queda a menos de 20 %, ese producto no se usa, **salvo categoría N** (entra con cualquier rebaja) · **los kits SÍ entran**;
+    quedan afuera lo que no es perfume (body splash / mist, cremas, desodorantes sueltos) y las marcas **Tubbees y Swiss Arabian**
+    (Shirley May). La llave `navidad_rotacion` queda en `'on'`: con activar la campaña arranca todo (el reloj arma el día en menos de un
+    minuto). Falta que Ger diga **qué día se lanza** y elija el árbol.
+    **ESTADO: los SQL están escritos pero NO aplicados** (`2026-12-06-navidad-rotacion.sql` y `2026-12-06-categorias-reposicion.sql`):
+    Supabase le pide a Ger una confirmación y dos veces no llegó respuesta (no verla = no la está viendo en su pantalla). Para aplicar:
+    primero las tablas, después las funciones y el reloj `belle-navidad-tick`; después `select public.navidad_simular(5)`.
+  - **Categorías (S / 1 / 2 / 3 / N), criterio de Ger (2026-12-06):** **S es para siempre, no baja** ("el cliente ya compró para que llegue
+    ahí") · **no se baja un producto que no se vendió porque no había** (el proveedor no lo tenía; ej. Her Confession, que recién entró):
+    hay que mirar la reposición · N es marca manual (clavados). `docs/sql/2026-12-06-categorias-reposicion.sql` →
+    `categorias_recalcular(p_dry, p_origen)`: cuenta las ventas DESDE LA ÚLTIMA REPOSICIÓN (último ingreso que encontró el producto en
+    cero, en 90 días; sale de `movimientos_stock` tipo proveedor / entrada / ingreso_faltante y de `stock_historial`), ritmo = unidades
+    por 30 días con stock; con menos de 30 días desde que volvió, o sin stock, no se juzga; sube directo (S ≥ 5/mes y 8 u., 1 ≥ 2,5,
+    2 ≥ 1,2), **baja de a un escalón**, de 3 a N solo con 60 días con stock y cero ventas. Cada cambio queda en `categorias_historial`.
+    En seco da 86 cambios (1→2: 23 · 2→3: 51 · 2→1: 3 · 3→2: 6 · 3→N: 3; S y N sin cambios). `recalcular_categorias()` (la vieja, con
+    cortes 24 / 12 / 6 por mes) no la llamaba nadie; pasa a llamar a la nueva. **No reconstruir "días con stock" con los renglones `venta`
+    de `movimientos_stock`: su stock_antes / stock_despues no es confiable** (un tercio no coincide con el stock real).
+    Cambiar `cat` no mueve precios: `_productos_sync_precios` recalcula x10 / x3 / lista en cada update, y hoy los 695 ya coinciden.
+  - **Precio de lista = promedio entre `precio_ml` (Mercado Libre) y el x3** (`_productos_sync_precios`, redondeo a $100). Por eso los
+    Shirley May (ML $85.000, x3 $19.300) tenían lista $52.200. Ger pidió **ML $60.000 para todos los Shirley May** → lista $39.700
+    (pendiente de aplicar: `update productos_priv set precio_ml = 60000 where nombre ilike '%shirley may%'`, 21 productos).
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
