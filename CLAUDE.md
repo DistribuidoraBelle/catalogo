@@ -350,6 +350,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `integrado-animado.png` (animación 3D) e `integrado-real.png` (foto real, solo para comparar); guiones `prep.py` y `arma.js` (efímeros). **Falta:** que Ger apruebe el camino, versión vertical para el
     celular (otra imagen con sus huecos), imágenes en alta (la descarga a tamaño completo está denegada acá: que Ger las baje del flujo
     de ElevenLabs o habilite la descarga), y recién ahí pasarlo a la página y sacar los estilos viejos.
+  - **ESTILO DEFINIDO POR GER (2026-12-06): CARICATURA, como el resto del sitio.** Textual: "más caricaturesco, como el resto del
+    diseño web que hiciste, fijate el duendecito de la pestaña Árabes que dice ofertas Navidad, **me encanta ese estilo**, y como los
+    cascanueces". Y gritado: **"seguís mandando HIPERREALISMO, NO QUIERO ESO"** (le pareció realista hasta la ilustración pintada tipo
+    gouache y el render de animación 3D). **Regla: nada de foto, render 3D ni pintura con volumen; dibujo PLANO con trazo grueso azul
+    oscuro, formas simples, colores planos, personajes simpáticos (duendes, cascanueces), paleta crema / rojo / verde pino / dorado:
+    el estilo de `navidad/arte.js`.** Con la técnica de los huecos magenta salieron 3 opciones en ese estilo (pruebas en imagen,
+    `scratchpad/integ/car-*.png`, hechas con `prep2.py` + `arma2.js`: relleno crema liso y etiquetas con borde azul): **Duendes**
+    (5 duendes en las ramas sosteniendo un aro dorado cada uno + 4 cajas abiertas + cascanueces de guardia), **Tren** (5 casitas de
+    madera colgando + tren de juguete manejado por un duende con 4 vagones) y **Cascanueces** (5 coronas colgando + 4 cascanueces
+    sosteniendo un cartel + duende espiando). Falta que Ger elija; después: versión para celular, alta resolución (el generador tiene
+    ajuste de resolución, salieron en 1K) o redibujarlo en SVG para que se mueva como el duende, y pasarlo a la página.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
