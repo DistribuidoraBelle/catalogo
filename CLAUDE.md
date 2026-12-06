@@ -468,6 +468,23 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     2380, 2403, 2421, 2474, 2482, 2546 (ninguno de los dos métodos las deja bien) y 2677 (su foto está en otro sitio, no se pudo bajar).
     Son el producto entero (caja y frasco). **Si entra a la rotación un producto nuevo o cambia una foto, hay que recortarlo**
     (o queda con la tarjeta crema). La lista de candidatos cambia con el stock y las categorías.
+  - **QUEDA SOLO "BAJAR POR EL ÁRBOL" (2026-12-06, noche; Ger: "dejá ya como fijo bajar por el árbol, ese va a ser el definitivo").**
+    `escena()` llama siempre a `escenaP`. Se borró del código todo lo demás: el árbol dibujado (`escenaD`, `copaSVG`, `.xm-ad` / `.xm-rg`),
+    `escena4`, `pintarBase`, `ESTILOS`, los temas 2 a 5 de `TEMAS`, las bolitas `.xm-b3` y regalos `.xm-g3`, el selector (`#xmArbolSel`,
+    `arbolTipo`; `plantilla_textos.arbol` ya no se usa) y las carpetas `navidad/fondos/` y `navidad/frascos/` (`navidad.js` pasó de 158 a
+    ~100 KB). **Todo lo que dicen las tandas de arriba sobre esas cosas es historia.** Siguen en uso: `pintarPino`, `TEMAS[1]`, `cBola` y
+    los demás `c…`, `A.regalito`. En `navidad.css` quedaron los estilos viejos (`.xm-dib`, `.xm-real`…) sin uso: se pueden limpiar
+    después de la campaña. Los links `/navidad/1/` … `/navidad/5/` abren todos la misma pestaña.
+    **Adornos grandes a los costados (pedido de Ger: en PC "queda muy libre"; cascanueces, galletas de jengibre y "perfumitos de fotos
+    reales, hechos como dibujo para que no desentonen"):** `.xm-cg2` = dibujos colgados de un hilo dorado que se hamacan apenas
+    (`xmCuelga`), puestos por `cgPon` dentro de `escenaP`: en PC hasta tres por parada (al lado del perfume, en la otra punta y pegado a la
+    postal; se saltea el que choca con un producto, el cartel u otro colgante) y en el celular uno chico en cada hueco entre paradas. Tienen
+    prioridad sobre los adornos chicos pintados (`cgTapa` saltea el que quedaría debajo). Tipos: `A.cascanueces`, `A.galleta`,
+    `A.galletaE` y los **perfumitos**: `navidad/perfumitos/<id>.webp` (12, lista `PERF` con id y ancho), hechos con
+    `docs/herramientas/frasco-a-dibujo.py` (separa el frasco de la caja cuando no se tocan y lo pasa a dibujo: colores planos, líneas de
+    tinta y contorno grueso). De los 291 recortes, en 109 el frasco se separa solo.
+    Probado como si la campaña tuviera las 9 ofertas del día 1 (`scratchpad/nav/real.js`: se agregan a la respuesta del catálogo, no se
+    toca la base): se ven con su recorte, "Agregar" suma al carrito al precio de Navidad y la postal grande agrega con cantidad.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
@@ -483,9 +500,11 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     quedan afuera lo que no es perfume (body splash / mist, cremas, desodorantes sueltos) y las marcas **Tubbees y Swiss Arabian**
     (Shirley May). La llave `navidad_rotacion` queda en `'on'`: con activar la campaña arranca todo (el reloj arma el día en menos de un
     minuto). Falta que Ger diga **qué día se lanza** y elija el árbol.
-    **ESTADO: los SQL están escritos pero NO aplicados** (`2026-12-06-navidad-rotacion.sql` y `2026-12-06-categorias-reposicion.sql`):
-    Supabase le pide a Ger una confirmación y dos veces no llegó respuesta (no verla = no la está viendo en su pantalla). Para aplicar:
-    primero las tablas, después las funciones y el reloj `belle-navidad-tick`; después `select public.navidad_simular(5)`.
+    **ESTADO: APLICADO el 2026-12-06 (noche)**, con Ger mirando la confirmación de Supabase: `2026-12-06-navidad-rotacion.sql` (tablas,
+    funciones y el reloj `belle-navidad-tick`, cada minuto) y `2026-12-06-categorias-reposicion.sql`. `navidad_simular(3)` dio 9 ofertas
+    por día sin repetir, todas por debajo del mayorista. Con la campaña pausada `navidad_tick()` contesta "campaña pausada" y no hace nada.
+    **Para lanzar: activar la campaña `navidad` (panel → Ofertas, o `update ofertas_campanias set activa = true where slug = 'navidad'`);
+    en menos de un minuto el reloj arma las 9 ofertas del día y le avisa a Ger.** Ger la quiere lanzar cuando termine de revisar todo: avisa él.
   - **Categorías (S / 1 / 2 / 3 / N), criterio de Ger (2026-12-06):** **S es para siempre, no baja** ("el cliente ya compró para que llegue
     ahí") · **no se baja un producto que no se vendió porque no había** (el proveedor no lo tenía; ej. Her Confession, que recién entró):
     hay que mirar la reposición · N es marca manual (clavados). `docs/sql/2026-12-06-categorias-reposicion.sql` →
@@ -493,7 +512,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     cero, en 90 días; sale de `movimientos_stock` tipo proveedor / entrada / ingreso_faltante y de `stock_historial`), ritmo = unidades
     por 30 días con stock; con menos de 30 días desde que volvió, o sin stock, no se juzga; sube directo (S ≥ 5/mes y 8 u., 1 ≥ 2,5,
     2 ≥ 1,2), **baja de a un escalón**, de 3 a N solo con 60 días con stock y cero ventas. Cada cambio queda en `categorias_historial`.
-    **Aplicada el 2026-12-06** (con un UPDATE directo, la función todavía no está instalada): 86 cambios (1→2: 23 · 2→3: 51 · 2→1: 3 ·
+    **Aplicada el 2026-12-06** (con un UPDATE directo; la función se instaló después, el mismo día): 86 cambios (1→2: 23 · 2→3: 51 · 2→1: 3 ·
     3→2: 6 · 3→N: 3; S y N sin cambios). El antes y después de cada producto quedó en `docs/sql/2026-12-06-categorias-cambios.csv`. `recalcular_categorias()` (la vieja, con
     cortes 24 / 12 / 6 por mes) no la llamaba nadie; pasa a llamar a la nueva. **No reconstruir "días con stock" con los renglones `venta`
     de `movimientos_stock`: su stock_antes / stock_despues no es confiable** (un tercio no coincide con el stock real).

@@ -420,7 +420,7 @@
 })();
 
 /* ── El osito y los regalitos de adorno que van bajo el árbol: dibujo con volumen, sin contorno de tinta.
-   (Los frascos de perfume NO se dibujan: son fotos reales recortadas, en navidad/frascos/.) ── */
+   (Los perfumitos colgados del árbol son fotos reales pasadas a dibujo: navidad/perfumitos/.) ── */
 (function(){
   var A = window.XM_ARTE; if (!A) return; var n = 0;
   function id(){ return 'xmJ' + (++n); }
