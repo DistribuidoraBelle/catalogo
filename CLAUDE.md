@@ -215,6 +215,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   portada en el momento si el catálogo la saca. (4) `_rec = null`: antes `recordar(false)` no borraba `belle_xm_hasta`. Resultado
   medido: decoración a los 0,7 s (antes 3 s) para quien vuelve y 1,3 s (antes 4,4 s) la primera vez. Las tarjetas de categorías blancas
   del principio son del catálogo (arma la foto en un lienzo cuando llegan los productos).
+- **Navidad · RESPALDO para otros años (2026-12-06, pedido de Ger: "guardá esta campaña en el backup, así la usamos el año que viene"):**
+  `docs/campanias/navidad-2026/` (`README.md` = qué es, dónde está cada cosa y cómo relanzarla paso a paso; `base.sql` = pestaña, campaña,
+  oferta, reglas, llave y reloj, re-ejecutable, con `<<AÑO>>` para reemplazar) + marca de git **`navidad-2026`**. El código calcula el año
+  solo (`ANIO` en `navidad.js`: `NAVIDAD`, `ULTIMO` y el matasellos de la postal), así que el año que viene no hay que tocarlo. El 26/12 se
+  completa `resultados.md` con lo que vendió (aviso programado). **Fotos de perfil navideñas de Instagram:** 20 opciones en
+  `marketing/instagram/perfil-navidad/` (JPG + `veinte.html` y `variantes.py` para rehacerlas; usan la B exacta del logo, `B-logo.png`).
+  Ger rechazó la primera tanda de 4 (gorro / corona / bolita / luces): pidió 20 "mejores".
 - **Navidad 2026 — historia de cómo se armó** (2026-12-05 / 06): temática navideña de TODO el
   catálogo + pestaña con el árbol de ofertas. Vive aparte, en `navidad/` (`arte.js` = dibujos vectoriales: trineo con Papá Noel y 3 renos,
   duendes, cascanueces, bolitas, gorro, acebo, bastón, moño, estrella, rama; `navidad.js` = lógica; `navidad.css` = estilos). Prefijo

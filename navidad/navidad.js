@@ -12,7 +12,9 @@
 (function(){
   if (window.__XM_CARGADO) return; window.__XM_CARGADO = 1;
   var A = window.XM_ARTE; if (!A) return;
-  var SLUG = 'navidad', NAVIDAD = new Date('2026-12-25T00:00:00-03:00').getTime();
+  // el año sale solo (hora de Argentina): la misma campaña sirve para cualquier diciembre sin tocar el código
+  var ANIO = new Date(Date.now() - 3 * 36e5).getUTCFullYear();
+  var SLUG = 'navidad', NAVIDAD = Date.UTC(ANIO, 11, 25, 3);   // 25/12 00:00 de Argentina
   var on = false, fue = false, firma = '', LIST = [], HOY = [], INI = 0, FIN = 0, DEMO = false, ultimoRepaso = 0, refProds = null, nProds = 0;
   var anchoLuces = 0, firmaEscena = '', firmaPromo = '', MAPA = {}, DEMO_IDS = {}, DEMO_FIJO = false;
 
@@ -209,7 +211,7 @@
   }
 
   // ── cada día ofertas nuevas: cuándo cambian (00:00 de Argentina, UTC-3 sin horario de verano) y el calendario hasta Navidad ──
-  var DIA = 864e5, AR = 3 * 36e5, ULTIMO = Date.UTC(2026, 11, 25);   // el 25 es el último día con ofertas (la campaña cierra el 26 a las 00:00)
+  var DIA = 864e5, AR = 3 * 36e5, ULTIMO = Date.UTC(ANIO, 11, 25);   // el 25 es el último día con ofertas (la campaña cierra el 26 a las 00:00)
   function hoyAR(){ return Math.floor((Date.now() - AR) / DIA) * DIA; }               // medianoche de hoy (en "días UTC" de Argentina)
   function finDelDia(){ return hoyAR() + DIA + AR; }
   var DSEM = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
@@ -575,7 +577,7 @@
     for (var i = 0; i < o.length; i++) { o[i][0] = o[i][0].charAt(0).toUpperCase() + o[i][0].slice(1).toLowerCase(); o[i][1] = o[i][1].replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, ''); }
     return o; }
   var SELLO = '<svg viewBox="0 0 44 52" aria-hidden="true"><rect x="3" y="3" width="38" height="46" rx="2" fill="#b3121f"/><rect x="5.5" y="5.5" width="33" height="41" rx="1" fill="none" stroke="#f0c04a" stroke-width=".9"/><path d="M22 13 L30 24 H26 L33 34 H27 L35 43 H9 L17 34 H11 L18 24 H14 Z" fill="#0f6b43" stroke="#fff6d2" stroke-width="1.3" stroke-linejoin="round"/><path d="M22 6.4 l1.5 3.1 3.4.5-2.5 2.4.6 3.4-3-1.6-3 1.6.6-3.4-2.5-2.4 3.4-.5z" fill="#f0c04a"/></svg>';
-  var MATA = '<svg viewBox="0 0 96 44" aria-hidden="true"><circle cx="22" cy="22" r="18.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="22" cy="22" r="13" fill="none" stroke="currentColor" stroke-width="1"/><text x="22" y="20.4" text-anchor="middle" font-size="6" font-weight="700" fill="currentColor" font-family="Georgia,serif">NAVIDAD</text><text x="22" y="28.4" text-anchor="middle" font-size="6.4" font-weight="700" fill="currentColor" font-family="Georgia,serif">2026</text><path d="M44 10 q6 -5 12 0 t12 0 t12 0 t12 0 M44 18 q6 -5 12 0 t12 0 t12 0 t12 0 M44 26 q6 -5 12 0 t12 0 t12 0 t12 0 M44 34 q6 -5 12 0 t12 0 t12 0 t12 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  var MATA = '<svg viewBox="0 0 96 44" aria-hidden="true"><circle cx="22" cy="22" r="18.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="22" cy="22" r="13" fill="none" stroke="currentColor" stroke-width="1"/><text x="22" y="20.4" text-anchor="middle" font-size="6" font-weight="700" fill="currentColor" font-family="Georgia,serif">NAVIDAD</text><text x="22" y="28.4" text-anchor="middle" font-size="6.4" font-weight="700" fill="currentColor" font-family="Georgia,serif">' + ANIO + '</text><path d="M44 10 q6 -5 12 0 t12 0 t12 0 t12 0 M44 18 q6 -5 12 0 t12 0 t12 0 t12 0 M44 26 q6 -5 12 0 t12 0 t12 0 t12 0 M44 34 q6 -5 12 0 t12 0 t12 0 t12 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
   // cada perfume: la foto recortada + una postal navideña con marca, nombre, EDP / ml / género, precios y el botón para sumarlo.
   // Tocar la postal o la foto abre la postal grande (ficha) con todo; el botón "Agregar" lo suma derecho.
   function btHTML(it, i, x, y, der){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora), dt = datosDe(p, n), ac = acordesDe(p, 3), j, hd = '', ha = '';
