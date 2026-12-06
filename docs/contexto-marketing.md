@@ -295,3 +295,6 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
 
 ## Media fuera del repo (2026-12-06)
 - Ni videos ni audios ni imágenes de los videos se suben al repo (Pages se pone lento). Se mandan a Ger y él los guarda.
+
+## Fotos de ocasiones según el público (2026-12-06)
+- En perfumes de MUJER las fotos de "ideal para" (día a día, oficina, eventos, noche, salidas) tienen que mostrar MUJERES; en los de hombre, hombres. Citas / verano pueden ser parejas. Ger lo marcó en la serie JPG partes 4 y 5 (salían hombres en oficina y día a día).
