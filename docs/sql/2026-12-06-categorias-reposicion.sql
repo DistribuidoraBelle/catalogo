@@ -9,6 +9,8 @@
 --   · Con menos de 30 días desde que volvió a entrar, o sin stock hoy: NO se juzga, queda como está.
 --   · Sube directo a lo que marque el ritmo: S = 5 o más por mes (y 8 unidades), 1 = 2,5 o más, 2 = 1,2 o más.
 --   · Baja de a UN escalón por vez (1→2, 2→3). De 3 a N solo con 60 días con stock y ninguna venta.
+--   · Un producto que cambió de categoría hace menos de 30 días no se vuelve a tocar (si no, cada corrida le bajaba otro escalón).
+--     Los 86 cambios del 2026-12-06 (hechos con un UPDATE directo) están cargados en categorias_historial con origen 'navidad-2026-12-06'.
 -- Solo perfumes de las pestañas Árabes e Internacionales. Cada cambio queda en categorias_historial (sirve de respaldo:
 --   para volver atrás, update productos_priv p set cat = h.cat_antes from categorias_historial h where h.producto_id = p.id and h.origen = '…').
 -- La función vieja recalcular_categorias() (cortes 24 / 12 / 6 por mes, sin mirar reposición) no la llamaba nadie: ahora llama a esta.
@@ -64,6 +66,8 @@ begin
     select r.*, case
         when r.cat in ('S', 'N') then r.cat                              -- S no baja nunca; N es manual
         when coalesce(r.st, 0) <= 0 or r.dias < 30 then r.cat            -- sin stock o recién repuesto: no se juzga
+        when exists (select 1 from categorias_historial h where h.producto_id = r.id
+                        and h.created_at > now() - interval '30 days') then r.cat   -- cambió hace menos de 30 días: se espera
         when r.obj = 'S' then 'S'
         when r.cat = '1' then (case when r.obj = '1' then '1' else '2' end)
         when r.cat = '2' then (case when r.obj = '1' then '1' when r.obj = '2' then '2' else '3' end)

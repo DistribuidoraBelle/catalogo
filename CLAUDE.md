@@ -518,7 +518,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `categorias_recalcular(p_dry, p_origen)`: cuenta las ventas DESDE LA ÚLTIMA REPOSICIÓN (último ingreso que encontró el producto en
     cero, en 90 días; sale de `movimientos_stock` tipo proveedor / entrada / ingreso_faltante y de `stock_historial`), ritmo = unidades
     por 30 días con stock; con menos de 30 días desde que volvió, o sin stock, no se juzga; sube directo (S ≥ 5/mes y 8 u., 1 ≥ 2,5,
-    2 ≥ 1,2), **baja de a un escalón**, de 3 a N solo con 60 días con stock y cero ventas. Cada cambio queda en `categorias_historial`.
+    2 ≥ 1,2), **baja de a un escalón**, de 3 a N solo con 60 días con stock y cero ventas. Cada cambio queda en `categorias_historial`. **Seguro (2026-12-06, noche):** un producto que cambió hace menos de 30 días no se vuelve a tocar; sin eso, correr la función de nuevo le bajaba OTRO escalón a los que ya habían bajado (y uno que estaba justo en el límite iba y volvía). Los 86 cambios de hoy están en el historial con origen `navidad-2026-12-06`.
     **Aplicada el 2026-12-06** (con un UPDATE directo; la función se instaló después, el mismo día): 86 cambios (1→2: 23 · 2→3: 51 · 2→1: 3 ·
     3→2: 6 · 3→N: 3; S y N sin cambios). El antes y después de cada producto quedó en `docs/sql/2026-12-06-categorias-cambios.csv`. `recalcular_categorias()` (la vieja, con
     cortes 24 / 12 / 6 por mes) no la llamaba nadie; pasa a llamar a la nueva. **No reconstruir "días con stock" con los renglones `venta`
