@@ -216,6 +216,15 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `plantilla_textos.arbol` de la campaña (`2` = realista; sin nada = 1). En la vista previa hay un selector arriba del árbol
     (`#xmArbolSel`) y también vale `?vista=navidad&arbol=2`. Link corto del árbol 2: **`distribuidorabelle.com/navidad/2/`** (`navidad/2/index.html`; abre derecho en la pestaña Navidad). **Los links a carpetas se pasan SIEMPRE con la barra final**: sin la barra GitHub Pages redirige y `sw.js` devolvía esa respuesta redirigida a una navegación → `ERR_FAILED` (le pasó a Ger con `/navidad/2` y con `/navidad?arbol=2`; `sw.js` ya contesta con la redirección, pero quien tenga el archivo viejo instalado falla la primera vez). **Falta que Ger elija**; cuando
     elija: `update ofertas_campanias set plantilla_textos = coalesce(plantilla_textos,'{}'::jsonb) || '{"arbol":2}'` (mirar antes el tipo de la columna).
+  - **Tercera tanda (2026-12-06):** **árbol 3 · "Dorado"** (`escena3`, clase `xm-real xm-oro`): el árbol ENTERO con estrella (mismo motor
+    `pintarPino`, modo `g.apex`: las ramas se achican hacia la punta; guirnaldas de perlas `g.guir`), fondo oscuro con luces fuera de foco
+    (`.xm-bok`), título a la izquierda de la punta en PC y arriba en el celular, bolitas en 1-2-2. Trae **bolitas nuevas** (`.xm-b3`: vidrio
+    esmerilado con el perfume adentro —`mix-blend-mode:multiply`—, tapa dorada con argolla, sello de descuento) y **regalos nuevos**
+    (`.xm-g3`: tapa con volumen, cinta y moño de raso `mono3()`, ventana con marco dorado y etiqueta de precio colgando). Los árboles 1 y 2
+    siguen con sus bolitas y regalos de antes. Links: `/navidad/2/` y `/navidad/3/`; selector con 3 botones; `plantilla_textos.arbol` = 2 o 3.
+    **Tarjeta de producto en oferta rehecha:** marco de bastón de caramelo, nieve, panel de precios verde pino, precio en etiqueta crema
+    ("Precio de Navidad" reemplaza por CSS el texto de `.pol`), botón Agregar rojo, sello dorado con el % (`.xm-cd-pct`, lo agrega `decorar`
+    dentro de `.cright`). Los selectores repiten `#listContainer#listContainer` para ganarle al diseño "nuevo".
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`

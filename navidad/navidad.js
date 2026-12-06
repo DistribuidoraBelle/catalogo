@@ -284,8 +284,9 @@
     if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; var sl0 = $('xmArbolSel'); if (sl0) sl0.style.display = ''; return; }
     firmaEscena = f;
     if (!es) { es = document.createElement('section'); es.id = 'xmEscena'; es.setAttribute('aria-label', 'Árbol de ofertas de Navidad'); lc.parentNode.insertBefore(es, lc); }
-    es.className = tipo === 2 ? 'xm-real' : ''; selector(es);
+    es.className = tipo === 2 ? 'xm-real' : tipo === 3 ? 'xm-real xm-oro' : ''; selector(es);
     if (tipo === 2) { escena2(es, bolas, regalos, m, W); listaCab(es, lc); tic(); return; }
+    if (tipo === 3) { escena3(es, bolas, regalos, m, W); listaCab(es, lc); tic(); return; }
     _pinta++;
     var pos = m ? POS_M : POS_PC, H = m ? 1250 : 760, i;
     if (bolas.length < 5) { var ult = pos[Math.max(0, bolas.length - 1)][1]; H = Math.max(m ? 560 : 640, ult + (m ? 290 : 330)); }
@@ -342,8 +343,8 @@
   var ARB = 0;
   function arbolTipo(){
     if (ARB) return ARB;
-    try { var q = /arbol[=\-_ ]*([12])/i.exec(decodeURIComponent(location.search + location.hash)); if (q) return Number(q[1]); } catch (e) {}
-    try { var c = camp(), pt = c && c.plantilla_textos; if (typeof pt === 'string') pt = JSON.parse(pt); if (pt && String(pt.arbol) === '2') return 2; } catch (e2) {}
+    try { var q = /arbol[=\-_ ]*([123])/i.exec(decodeURIComponent(location.search + location.hash)); if (q) return Number(q[1]); } catch (e) {}
+    try { var c = camp(), pt = c && c.plantilla_textos; if (typeof pt === 'string') pt = JSON.parse(pt); if (pt && (String(pt.arbol) === '2' || String(pt.arbol) === '3')) return Number(pt.arbol); } catch (e2) {}
     return 1;
   }
   function selector(es){
@@ -352,7 +353,7 @@
     if (!sl) { sl = document.createElement('div'); sl.id = 'xmArbolSel'; es.parentNode.insertBefore(sl, es);
       sl.onclick = function(ev){ var t = ev.target; while (t && t !== sl) { var v = t.getAttribute && t.getAttribute('data-arb'); if (v) { ARB = Number(v); firmaEscena = ''; escena(); return; } t = t.parentNode; } }; }
     sl.style.display = ''; var a = arbolTipo();
-    sl.innerHTML = '<span>Vista previa · elegí el árbol</span><button type="button" data-arb="1"' + (a === 1 ? ' class="on"' : '') + '>1 · Dibujo</button><button type="button" data-arb="2"' + (a === 2 ? ' class="on"' : '') + '>2 · Realista</button>';
+    sl.innerHTML = '<span>Vista previa · elegí el árbol</span><button type="button" data-arb="1"' + (a === 1 ? ' class="on"' : '') + '>1 · Dibujo</button><button type="button" data-arb="2"' + (a === 2 ? ' class="on"' : '') + '>2 · Realista</button><button type="button" data-arb="3"' + (a === 3 ? ' class="on"' : '') + '>3 · Dorado</button>';
     if (sl.nextElementSibling !== es) es.parentNode.insertBefore(sl, es);
   }
 
@@ -399,14 +400,83 @@
     es.style.height = total + 'px'; es.innerHTML = h;
     pintarPino(es.querySelector('canvas'), W, H, m, { cx: cx, yB: yB, hwT: hwT, sl: sl }, luces);
   }
+  // ── árbol 3: el árbol ENTERO, con estrella, sobre fondo oscuro con luces doradas. Bolitas de vidrio con el perfume adentro
+  //    y regalos con volumen, moño de raso y etiqueta de precio colgando ───────────────────────────────────────────────
+  var _nMono = 0;
+  function mono3(c1, c2, c3){ var id = 'xmM' + (++_nMono);
+    return '<svg viewBox="0 0 120 74" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c3 + '"/><stop offset=".5" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>'
+      + '<path d="M55 38 L36 72 L47 65 L53 74 L62 42 Z" fill="' + c2 + '"/><path d="M65 38 L84 72 L73 65 L67 74 L58 42 Z" fill="' + c2 + '"/>'
+      + '<path d="M58 36 C40 6 8 0 5 22 C3 44 36 48 58 40 Z" fill="url(#' + id + ')"/><path d="M62 36 C80 6 112 0 115 22 C117 44 84 48 62 40 Z" fill="url(#' + id + ')"/>'
+      + '<path d="M54 35 C42 19 22 15 18 25 C16 34 36 38 54 37 Z" fill="' + c2 + '" opacity=".6"/><path d="M66 35 C78 19 98 15 102 25 C104 34 84 38 66 37 Z" fill="' + c2 + '" opacity=".6"/>'
+      + '<path d="M13 16 C22 7 36 9 46 18" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/><path d="M107 16 C98 7 84 9 74 18" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>'
+      + '<rect x="49" y="26" width="22" height="20" rx="7" fill="url(#' + id + ')"/><rect x="49.5" y="26.5" width="21" height="19" rx="6.5" fill="none" stroke="' + c2 + '" stroke-opacity=".55"/><path d="M53 31 Q60 28 67 31" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/></svg>'; }
+  var MONO3 = [['#f0c04a', '#a8770f', '#fff1bd'], ['#d6212f', '#8a0c18', '#ff8a92'], ['#d6212f', '#8a0c18', '#ff8a92'], ['#1c9a61', '#0b5a37', '#7fe0b0'], ['#f0c04a', '#a8770f', '#fff1bd']];
+  function b3HTML(it, i, x, y, w, m){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora);
+    return '<button type="button" class="xm-b3 c' + (i % 5) + '" data-xmid="' + it.id + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--w:' + w + 'px;--t:' + (5 + (i % 3) * 0.6) + 's;--d:-' + (i * 1.1) + 's" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
+      + '<span class="hilo"></span><span class="tapa"><i></i></span>'
+      + '<span class="esf"><span class="in"><img loading="lazy" decoding="async" src="' + esc(foto(p)) + '" alt=""></span><span class="nv"></span><span class="br"></span></span>'
+      + (d ? '<span class="sello">&minus;' + d + '%</span>' : '')
+      + '<span class="eti"><span class="nm">' + esc(n.nombre) + '</span><span class="px">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span></span></button>'; }
+  function g3HTML(it, i){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora), mc = MONO3[i % 5];
+    return '<button type="button" class="xm-g3 g' + (i % 5) + '" data-xmid="' + it.id + '" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
+      + '<span class="mono">' + mono3(mc[0], mc[1], mc[2]) + '</span>'
+      + '<span class="tag"><i></i>' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span>'
+      + '<span class="tapa"></span>'
+      + '<span class="caja"><i class="cv"></i>' + (d ? '<span class="sello">&minus;' + d + '%</span>' : '') + '<span class="vent"><img loading="lazy" decoding="async" src="' + esc(foto(p)) + '" alt=""></span>'
+      + '<span class="nm">' + (n.marca ? '<small>' + esc(n.marca) + '</small>' : '') + esc(n.nombre) + '</span></span><span class="sombra"></span></button>'; }
+  function escena3(es, bolas, regalos, m, W){
+    var i, cx = W / 2, sc = m ? 0.78 : 1, Y0 = m ? 190 : 34, apex = Y0 + (m ? 78 : 92);
+    var TW = m ? W * 1.5 : Math.min(900, W * 0.64), PW = m ? 128 : Math.round(Math.max(118, Math.min(150, TW * 0.168))), hilo = m ? 34 : 44;
+    var paso = m ? 258 : 252, TH = (m ? 56 : 62) + paso * Math.max(1, Math.ceil((bolas.length + 1) / 2)) + (m ? 70 : 60), base = apex + TH, yB = base - 170 * sc, sl = (TW / 2) / (yB - apex);
+    function hw(y){ return Math.max(3, (Math.min(y, yB) - apex) * sl); }
+    var H = base, tw = m ? 70 : 96, th = m ? 120 : 150;
+    var filas = m ? Math.ceil(regalos.length / 2) : (regalos.length ? 1 : 0), altoReg = m ? filas * 348 + 10 : (regalos.length ? 392 : 0);
+    var total = H + (regalos.length ? altoReg + (m ? 110 : 100) : 170);
+    var sem = 29; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
+    // fondo: luces lejanas fuera de foco
+    var bk = ['#f6c765', '#fff0c4', '#e2553f', '#f6c765', '#ffd98a', '#ffffff'], h = '<div class="xm-bok">';
+    for (i = 0; i < (m ? 14 : 26); i++) { var bw = (m ? 46 : 70) + az() * (m ? 70 : 130); h += '<i style="left:' + (az() * 100).toFixed(1) + '%;top:' + (az() * 78).toFixed(1) + '%;width:' + bw.toFixed(0) + 'px;height:' + bw.toFixed(0) + 'px;background:' + bk[i % 6] + ';--o:' + (0.07 + az() * 0.12).toFixed(2) + ';--t:' + (7 + az() * 8).toFixed(1) + 's;--d:-' + (az() * 9).toFixed(1) + 's"></i>'; }
+    h += '</div><div class="xm-halo" style="top:' + (apex - 60) + 'px;height:' + (TH + 160) + 'px"></div>';
+    h += '<div class="xm-tronco" style="top:' + (H - 110) + 'px;width:' + tw + 'px;height:' + (th + 116) + 'px"></div>';
+    h += '<canvas class="xm-lienzo" aria-hidden="true"></canvas>';
+    // dónde van las bolitas con producto: 1, 2, 2… (la forma del árbol)
+    var P = [], fila = 0, k = 0;
+    while (k < bolas.length) { var yT = apex + (m ? 56 : 62) + fila * paso, yc = yT + hilo + PW / 2, cuantos = fila === 0 ? 1 : Math.min(2, bolas.length - k);
+      if (cuantos === 1) P.push([cx, yT]); else { var dx = Math.min(hw(yc) * (fila === 1 ? 0.66 : 0.7), W / 2 - PW / 2 - 10); dx = Math.max(dx, PW / 2 + (m ? 10 : 22)); P.push([cx - dx, yT + (m ? 0 : 6)]); P.push([cx + dx, yT]); }
+      k += cuantos; fila++; }
+    function lejos(x, y, mx, my){ for (var q = 0; q < P.length; q++) { if (Math.abs(x - P[q][0]) < PW / 2 + mx && y > P[q][1] - 10 && y < P[q][1] + hilo + PW + my) return false; } return true; }
+    // luces cálidas dentro del árbol
+    var col = ['#ffe2a0', '#fff3d6', '#ffd27a', '#ffe2a0', '#ffc24a'], luces = [], nl = 0, st = m ? 46 : 54;
+    for (var ly = apex + 46; ly < base - 20; ly += st) { var an = hw(ly) * 0.92 + 12; for (var lx = -an + ((Math.round(ly / st) % 2) ? st * 0.5 : 0); lx <= an; lx += st) {
+        var x = cx + lx + (az() - 0.5) * st * 0.7, y = ly + (az() - 0.5) * st * 0.7; if (x < 6 || x > W - 6 || Math.abs(x - cx) > hw(y) * 0.95 + 14 || !lejos(x, y, 2, 46)) continue;
+        luces.push([x, y, col[nl % 5]]); h += '<i class="xm-luzar" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--c:' + col[nl % 5] + ';--d:-' + ((nl % 7) * 0.43).toFixed(2) + 's"></i>'; nl++; } }
+    // bolitas de vidrio chicas
+    var gs = m ? 96 : 112, nb = 0;
+    for (var oy = apex + 120; oy < base - 60; oy += gs) { var oa = hw(oy) * 0.86; for (var ox = -oa + ((Math.round(oy / gs) % 2) ? gs * 0.5 : 0); ox <= oa; ox += gs) {
+        var bx = cx + ox + (az() - 0.5) * gs * 0.5, by = oy + (az() - 0.5) * gs * 0.4; if (bx < 22 || bx > W - 22 || Math.abs(bx - cx) > hw(by) * 0.9 || !lejos(bx, by, 26, 70)) continue;
+        h += '<i class="xm-bv k' + (nb % 4) + '" style="left:' + bx.toFixed(0) + 'px;top:' + by.toFixed(0) + 'px;--w:' + (m ? 22 + (nb % 3) * 4 : 26 + (nb % 3) * 6) + 'px;--t:' + (4.2 + (nb % 4) * 0.6) + 's;--d:-' + (nb * 0.8).toFixed(1) + 's"></i>'; nb++; } }
+    // estrella
+    h += '<div class="xm-estrella" style="left:' + cx + 'px;top:' + (apex - (m ? 60 : 74)) + 'px;--w:' + (m ? 84 : 104) + 'px"><i></i><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="xmEs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#f7cf62"/><stop offset="1" stop-color="#b9820f"/></linearGradient></defs>'
+      + '<path d="M50 4 L61.5 36 L95 37.5 L68.5 58.5 L78 91 L50 72 L22 91 L31.5 58.5 L5 37.5 L38.5 36 Z" fill="url(#xmEs)" stroke="#8a5f08" stroke-opacity=".6" stroke-width="1.5" stroke-linejoin="round"/><path d="M50 4 L50 72 L22 91 L31.5 58.5 L5 37.5 L38.5 36 Z" fill="#fff" opacity=".2"/></svg></div>';
+    // título
+    h += '<div class="xm-t3"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2><p>Tocá una bolita o un regalo para verlo.</p></div>'
+      + '<div class="xm-t3r"><span data-xmcd="1"></span></div>';
+    for (i = 0; i < bolas.length; i++) h += b3HTML(bolas[i], i, P[i][0], P[i][1], PW, m);
+    h += '<div class="xm-nieve2" style="height:' + (m ? 190 : 214) + 'px"></div>';
+    if (regalos.length) { h += '<div id="xmRegalos" class="xm-r3" style="top:' + (H + (m ? 56 : 30)) + 'px">'; for (i = 0; i < regalos.length; i++) h += g3HTML(regalos[i], i); h += '</div>'; }
+    es.style.height = total + 'px'; es.innerHTML = h;
+    var guir = [], gn = 0; for (var gy = apex + (m ? 150 : 170); gy < base - 90; gy += (m ? 150 : 138), gn++) guir.push([gy, (gn % 2 ? 1 : -1) * (m ? 16 : 24)]);
+    pintarPino(es.querySelector('canvas'), W, H, m, { cx: cx, yB: yB, apex: apex, sl: sl, guir: guir }, luces);
+  }
   function pintarPino(cv, W, H, m, g, luces){
     if (!cv || !cv.getContext) return; var id = ++_pinta, lite = document.documentElement.classList.contains('lite');
-    var dpr = lite ? 1 : Math.min(window.devicePixelRatio || 1, m ? 2 : 1.5), CH = H + 80;
+    var dpr = lite ? 1 : Math.min(window.devicePixelRatio || 1, m ? 2 : 1.5), CH = H + 150;
     cv.width = Math.round(W * dpr); cv.height = Math.round(CH * dpr); cv.style.width = W + 'px'; cv.style.height = CH + 'px';
     var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.lineCap = 'round';
     var s = 20261224; function rnd(){ s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }
     var cx = g.cx, sc = m ? 0.78 : 1;
-    function hw(y){ return g.hwT + g.sl * Math.min(y, g.yB); }
+    var ENT = g.apex != null;
+    function hw(y){ var yy = Math.min(y, g.yB); return ENT ? Math.max(3, (yy - g.apex) * g.sl) : g.hwT + g.sl * yy; }
     // ramita: se dibuja una vez por tono y después se estampa miles de veces
     var PAL = [['#03110b', '#04160f', '#061e14', '#08281a'], ['#071f14', '#0a3120', '#0d3c27', '#11482f'], ['#0c3423', '#125236', '#176142', '#1f744f'], ['#13503a', '#207a55', '#2f8d65', '#52a580']];
     function ramita(pal){ var k = dpr, sp = document.createElement('canvas'); sp.width = Math.round(190 * k); sp.height = Math.round(110 * k); var q = sp.getContext('2d'); q.setTransform(k, 0, 0, k, 10 * k, 55 * k); q.lineCap = 'round';
@@ -423,29 +493,40 @@
     function sello(x, y, an, largo, niv){ var e = largo / 160, co = Math.cos(an) * e, si = Math.sin(an) * e, fl = rnd() < 0.5 ? -1 : 1;
       c.setTransform(dpr * co, dpr * si, -dpr * si * fl, dpr * co * fl, dpr * x, dpr * y); c.drawImage(SP[niv], -10, -55, 190, 110); }
     // sombra del interior, para que entre rama y rama no se vea el cielo
-    c.save(); c.shadowColor = '#04160f'; c.shadowBlur = 40; c.fillStyle = '#04160f'; c.beginPath(); c.moveTo(cx - hw(-30) * 0.9, -30);
-    for (var y = -30; y <= g.yB + 30; y += 30) c.lineTo(cx + hw(y) * 0.96 + (m ? 40 : 90), y);
+    var yTop = ENT ? g.apex + 26 : -30, ex = ENT ? 10 : (m ? 40 : 90);
+    c.save(); c.shadowColor = '#04160f'; c.shadowBlur = ENT ? 24 : 40; c.fillStyle = '#04160f'; c.beginPath(); c.moveTo(cx - hw(yTop) * 0.9, yTop);
+    for (var y = yTop; y <= g.yB + 30; y += 30) c.lineTo(cx + hw(y) * 0.96 + ex, y);
     c.lineTo(cx + hw(g.yB) * 0.9, g.yB + 120); c.lineTo(cx - hw(g.yB) * 0.9, g.yB + 120);
-    for (y = g.yB + 30; y >= -30; y -= 30) c.lineTo(cx - hw(y) * 0.96 - (m ? 40 : 90), y);
+    for (y = g.yB + 30; y >= yTop; y -= 30) c.lineTo(cx - hw(y) * 0.96 - ex, y);
     c.closePath(); c.fill(); c.restore();
-    // ramas: de abajo hacia arriba, cada fila tapa el arranque de la de abajo
-    var R = [], fy = (m ? 40 : 46) * (lite ? 1.3 : 1), fx = (m ? 50 : 66) * (lite ? 1.3 : 1), fila = 0;
-    for (var by = g.yB; by > -230 * sc; by -= fy, fila++) { var ancho = hw(by), fl2 = [];
-      for (var bx = -ancho + (fila % 2 ? fx * 0.5 : 0); bx <= ancho; bx += fx) { var x0 = cx + bx + (rnd() - 0.5) * fx * 0.6, u = Math.max(-1, Math.min(1, (x0 - cx) / ancho));
+    // ramas: de abajo hacia arriba, cada fila tapa el arranque de la de abajo. En el árbol entero se achican hacia la punta.
+    var R = [], fy = (m ? 40 : 46) * (lite ? 1.3 : 1), fx = (m ? 50 : 66) * (lite ? 1.3 : 1), fila = 0, tope = ENT ? g.apex + 4 : -230 * sc, by = g.yB;
+    while (by > tope) { var ancho = hw(by), fl2 = [], e = ENT ? Math.max(0.24, Math.min(1, ancho / (185 * sc))) : 1, fxe = fx * Math.max(0.42, e), xs = [], bx;
+      if (ENT && ancho < fxe * 1.2) xs = [-ancho * 0.7, 0, ancho * 0.7]; else for (bx = -ancho + (fila % 2 ? fxe * 0.5 : 0); bx <= ancho; bx += fxe) xs.push(bx);
+      for (var xi = 0; xi < xs.length; xi++) { var x0 = cx + xs[xi] + (rnd() - 0.5) * fxe * 0.6, u = Math.max(-1, Math.min(1, (x0 - cx) / Math.max(ancho, 1)));
         if (x0 < -260 || x0 > W + 260) { rnd(); rnd(); continue; }
-        fl2.push({ x: x0, y: by + (rnd() - 0.5) * fy * 0.6, a: u * 1.12 + (rnd() - 0.5) * 0.22, L: (150 + rnd() * 75) * sc * (1 + 0.42 * Math.abs(u)) * (fila < 2 ? 0.62 + rnd() * 0.5 : 1), u: u }); }   // las dos filas de abajo, desparejas
+        fl2.push({ x: x0, y: by + (rnd() - 0.5) * fy * 0.6 * e, a: u * 1.12 + (rnd() - 0.5) * 0.22, L: (150 + rnd() * 75) * sc * e * (1 + 0.42 * Math.abs(u)) * (fila < 2 ? 0.62 + rnd() * 0.5 : 1), u: u, e: e }); }   // las dos filas de abajo, desparejas
       fl2.sort(function(p, q2){ return Math.abs(q2.u) - Math.abs(p.u); });   // las del borde primero: las del frente quedan encima
-      for (var k = 0; k < fl2.length; k++) R.push(fl2[k]); }
+      for (var k = 0; k < fl2.length; k++) R.push(fl2[k]);
+      by -= fy * Math.max(0.4, e); fila++; }
     function rama(b){ var dx = Math.sin(b.a), dy = Math.cos(b.a), x1 = b.x + dx * b.L, y1 = b.y + dy * b.L, qx = (b.x + x1) / 2 + dx * b.L * 0.1, qy = (b.y + y1) / 2 - b.L * 0.13;
       c.setTransform(dpr, 0, 0, dpr, 0, 0); c.strokeStyle = 'rgba(2,10,7,.26)'; c.lineWidth = b.L * 0.5; c.beginPath(); c.moveTo(b.x, b.y + 18); c.quadraticCurveTo(qx, qy + 22, x1, y1 + 14); c.stroke();
-      var n = Math.max(3, Math.round(b.L / (33 * sc)));
+      var n = Math.max(2, Math.round(b.L / (33 * sc * b.e)));
       for (var q = 0; q <= n; q++) { var t = q / n, it = 1 - t, px = it * it * b.x + 2 * it * t * qx + t * t * x1, py = it * it * b.y + 2 * it * t * qy + t * t * y1;
         var th = Math.atan2(2 * it * (qy - b.y) + 2 * t * (y1 - qy), 2 * it * (qx - b.x) + 2 * t * (x1 - qx));
         for (var sd = -1; sd <= 1; sd += 2) { var lum = 0.12 + 0.62 * t + rnd() * 0.2 - 0.1 * Math.abs(b.u) + (sd * b.u < 0 ? 0.05 : 0) + (b.u < 0 ? 0.04 : 0);
-          sello(px, py, th + sd * (0.48 + rnd() * 0.3) * (1 - 0.4 * t), (150 - 50 * t) * sc * (0.85 + rnd() * 0.3), lum < 0.34 ? 0 : lum < 0.58 ? 1 : lum < 0.84 ? 2 : 3); } }
-      sello(x1 - dx * 30 * sc, y1 - dy * 30 * sc, Math.atan2(y1 - qy, x1 - qx), 128 * sc, rnd() < 0.4 ? 3 : 2); }
+          sello(px, py, th + sd * (0.48 + rnd() * 0.3) * (1 - 0.4 * t), (150 - 50 * t) * sc * b.e * (0.85 + rnd() * 0.3), lum < 0.34 ? 0 : lum < 0.58 ? 1 : lum < 0.84 ? 2 : 3); } }
+      sello(x1 - dx * 30 * sc * b.e, y1 - dy * 30 * sc * b.e, Math.atan2(y1 - qy, x1 - qx), 128 * sc * b.e, rnd() < 0.4 ? 3 : 2); }
     var i = 0, T0 = Date.now();
     function fin(){ c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (ENT) { sello(cx, g.apex + 34 * sc, -1.5708, 64 * sc, 3); c.setTransform(dpr, 0, 0, dpr, 0, 0); }   // la punta
+      // guirnaldas de perlas doradas, colgando de lado a lado
+      if (g.guir) for (var gi = 0; gi < g.guir.length; gi++) { var gy = g.guir[gi][0], inc = g.guir[gi][1], an = hw(gy) * 0.97, pasoP = m ? 8 : 9.5, np = Math.floor(an * 2 / pasoP), pass;
+        for (pass = 0; pass < 3; pass++) { c.fillStyle = pass === 0 ? 'rgba(3,12,8,.45)' : pass === 1 ? '#e2a932' : '#fff4cf'; c.beginPath();
+          for (var pi = 0; pi <= np; pi++) { var uu = -1 + 2 * pi / np, xp = cx + uu * an, yp = gy + inc * uu + (m ? 26 : 40) * (1 - uu * uu) * Math.min(1, an / 160);
+            if (xp < -8 || xp > W + 8) continue; var rp = (m ? 2.6 : 3.3) * (pass === 2 ? 0.36 : 1), ox = pass === 2 ? -1 : 0, oy = pass === 0 ? 2.4 : pass === 2 ? -1 : 0;
+            c.moveTo(xp + ox + rp, yp + oy); c.arc(xp + ox, yp + oy, rp, 0, 6.2832); }
+          c.fill(); } }
       // el resplandor de cada luz sobre las ramas
       c.globalCompositeOperation = 'screen';
       for (var l2 = 0; l2 < luces.length; l2++) { var lz = luces[l2], rr = (m ? 40 : 48), gr = c.createRadialGradient(lz[0], lz[1], 0, lz[0], lz[1], rr);
@@ -499,12 +580,15 @@
   document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape') cerrarFicha(); });
 
   // ── tarjetas del catálogo que están en oferta de Navidad ────────────────────────────────────
+  var ITEM = {};
   function decorar(card){ card.setAttribute('data-xm', '1'); if (card.querySelector('.xm-cd')) return;
     var d = document.createElement('span'); d.className = 'xm-cd'; d.setAttribute('aria-hidden', 'true');
     d.innerHTML = '<i class="xm-cd-nieve"></i><span class="xm-cd-acebo">' + A.acebo() + '</span><span class="xm-cd-mono">' + A.mono('#f2b93b') + '</span><b class="xm-cd-cinta">Oferta de Navidad</b>';
-    card.appendChild(d); }
-  function sinDecorar(card){ card.removeAttribute('data-xm'); var d = card.querySelector('.xm-cd'); if (d) card.removeChild(d); }
-  function marcar(){ try { var lc = $('listContainer'); if (!lc) return; var mapa = {}, s = seleccion(), i; for (i = 0; i < s.length; i++) mapa[s[i].id] = 1;
+    card.appendChild(d);
+    try { var mm = (card.id || '').match(/card_(\d+)/), it = mm && ITEM[Number(mm[1])], dp = it ? pct(it.antes, it.ahora) : 0, cr = card.querySelector('.cright');
+      if (dp && cr && !cr.querySelector('.xm-cd-pct')) { var sl = document.createElement('b'); sl.className = 'xm-cd-pct'; sl.setAttribute('aria-hidden', 'true'); sl.innerHTML = '&minus;' + dp + '%'; cr.appendChild(sl); } } catch (e) {} }
+  function sinDecorar(card){ card.removeAttribute('data-xm'); var d = card.querySelector('.xm-cd'); if (d) card.removeChild(d); var s2 = card.querySelector('.xm-cd-pct'); if (s2 && s2.parentNode) s2.parentNode.removeChild(s2); }
+  function marcar(){ try { var lc = $('listContainer'); if (!lc) return; var mapa = {}, s = seleccion(), i; ITEM = {}; for (i = 0; i < s.length; i++) { mapa[s[i].id] = 1; ITEM[s[i].id] = s[i]; }
     var cs = lc.querySelectorAll('.card:not([data-xmv="' + firma.length + '"])');
     for (i = 0; i < cs.length; i++) { var mm = (cs[i].id || '').match(/card_(\d+)/); cs[i].setAttribute('data-xmv', firma.length); if (mm && mapa[Number(mm[1])]) decorar(cs[i]); else sinDecorar(cs[i]); } } catch (e) {} }
 
