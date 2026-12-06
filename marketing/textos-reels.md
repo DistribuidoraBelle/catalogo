@@ -911,3 +911,19 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #jeanpaulgaultier #jpg #scandal #scandalpourhomme #scandalpourhommeleparfum #scandalabsolu #scandalintense #scandalelixir #gaultier #perfumes #perfumeshombre #perfumesoriginales #perfumesimportados #fragancias #fraganciasmasculinas #perfumedulce #perfumeparacitas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
 ```
+
+## 43. Serie Jean Paul Gaultier · Parte 4 · Scandal (ella) (Scandal, Le Parfum, Absolu, Intense, Elixir)
+
+```
+Ahora le toca a ella 💋
+Parte 4 de la serie Jean Paul Gaultier: la familia Scandal 👇
+🍯 Scandal → miel, gardenia y pachulí
+❤️ Le Parfum → jazmín, caramelo salado y vainilla
+✨ Absolu → higo negro, nardo y sándalo
+💜 Intense → cardamomo, ylang-ylang y vainilla
+🫐 Elixir → mora, iris y pachulí (¡la novedad 2026!)
+¿Con cuál te quedás? Comentalo 👇
+Los encontrás en 👉 distribuidorabelle.com
+
+#jeanpaulgaultier #jpg #scandal #scandaljpg #scandalleparfum #scandalabsolu #scandalintense #scandalelixir #gaultier #perfumes #perfumesmujer #perfumesoriginales #perfumesimportados #fragancias #fraganciasfemeninas #perfumedulce #perfumeparacitas #perfumeria #perfumelovers #perfumeaddict #perfumesargentina #seriedeperfumes #reelsargentina #reelsinstagram #parati #distribuidorabelle
+```

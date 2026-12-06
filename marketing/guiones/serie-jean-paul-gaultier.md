@@ -33,13 +33,15 @@ Su familia más atrevida se llama, justamente, Scandal.
 5. Scandal Pour Homme Elixir (2026, parfum): cereza negra · pachulí · haba tonka. Frasco que pasa del ámbar al blanco. Estrella: cereza negra. [citas · noche]
 ¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.
 
-## PARTE 4 · SCANDAL (ELLA) (5)
-En 2017 Gaultier dio vuelta todo: un frasco con forma de piernas, cabeza abajo, y adentro miel, naranja sanguina y gardenia. Así nació Scandal. [Scandal · noche · citas]
-Le Parfum lo volvió goloso: caramelo con un toque de sal y jazmín, ideal para una cita. [Le Parfum · citas]
-Absolu se fue a lo intenso: nardo, higo negro y sándalo, para un evento. [Absolu · eventos]
-Intense, cardamomo, ylang-ylang y vainilla… cálido y adictivo. [Intense · noche]
-Y Elixir, con mora y pachulí, el más misterioso de la familia. [Elixir · noche · eventos]
-¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com. Seguinos para la próxima parte.
+## PARTE 4 · SCANDAL (ELLA) (5) — datos verificados 2026-12-06 (página oficial JPG + Fragrantica + tiendas)
+Ahora le toca a ella: Scandal.
+1. Scandal (2017, EDP): naranja sanguina, miel · gardenia · pachulí, cera de abejas (oficial: gardenia, miel, pachulí). Tapa con piernas al aire. Estrella: miel. [noche · citas]
+2. Scandal Le Parfum (2022, EDP intense): jazmín · caramelo salado · vainilla. Frasco rojo. Estrella: caramelo salado. [citas · noche]
+3. Scandal Absolu (2024, parfum concentré): higo negro · nardo · sándalo. Frasco dorado. Estrella: nardo. [eventos · noche]
+4. Scandal Intense (2025, EDP intense): cardamomo · ylang-ylang · vainilla. Frasco violeta estriado. Estrella: ylang-ylang. [noche · citas]
+5. Scandal Elixir (2026, parfum): mora · iris · pachulí. Frasco del ámbar al blanco (como el de él). Estrella: mora. [eventos · noche]
+OJO: la libreta vieja decía para Le Parfum "caramelo con sal y jazmín" (bien) y para Elixir "mora y pachulí" (faltaba el iris).
+¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.
 
 ## PARTE 5 · CLASSIQUE Y LA BELLE (7)
 La historia femenina de Gaultier empezó en 1993 con un corset: Classique. Azahar, jengibre y vainilla, con ese toque de polvo de arroz que es pura nostalgia. [Classique · día a día · oficina]
