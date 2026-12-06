@@ -233,6 +233,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     halo y chispas y "campanazo" al pasar el mouse, regalos que pegan un saltito de a uno (`xmBrinco`) y se abren con luz y chispas.
     **Carrito:** el arbolito suma un regalito al pie por cada producto distinto del pedido, hasta 5 (`carroSvg(n)` + `cuantos()`; el
     dibujo de arriba va por la variable `--xm-carro`, el del menú de abajo se reemplaza; se actualiza al envolver `updateCartCount`).
+  - **Quinta tanda (2026-12-06): árbol 4 · "Clásico"** (`escena4`, clase `xm-cla`, link `/navidad/4/`). Ger rechazó del árbol 3 el
+    título y el fondo dorados ("más navideño") y el pino pintado; pidió piso con alfombra, perfumes, otros regalos y juguetes, y un
+    árbol con todos los adornos. Es un **living navideño**: pared roja con guirnalda de luces arriba (`.xm-guir4`), zócalo blanco
+    (`.xm-zocalo`), piso de madera (`.xm-madera`) y alfombra ovalada (`.xm-alfombra`) con los 4 regalos con producto y, de adorno, osito,
+    trencito, frascos de perfume y regalitos (`A.oso` / `A.tren` / `A.frasco(0..2)` / `A.regalito` al final de `arte.js`, clase `.xm-j4`,
+    con vida propia) + cascanueces en PC. El **árbol es un SVG** (`arbolSVG`: 12 pisos de ramas dentadas con degradé, de abajo hacia
+    arriba; guirnaldas de perlas —línea punteada de puntas redondas— y cintas rojas; luces `.xm-l4` que titilan; bolitas, estrellas y
+    bastones en las puntas `.xm-a4`), sin lienzo. Título blanco con sombra verde y bastón de caramelo (`.xm-t4`). **Bolita nueva**
+    (`.xm-b3.xm-b4`): esfera de color con brillo, ventana con aro dorado, moño, cinta roja con el precio y etiqueta con marca, nombre y
+    "Antes". Los regalos usan `.xm-g3`. Selector con 4 botones; `plantilla_textos.arbol` = 2, 3 o 4.
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`

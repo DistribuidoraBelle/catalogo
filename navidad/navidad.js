@@ -303,7 +303,8 @@
     if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; var sl0 = $('xmArbolSel'); if (sl0) sl0.style.display = ''; return; }
     firmaEscena = f;
     if (!es) { es = document.createElement('section'); es.id = 'xmEscena'; es.setAttribute('aria-label', 'Árbol de ofertas de Navidad'); lc.parentNode.insertBefore(es, lc); }
-    es.className = tipo === 2 ? 'xm-real' : tipo === 3 ? 'xm-real xm-oro' : ''; selector(es);
+    es.className = tipo === 2 ? 'xm-real' : tipo === 3 ? 'xm-real xm-oro' : tipo === 4 ? 'xm-cla' : ''; selector(es);
+    if (tipo === 4) { _pinta++; escena4(es, bolas, regalos, m, W); listaCab(es, lc); tic(); return; }
     if (tipo === 2) { escena2(es, bolas, regalos, m, W); listaCab(es, lc); tic(); return; }
     if (tipo === 3) { escena3(es, bolas, regalos, m, W); listaCab(es, lc); tic(); return; }
     _pinta++;
@@ -372,8 +373,8 @@
   var ARB = 0;
   function arbolTipo(){
     if (ARB) return ARB;
-    try { var q = /arbol[=\-_ ]*([123])/i.exec(decodeURIComponent(location.search + location.hash)); if (q) return Number(q[1]); } catch (e) {}
-    try { var c = camp(), pt = c && c.plantilla_textos; if (typeof pt === 'string') pt = JSON.parse(pt); if (pt && (String(pt.arbol) === '2' || String(pt.arbol) === '3')) return Number(pt.arbol); } catch (e2) {}
+    try { var q = /arbol[=\-_ ]*([1234])/i.exec(decodeURIComponent(location.search + location.hash)); if (q) return Number(q[1]); } catch (e) {}
+    try { var c = camp(), pt = c && c.plantilla_textos; if (typeof pt === 'string') pt = JSON.parse(pt); if (pt && /^[234]$/.test(String(pt.arbol))) return Number(pt.arbol); } catch (e2) {}
     return 1;
   }
   function selector(es){
@@ -382,7 +383,7 @@
     if (!sl) { sl = document.createElement('div'); sl.id = 'xmArbolSel'; es.parentNode.insertBefore(sl, es);
       sl.onclick = function(ev){ var t = ev.target; while (t && t !== sl) { var v = t.getAttribute && t.getAttribute('data-arb'); if (v) { ARB = Number(v); firmaEscena = ''; escena(); return; } t = t.parentNode; } }; }
     sl.style.display = ''; var a = arbolTipo();
-    sl.innerHTML = '<span>Vista previa · elegí el árbol</span><button type="button" data-arb="1"' + (a === 1 ? ' class="on"' : '') + '>1 · Dibujo</button><button type="button" data-arb="2"' + (a === 2 ? ' class="on"' : '') + '>2 · Realista</button><button type="button" data-arb="3"' + (a === 3 ? ' class="on"' : '') + '>3 · Dorado</button>';
+    sl.innerHTML = '<span>Vista previa · elegí el árbol</span><button type="button" data-arb="1"' + (a === 1 ? ' class="on"' : '') + '>1 · Dibujo</button><button type="button" data-arb="2"' + (a === 2 ? ' class="on"' : '') + '>2 · Realista</button><button type="button" data-arb="3"' + (a === 3 ? ' class="on"' : '') + '>3 · Dorado</button><button type="button" data-arb="4"' + (a === 4 ? ' class="on"' : '') + '>4 · Clásico</button>';
     if (sl.nextElementSibling !== es) es.parentNode.insertBefore(sl, es);
   }
 
@@ -496,6 +497,104 @@
     es.style.height = total + 'px'; es.innerHTML = h; animar(es);
     var guir = [], gn = 0; for (var gy = apex + (m ? 150 : 170); gy < base - 90; gy += (m ? 150 : 138), gn++) guir.push([gy, (gn % 2 ? 1 : -1) * (m ? 16 : 24)]);
     pintarPino(es.querySelector('canvas'), W, H, m, { cx: cx, yB: yB, apex: apex, sl: sl, guir: guir }, luces);
+  }
+  // ── árbol 4 · clásico: living navideño (pared roja, zócalo blanco, piso de madera y alfombra con regalos, juguetes y perfumes)
+  //    y un árbol ilustrado en vectores: ramas en capas, guirnaldas de perlas, luces que titilan y muchos adornos ──────────────
+  function b4HTML(it, i, x, y, w, m){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora), mc = [['#f0c04a', '#a8770f', '#fff1bd'], ['#d6212f', '#8a0c18', '#ff8a92'], ['#f0c04a', '#a8770f', '#fff1bd'], ['#d6212f', '#8a0c18', '#ff8a92'], ['#1c9a61', '#0b5a37', '#7fe0b0']][i % 5];
+    return '<button type="button" class="xm-b3 xm-b4 c' + (i % 5) + '" data-xmid="' + it.id + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--w:' + w + 'px;--t:' + (5 + (i % 3) * 0.6) + 's;--d:-' + (i * 1.1) + 's;--i:' + i + '" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
+      + '<span class="hilo"></span><span class="lazo">' + mono3(mc[0], mc[1], mc[2]) + '</span><span class="tapa"></span>'
+      + '<span class="esf"><span class="in"><img loading="lazy" decoding="async" src="' + esc(foto(p)) + '" alt=""></span><span class="br"></span></span>'
+      + (d ? '<span class="sello">&minus;' + d + '%</span>' : '')
+      + '<span class="cinta"><b>' + plata(it.ahora) + '</b></span>'
+      + '<span class="eti">' + (n.marca ? '<span class="mk">' + esc(n.marca) + '</span>' : '') + '<span class="nm">' + esc(n.nombre) + '</span>' + (it.antes > it.ahora ? '<span class="an">Antes <s>' + plata(it.antes) + '</s></span>' : '') + '</span></button>'; }
+  function arbolSVG(W, alto, m, g, lejos){
+    var cx = g.cx, apex = g.apex, base = g.base, hwB = g.hwB, TH = base - apex, n = m ? 13 : 12, k, j, s = 4242, out = '<path d="M' + cx + ' ' + (apex + 14) + ' L' + (cx + g.hwB * 0.86).toFixed(0) + ' ' + (base - 26) + ' L' + (cx - g.hwB * 0.86).toFixed(0) + ' ' + (base - 26) + ' Z" fill="#06301d"/>', defs = '';
+    function rnd(){ s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }
+    function f(v){ return String(Math.round(v)); }
+    var TON = [['#0a4129', '#16794a', '#3fae74'], ['#0c4a2e', '#1a8a54', '#5cc48c'], ['#083822', '#126a40', '#2f9d66']], puntas = [], tiers = [];
+    for (k = n - 1; k >= 0; k--) {            // de abajo hacia arriba: cada piso tapa el arranque del de abajo
+      var fr = (k + 1) / n, yT = apex + fr * TH, w = hwB * Math.pow(fr, 0.94), h = TH / n * (k === 0 ? 1.45 : 2.55), nb = Math.max(5, Math.round(w * 2 / (m ? 27 : 34))), d = ['', '', ''], som = '', vena = '';
+      for (j = 0; j < 3; j++) defs += '<linearGradient id="xmR' + k + j + '" gradientUnits="userSpaceOnUse" x1="0" y1="' + f(yT - h) + '" x2="0" y2="' + f(yT + 6) + '"><stop offset=".12" stop-color="' + TON[j][0] + '"/><stop offset=".62" stop-color="' + TON[j][1] + '"/><stop offset="1" stop-color="' + TON[j][2] + '"/></linearGradient>';
+      var orden = []; for (j = 0; j < nb; j++) orden.push(j); orden.sort(function(a, b2){ return Math.abs(b2 - (nb - 1) / 2) - Math.abs(a - (nb - 1) / 2); });   // bordes primero, el frente encima
+      for (var oi = 0; oi < nb; oi++) { j = orden[oi]; var u = nb === 1 ? 0 : -1 + 2 * j / (nb - 1); u += (rnd() - 0.5) * 0.5 / nb;
+        var bx = cx + u * w * 0.26, by = yT - h * (0.9 + rnd() * 0.08), tx = cx + u * w * (0.93 + rnd() * 0.14), ty = yT - u * u * h * 0.3 + (rnd() - 0.5) * 16;
+        var qx = (bx + tx) / 2 + u * w * 0.14, qy = (by + ty) / 2 - h * 0.1, wb = (m ? 19 : 26) * (0.85 + rnd() * 0.4) * (0.72 + 0.45 * fr), ns = 19, L = [], R2 = [], t;
+        for (var q = 1; q <= ns; q++) { t = q / (ns + 1); var it2 = 1 - t, px = it2 * it2 * bx + 2 * it2 * t * qx + t * t * tx, py = it2 * it2 * by + 2 * it2 * t * qy + t * t * ty;
+          var dxv = 2 * it2 * (qx - bx) + 2 * t * (tx - qx), dyv = 2 * it2 * (qy - by) + 2 * t * (ty - qy), ln = Math.sqrt(dxv * dxv + dyv * dyv) || 1, nx = -dyv / ln, ny = dxv / ln;
+          var an = wb * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.6)), 0.8) * (q % 2 ? 1.18 : 0.7);
+          L.push(f(px + nx * an) + ' ' + f(py + ny * an + (q % 2 ? 5 : 0))); R2.unshift(f(px - nx * an) + ' ' + f(py - ny * an + (q % 2 ? 5 : 0))); }
+        var pd = 'M' + f(bx) + ' ' + f(by) + ' L' + L.join(' L') + ' L' + f(tx) + ' ' + f(ty) + ' L' + R2.join(' L') + ' Z ';
+        d[Math.floor(rnd() * 3)] += pd; som += pd;
+        vena += 'M' + f(bx) + ' ' + f(by) + ' Q' + f(qx) + ' ' + f(qy) + ' ' + f(tx) + ' ' + f(ty) + ' ';
+        puntas.push([tx, ty, k, u]); }
+      out += '<path d="' + som + '" transform="translate(0 ' + (m ? 9 : 12) + ')" fill="#04160e" opacity=".4"/>';
+      for (j = 0; j < 3; j++) if (d[j]) out += '<path d="' + d[j] + '" fill="url(#xmR' + k + j + ')"/>';
+      out += '<path d="' + vena + '" fill="none" stroke="#8fe0b3" stroke-opacity=".26" stroke-width="' + (m ? 1.4 : 1.8) + '" stroke-linecap="round"/>';
+      tiers[k] = { yT: yT, w: w, h: h }; }
+    // guirnaldas de perlas (línea punteada de puntas redondas = perlas) y cinta roja
+    var gu = '';
+    for (k = 2; k < n; k += 2) { var T = tiers[k], yy = T.yT - T.h * 0.3, ww = T.w * 0.9, inc = (k % 2 ? 1 : -1) * (m ? 12 : 20), dd = 'M' + f(cx - ww) + ' ' + f(yy - inc) + ' Q' + f(cx) + ' ' + f(yy + (m ? 30 : 44)) + ' ' + f(cx + ww) + ' ' + f(yy + inc);
+      if ((k / 2) % 2) gu += '<path d="' + dd + '" fill="none" stroke="#8a0c18" stroke-width="' + (m ? 6 : 8) + '" stroke-linecap="round" opacity=".5" transform="translate(0 3)"/><path d="' + dd + '" fill="none" stroke="#d6212f" stroke-width="' + (m ? 5 : 7) + '" stroke-linecap="round"/><path d="' + dd + '" fill="none" stroke="#ff8a92" stroke-width="1.6" stroke-linecap="round" transform="translate(0 -1.6)"/>';
+      else gu += '<path d="' + dd + '" fill="none" stroke="#03150d" stroke-opacity=".5" stroke-width="' + (m ? 6 : 7.5) + '" stroke-linecap="round" stroke-dasharray="0.1 ' + (m ? 9 : 11) + '" transform="translate(0 2.5)"/><path d="' + dd + '" fill="none" stroke="#e9b23a" stroke-width="' + (m ? 6 : 7.5) + '" stroke-linecap="round" stroke-dasharray="0.1 ' + (m ? 9 : 11) + '"/><path d="' + dd + '" fill="none" stroke="#fff6d2" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 ' + (m ? 9 : 11) + '" transform="translate(-1 -1.4)"/>'; }
+    // luces: dos tiras que cruzan cada piso; titilan desfasadas
+    var lu = '', nl = 0, LC = ['#fff3c4', '#ffd24a', '#ff5a66', '#fff3c4', '#7fe0b0', '#fff3c4', '#8fd0ff'];
+    for (k = 0; k < n; k++) { var T2 = tiers[k], cnt = Math.max(2, Math.round(T2.w * 2 / (m ? 62 : 72)));
+      for (j = 0; j <= cnt; j++) { var uu = -0.92 + 1.84 * j / cnt, lx = cx + uu * T2.w + (rnd() - 0.5) * 10, ly = T2.yT - T2.h * 0.62 + (k % 2 ? 1 : -1) * uu * 16 + 22 * (1 - uu * uu) + (rnd() - 0.5) * 10;
+        if (lx < 4 || lx > W - 4 || ly < apex + 20 || !lejos(lx, ly, -6, 26)) continue; var c = LC[nl % 7];
+        lu += '<g class="xm-l4" style="--d:-' + ((nl % 9) * 0.37).toFixed(2) + 's"><circle cx="' + f(lx) + '" cy="' + f(ly) + '" r="' + (m ? 10 : 13) + '" fill="' + c + '" opacity=".2"/><circle cx="' + f(lx) + '" cy="' + f(ly) + '" r="' + (m ? 3.6 : 4.4) + '" fill="' + c + '"/><circle cx="' + f(lx - 1) + '" cy="' + f(ly - 1) + '" r="' + (m ? 1.3 : 1.6) + '" fill="#fff"/></g>'; nl++; } }
+    // adornos en las puntas: bolitas de vidrio, estrellas, moños y bastones
+    var ad = '', na = 0, BC = [['#ff8f96', '#d2202e', '#7a0914'], ['#fff0b8', '#e9b23a', '#8f5f08'], ['#ffffff', '#e6e9f0', '#98a1b2'], ['#ff8f96', '#b3162b', '#5d0716'], ['#fff0b8', '#f0c04a', '#a8770f']];
+    defs += BC.map(function(c2, ix){ return '<radialGradient id="xmO' + ix + '" cx=".33" cy=".28" r=".8"><stop offset="0" stop-color="' + c2[0] + '"/><stop offset=".5" stop-color="' + c2[1] + '"/><stop offset="1" stop-color="' + c2[2] + '"/></radialGradient>'; }).join('')
+      + '<linearGradient id="xmOc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f6a1c"/><stop offset=".45" stop-color="#ffe9a6"/><stop offset="1" stop-color="#b9820f"/></linearGradient>';
+    for (j = 0; j < puntas.length; j++) { var pt = puntas[j], x = pt[0], y = pt[1] + 4; if (pt[2] === 0 || x < 16 || x > W - 16 || (j * 7 + pt[2] * 3) % 4 || !lejos(x, y, 16, 60)) continue;
+      var tipo = na % 6, r = (m ? 9 : 12) + (na % 3) * (m ? 1.5 : 2.5), g2 = '<g class="xm-a4" style="transform-origin:' + f(x) + 'px ' + f(y) + 'px;--t:' + (3.6 + (na % 4) * 0.5) + 's;--d:-' + (na * 0.6).toFixed(1) + 's">';
+      if (tipo === 3) g2 += '<path transform="translate(' + f(x) + ' ' + f(y + 12) + ') scale(' + (m ? 0.5 : 0.62) + ')" d="M0 -22 L5.5 -7 L21 -6.5 L9 3.5 L13 18.5 L0 9.5 L-13 18.5 L-9 3.5 L-21 -6.5 L-5.5 -7 Z" fill="url(#xmO4)" stroke="#8f5f08" stroke-width="1.4" stroke-linejoin="round"/>';
+      else if (tipo === 5) g2 += '<g transform="translate(' + f(x) + ' ' + f(y) + ') scale(' + (m ? 0.8 : 1) + ')"><path d="M0 2 V26 M0 2 a7 7 0 0 1 14 0 v3" fill="none" stroke="#fffdf7" stroke-width="6" stroke-linecap="round"/><path d="M0 2 V26 M0 2 a7 7 0 0 1 14 0 v3" fill="none" stroke="#d6212f" stroke-width="6" stroke-dasharray="4 5"/></g>';
+      else g2 += '<rect x="' + f(x - r * 0.3) + '" y="' + f(y) + '" width="' + f(r * 0.6) + '" height="' + f(r * 0.5) + '" rx="1.5" fill="url(#xmOc)"/><circle cx="' + f(x) + '" cy="' + f(y + r * 1.35) + '" r="' + f(r) + '" fill="url(#xmO' + (na % 4) + ')"/><ellipse cx="' + f(x - r * 0.34) + '" cy="' + f(y + r * 0.95) + '" rx="' + f(r * 0.3) + '" ry="' + f(r * 0.18) + '" fill="#fff" opacity=".85" transform="rotate(-32 ' + f(x - r * 0.34) + ' ' + f(y + r * 0.95) + ')"/>';
+      ad += g2 + '</g>'; na++; }
+    return '<svg class="xm-arb4" width="' + W + '" height="' + alto + '" viewBox="0 0 ' + W + ' ' + alto + '" aria-hidden="true"><defs>' + defs + '</defs>' + out + gu + ad + lu + '</svg>';
+  }
+  function escena4(es, bolas, regalos, m, W){
+    var i, cx = W / 2, Y0 = m ? 250 : 46, apex = Y0 + (m ? 78 : 94);
+    var TW = m ? W * 1.34 : Math.min(960, W * 0.66), PW = m ? 124 : Math.round(Math.max(118, Math.min(150, TW * 0.16))), hilo = m ? 32 : 44;
+    var paso = m ? 284 : 282, filasB = Math.max(1, Math.ceil((bolas.length + 1) / 2)), TH = (m ? 60 : 68) + paso * (filasB - 1) + (m ? 300 : 322), base = apex + TH, hwB = TW / 2;
+    function hw(y){ return Math.max(3, (Math.min(y, base) - apex) / TH * hwB); }
+    var filas = m ? Math.ceil(regalos.length / 2) : (regalos.length ? 1 : 0), altoReg = m ? filas * 322 + 6 : (regalos.length ? 392 : 0);
+    var yReg = base + (m ? 86 : 64), piso = base + 34, total = yReg + altoReg + (m ? 150 : 138);
+    var h = '<div class="xm-pared" style="height:' + piso + 'px"></div><div class="xm-zocalo" style="top:' + (piso - (m ? 120 : 168)) + 'px;height:' + (m ? 120 : 168) + 'px"></div><div class="xm-madera" style="top:' + piso + 'px"></div>';
+    // guirnalda de pino con luces y moños en lo alto de la pared
+    var ng = Math.max(2, Math.round(W / (m ? 195 : 260))), an = W / ng, gd = '', gl = '', gm = '', col = ['#ffd24a', '#ff5a66', '#fff3c4', '#7fe0b0'];
+    for (i = 0; i < ng; i++) { var x0 = i * an, x1 = x0 + an; gd += (i ? ' ' : 'M' + x0.toFixed(0) + ' 6 ') + 'Q' + (x0 + an / 2).toFixed(0) + ' ' + (m ? 62 : 84) + ' ' + x1.toFixed(0) + ' 6';
+      for (var q = 1; q < 6; q++) { var t = q / 6, lx = x0 + an * t, ly = 6 + (m ? 56 : 78) * 2 * t * (1 - t) + 9; gl += '<circle class="xm-l4" style="--d:-' + ((i * 5 + q) % 7 * 0.4).toFixed(1) + 's" cx="' + lx.toFixed(0) + '" cy="' + ly.toFixed(0) + '" r="' + (m ? 4 : 5) + '" fill="' + col[(i + q) % 4] + '"/>'; }
+      if (i) gm += '<g transform="translate(' + (x0 - (m ? 24 : 32)) + ' ' + (m ? -8 : -10) + ') scale(' + (m ? 0.4 : 0.54) + ')">' + mono3('#d6212f', '#8a0c18', '#ff8a92').replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '</g>'; }
+    h += '<svg class="xm-guir4" width="' + W + '" height="' + (m ? 80 : 104) + '" viewBox="0 0 ' + W + ' ' + (m ? 80 : 104) + '" aria-hidden="true"><path d="' + gd + '" fill="none" stroke="#062c1b" stroke-width="' + (m ? 26 : 34) + '" stroke-dasharray="3 4" opacity=".9"/><path d="' + gd + '" fill="none" stroke="#11703f" stroke-width="' + (m ? 20 : 26) + '" stroke-dasharray="4 3"/><path d="' + gd + '" fill="none" stroke="#2f9d66" stroke-width="' + (m ? 9 : 12) + '" stroke-dasharray="5 4" transform="translate(0 -3)"/>' + gl + gm + '</svg>';
+    // alfombra
+    var rxA = m ? W * 0.6 : Math.min(W * 0.47, 730), yA0 = piso + (m ? 26 : 20), yA1 = total - (m ? 26 : 22);
+    h += '<div class="xm-alfombra" style="left:' + (cx - rxA).toFixed(0) + 'px;width:' + (rxA * 2).toFixed(0) + 'px;top:' + yA0 + 'px;height:' + (yA1 - yA0) + 'px"><i></i></div>';
+    // maceta y tronco
+    h += '<div class="xm-maceta" style="left:' + cx + 'px;top:' + (base - (m ? 34 : 44)) + 'px;--w:' + (m ? 110 : 150) + 'px"><i></i></div>';
+    // dónde van las bolitas con producto: 1, 2, 2…
+    var P = [], fila = 0, k = 0;
+    while (k < bolas.length) { var yT = apex + (m ? 60 : 68) + fila * paso, yc = yT + hilo + PW / 2, cuantos = fila === 0 ? 1 : Math.min(2, bolas.length - k);
+      if (cuantos === 1) P.push([cx, yT]); else { var dx = Math.min(hw(yc) * (fila === 1 ? 0.62 : 0.66), W / 2 - PW / 2 - 12); dx = Math.max(dx, PW / 2 + (m ? 10 : 24)); P.push([cx - dx, yT + (m ? 0 : 8)]); P.push([cx + dx, yT]); }
+      k += cuantos; fila++; }
+    function lejos(x, y, mx, my){ for (var q2 = 0; q2 < P.length; q2++) { if (Math.abs(x - P[q2][0]) < PW / 2 + mx && y > P[q2][1] - 8 && y < P[q2][1] + hilo + PW + my) return false; } return true; }
+    h += arbolSVG(W, base + 40, m, { cx: cx, apex: apex, base: base, hwB: hwB }, lejos);
+    h += '<div class="xm-estrella" style="left:' + cx + 'px;top:' + (apex - (m ? 58 : 72)) + 'px;--w:' + (m ? 82 : 102) + 'px"><i></i><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="xmEs4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6cf"/><stop offset=".45" stop-color="#f7cf62"/><stop offset="1" stop-color="#c98a14"/></linearGradient></defs>'
+      + '<path d="M50 4 L61.5 36 L95 37.5 L68.5 58.5 L78 91 L50 72 L22 91 L31.5 58.5 L5 37.5 L38.5 36 Z" fill="url(#xmEs4)" stroke="#8a5f08" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round"/><path d="M50 4 L50 72 L22 91 L31.5 58.5 L5 37.5 L38.5 36 Z" fill="#fff" opacity=".22"/></svg></div>';
+    // título: rojo, blanco y verde
+    h += '<div class="xm-t4"><span class="k">' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</span><h2><span>Ofertas de</span><em>Navidad</em></h2><p>Tocá una bolita o un regalo para verlo.</p><span class="cd" data-xmcd="1"></span><span class="ac">' + A.acebo() + '</span></div>';
+    for (i = 0; i < bolas.length; i++) h += b4HTML(bolas[i], i, P[i][0], P[i][1], PW, m);
+    // sobre la alfombra: juguetes, frascos y otros regalitos (adorno) alrededor de los regalos con producto
+    var yb = total - (m ? 40 : 34), D = [];
+    if (m) { D = [['oso', 5, yb, 90], ['fr0', 30, yb + 4, 40], ['fr1', 42, yb + 10, 44], ['fr2', 55, yb + 2, 36], ['tren', 97, yb + 8, 122, 1], ['rg0', 3, yReg + altoReg * 0.5 + 30, 54], ['rg1', 97, yReg + altoReg * 0.5 + 30, 50, 1]]; }
+    else { var L0 = cx - rxA, AN = rxA * 2; D = [['rg2', L0 + AN * 0.035, yReg + altoReg - 96, 104], ['oso', L0 + AN * 0.085, yReg + altoReg - 6, 150], ['rg0', L0 + AN * 0.19, yb + 2, 90], ['fr2', L0 + AN * 0.265, yb + 2, 52], ['fr0', L0 + AN * 0.33, yb + 10, 64], ['fr1', L0 + AN * 0.43, yb + 14, 66], ['fr2', L0 + AN * 0.505, yb + 6, 56], ['fr0', L0 + AN * 0.575, yb + 12, 54], ['tren', L0 + AN * 0.7, yb + 10, 226], ['rg1', L0 + AN * 0.93, yReg + altoReg - 30, 100], ['fr1', L0 + AN * 0.87, yb, 58], ['fr2', L0 + AN * 0.985, yb - 60, 48]]; }
+    var RG = [['#1c9a61', '#f0c04a', '#0b5a37'], ['#f6efe0', '#d6212f', '#8a0c18'], ['#c91b29', '#fffdf7', '#8a0c18']];
+    for (i = 0; i < D.length; i++) { var d = D[i], tp = d[0], art = tp === 'oso' ? A.oso() : tp === 'tren' ? A.tren() : tp.charAt(0) === 'f' ? A.frasco(Number(tp.charAt(2))) : A.regalito.apply(null, RG[Number(tp.charAt(2))]);
+      h += '<div class="xm-j4 ' + tp.replace(/\d/, '') + '" style="' + (m ? (d[4] ? 'right:' + (100 - d[1]) + '%' : 'left:' + d[1] + '%') : 'left:' + d[1].toFixed(0) + 'px') + ';top:' + d[2].toFixed(0) + 'px;--w:' + d[3] + 'px;--i:' + i + '">' + art + '</div>'; }
+    if (!m && W >= 1240) h += '<div class="xm-casca" style="left:' + Math.max(8, W * 0.022) + 'px;top:' + (piso - 150) + 'px;--w:118px">' + A.cascanueces('rojo') + '</div><div class="xm-casca" style="right:' + Math.max(8, W * 0.022) + 'px;top:' + (piso - 150) + 'px;--w:118px;--d:-1.7s">' + A.cascanueces('verde') + '</div>';
+    if (regalos.length) { h += '<div id="xmRegalos" class="xm-r3" style="top:' + yReg + 'px">'; for (i = 0; i < regalos.length; i++) h += g3HTML(regalos[i], i); h += '</div>'; }
+    es.style.height = total + 'px'; es.innerHTML = h; animar(es);
   }
   function pintarPino(cv, W, H, m, g, luces){
     if (!cv || !cv.getContext) return; var id = ++_pinta, lite = document.documentElement.classList.contains('lite');

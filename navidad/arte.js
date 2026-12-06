@@ -261,3 +261,51 @@
   window.XM_ARTE = { vuelo: vuelo, reno: reno, duende: duende, cascanueces: cascanueces, bolita: bolita, destello: destello, copo: copo, acebo: acebo, gorro: gorro, baston: baston, mono: mono, estrella: estrella, rama: rama,
     col: { T: T, ROJO: ROJO, ROJO2: ROJO2, VERDE: VERDE, VERDE2: VERDE2, ORO: ORO, ORO2: ORO2, BLANCO: BLANCO } };
 })();
+
+/* ── Juguetes, frascos y regalitos del living (árbol 4): dibujo con volumen, sin contorno de tinta ── */
+(function(){
+  var A = window.XM_ARTE; if (!A) return; var n = 0;
+  function id(){ return 'xmJ' + (++n); }
+  function svg(vb, h){ return '<svg viewBox="' + vb + '" aria-hidden="true" focusable="false">' + h + '</svg>'; }
+  A.oso = function(){ var g = id(), u = 'url(#' + g + ')';
+    return svg('0 0 130 140', '<defs><radialGradient id="' + g + '" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#dfa86e"/><stop offset=".6" stop-color="#b87d44"/><stop offset="1" stop-color="#87572a"/></radialGradient></defs>'
+      + '<ellipse cx="38" cy="118" rx="23" ry="17" fill="' + u + '"/><ellipse cx="92" cy="118" rx="23" ry="17" fill="' + u + '"/><ellipse cx="33" cy="120" rx="10" ry="8" fill="#f3d8ae"/><ellipse cx="97" cy="120" rx="10" ry="8" fill="#f3d8ae"/>'
+      + '<ellipse cx="65" cy="92" rx="34" ry="36" fill="' + u + '"/><ellipse cx="65" cy="99" rx="20" ry="22" fill="#f3d8ae" opacity=".85"/>'
+      + '<ellipse cx="29" cy="85" rx="12" ry="20" transform="rotate(24 29 85)" fill="' + u + '"/><ellipse cx="101" cy="85" rx="12" ry="20" transform="rotate(-24 101 85)" fill="' + u + '"/>'
+      + '<circle cx="39" cy="27" r="13" fill="' + u + '"/><circle cx="91" cy="27" r="13" fill="' + u + '"/><circle cx="39" cy="28" r="6.5" fill="#f3d8ae"/><circle cx="91" cy="28" r="6.5" fill="#f3d8ae"/>'
+      + '<circle cx="65" cy="47" r="31" fill="' + u + '"/><ellipse cx="65" cy="57" rx="15" ry="12" fill="#f8e6c8"/><ellipse cx="65" cy="51.5" rx="5.5" ry="4" fill="#3a2415"/>'
+      + '<path d="M65 55 V61 M58 63 Q65 68 72 63" fill="none" stroke="#3a2415" stroke-width="2" stroke-linecap="round"/>'
+      + '<circle cx="53" cy="43" r="3.6" fill="#2a1a10"/><circle cx="77" cy="43" r="3.6" fill="#2a1a10"/><circle cx="54.2" cy="41.8" r="1.2" fill="#fff"/><circle cx="78.2" cy="41.8" r="1.2" fill="#fff"/>'
+      + '<path d="M65 76 L43 65 Q39 76 43 87 Z" fill="#d6212f"/><path d="M65 76 L87 65 Q91 76 87 87 Z" fill="#d6212f"/><circle cx="65" cy="76" r="6.5" fill="#a50f1c"/>'
+      + '<path d="M38 26 Q60 -12 95 12 Q109 24 113 46 Q101 31 86 27 Q62 18 38 26 Z" fill="#d6212f"/><path d="M36 26 Q64 10 93 24" fill="none" stroke="#fffdf7" stroke-width="10" stroke-linecap="round"/><circle cx="113" cy="48" r="8" fill="#fffdf7"/>'); };
+  A.tren = function(){ var r = id(), v = id(), o = id();
+    function rueda(x, y, q){ return '<circle cx="' + x + '" cy="' + y + '" r="' + q + '" fill="#22202c"/><circle cx="' + x + '" cy="' + y + '" r="' + (q * 0.62).toFixed(1) + '" fill="#d6212f"/><circle cx="' + x + '" cy="' + y + '" r="' + (q * 0.26).toFixed(1) + '" fill="#f6cf75"/>'; }
+    return svg('0 -14 232 134', '<defs><linearGradient id="' + r + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef3b48"/><stop offset="1" stop-color="#b3111e"/></linearGradient><linearGradient id="' + v + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27a56b"/><stop offset="1" stop-color="#0c6039"/></linearGradient><linearGradient id="' + o + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".5" stop-color="#f1c04c"/><stop offset="1" stop-color="#b9820f"/></linearGradient></defs>'
+      + '<rect x="20" y="40" width="24" height="22" rx="2" fill="#d6212f"/><rect x="30" y="40" width="4" height="22" fill="#f6cf75"/><rect x="48" y="44" width="22" height="18" rx="2" fill="#f1c04c"/><rect x="57" y="44" width="4" height="18" fill="#178a55"/>'
+      + '<rect x="8" y="58" width="80" height="34" rx="6" fill="url(#' + v + ')"/><rect x="8" y="70" width="80" height="6" fill="url(#' + o + ')"/>'
+      + '<rect x="86" y="82" width="20" height="5" rx="2" fill="#22202c"/>'
+      + '<rect x="186" y="22" width="14" height="24" fill="url(#' + o + ')"/><rect x="181" y="15" width="24" height="9" rx="3" fill="url(#' + o + ')"/>'
+      + '<rect x="138" y="42" width="76" height="32" rx="16" fill="url(#' + r + ')"/><rect x="104" y="66" width="114" height="26" rx="6" fill="url(#' + r + ')"/>'
+      + '<rect x="104" y="26" width="42" height="48" rx="5" fill="#a50f1c"/><rect x="113" y="35" width="24" height="19" rx="3" fill="#fff5d6"/><rect x="97" y="19" width="56" height="10" rx="4" fill="url(#' + o + ')"/>'
+      + '<circle cx="166" cy="42" r="9" fill="url(#' + o + ')"/><rect x="150" y="56" width="62" height="5" rx="2.5" fill="url(#' + o + ')"/><circle cx="215" cy="56" r="6.5" fill="#fff3b0"/><path d="M216 92 L230 104 H204 Z" fill="url(#' + o + ')"/>'
+      + rueda(28, 98, 13) + rueda(68, 98, 13) + rueda(124, 97, 15) + rueda(164, 100, 12) + rueda(196, 100, 12)
+      + '<rect x="120" y="94" width="80" height="4.5" rx="2" fill="#f6cf75"/>'
+      + '<g fill="#fff" opacity=".85"><circle cx="196" cy="6" r="7"/><circle cx="207" cy="-3" r="5.5"/><circle cx="188" cy="-4" r="4.5"/></g>'); };
+  A.frasco = function(t){ var g = id(), u = 'url(#' + g + ')', c = id(), uc = 'url(#' + c + ')';
+    var tapa = '<linearGradient id="' + c + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9a6f12"/><stop offset=".35" stop-color="#fff0bd"/><stop offset=".6" stop-color="#f1c04c"/><stop offset="1" stop-color="#a57a1c"/></linearGradient>';
+    if (t === 1) return svg('0 0 60 104', '<defs><radialGradient id="' + g + '" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe3ec"/><stop offset=".55" stop-color="#f59ab5"/><stop offset="1" stop-color="#c8527a"/></radialGradient>' + tapa + '</defs>'
+      + '<ellipse cx="30" cy="100" rx="22" ry="3.5" fill="rgba(20,10,10,.25)"/><rect x="24" y="32" width="12" height="14" fill="#f3e7ea"/><circle cx="30" cy="22" r="12" fill="' + uc + '"/><rect x="21" y="30" width="18" height="6" rx="2" fill="' + uc + '"/>'
+      + '<ellipse cx="30" cy="70" rx="25" ry="28" fill="' + u + '"/><ellipse cx="30" cy="72" rx="11" ry="12" fill="#fffdf7" opacity=".92"/><path d="M12 62 Q14 48 24 44" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.5" stroke-linecap="round"/>');
+    if (t === 2) return svg('0 0 60 104', '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#15151c"/><stop offset=".4" stop-color="#3a3a48"/><stop offset="1" stop-color="#0c0c11"/></linearGradient>' + tapa + '</defs>'
+      + '<ellipse cx="30" cy="100" rx="19" ry="3.2" fill="rgba(20,10,10,.25)"/><rect x="20" y="6" width="20" height="26" rx="2" fill="' + u + '"/><rect x="20" y="6" width="20" height="4" fill="' + uc + '"/><rect x="24" y="30" width="12" height="6" fill="' + uc + '"/>'
+      + '<rect x="13" y="34" width="34" height="64" rx="5" fill="' + u + '"/><rect x="13" y="58" width="34" height="14" fill="' + uc + '"/><rect x="17" y="40" width="4" height="52" rx="2" fill="#fff" opacity=".28"/>');
+    return svg('0 0 60 104', '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".5" stop-color="#f0b94a"/><stop offset="1" stop-color="#c98416"/></linearGradient>' + tapa + '</defs>'
+      + '<ellipse cx="30" cy="100" rx="23" ry="3.5" fill="rgba(20,10,10,.25)"/><rect x="19" y="6" width="22" height="24" rx="3" fill="' + uc + '"/><rect x="24" y="28" width="12" height="12" fill="#f1eee6"/>'
+      + '<rect x="7" y="38" width="46" height="60" rx="8" fill="' + u + '"/><rect x="7" y="38" width="46" height="60" rx="8" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>'
+      + '<rect x="17" y="56" width="26" height="22" rx="2" fill="#fffdf7"/><rect x="21" y="62" width="18" height="2" fill="#c98416"/><rect x="23" y="68" width="14" height="2" fill="#c98416" opacity=".6"/><rect x="12" y="44" width="5" height="46" rx="2.5" fill="#fff" opacity=".5"/>'); };
+  A.regalito = function(c1, c2, c3){ var g = id();
+    return svg('0 0 100 100', '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient></defs>'
+      + '<ellipse cx="50" cy="96" rx="44" ry="4" fill="rgba(20,10,10,.28)"/><rect x="9" y="40" width="82" height="55" rx="3" fill="' + c1 + '"/><rect x="9" y="40" width="82" height="55" rx="3" fill="url(#' + g + ')"/><rect x="44" y="40" width="12" height="55" fill="' + c2 + '"/>'
+      + '<rect x="5" y="29" width="90" height="16" rx="3" fill="' + c1 + '"/><rect x="5" y="29" width="90" height="16" rx="3" fill="url(#' + g + ')"/><rect x="5" y="29" width="90" height="5" rx="2.5" fill="#fff" opacity=".2"/><rect x="43" y="29" width="14" height="16" fill="' + c2 + '"/>'
+      + '<path d="M49 30 C36 6 10 4 12 20 C14 34 36 34 49 31 Z" fill="' + c2 + '"/><path d="M51 30 C64 6 90 4 88 20 C86 34 64 34 51 31 Z" fill="' + c2 + '"/><path d="M46 29 C38 17 24 15 23 22 C23 28 36 30 46 30 Z" fill="' + (c3 || '#000') + '" opacity=".28"/><path d="M54 29 C62 17 76 15 77 22 C77 28 64 30 54 30 Z" fill="' + (c3 || '#000') + '" opacity=".28"/><rect x="43" y="24" width="14" height="12" rx="4" fill="' + c2 + '"/>'); };
+})();
