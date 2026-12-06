@@ -278,19 +278,6 @@
       + '<circle cx="53" cy="43" r="3.6" fill="#2a1a10"/><circle cx="77" cy="43" r="3.6" fill="#2a1a10"/><circle cx="54.2" cy="41.8" r="1.2" fill="#fff"/><circle cx="78.2" cy="41.8" r="1.2" fill="#fff"/>'
       + '<path d="M65 76 L43 65 Q39 76 43 87 Z" fill="#d6212f"/><path d="M65 76 L87 65 Q91 76 87 87 Z" fill="#d6212f"/><circle cx="65" cy="76" r="6.5" fill="#a50f1c"/>'
       + '<path d="M38 26 Q60 -12 95 12 Q109 24 113 46 Q101 31 86 27 Q62 18 38 26 Z" fill="#d6212f"/><path d="M36 26 Q64 10 93 24" fill="none" stroke="#fffdf7" stroke-width="10" stroke-linecap="round"/><circle cx="113" cy="48" r="8" fill="#fffdf7"/>'); };
-  A.tren = function(){ var r = id(), v = id(), o = id();
-    function rueda(x, y, q){ return '<circle cx="' + x + '" cy="' + y + '" r="' + q + '" fill="#22202c"/><circle cx="' + x + '" cy="' + y + '" r="' + (q * 0.62).toFixed(1) + '" fill="#d6212f"/><circle cx="' + x + '" cy="' + y + '" r="' + (q * 0.26).toFixed(1) + '" fill="#f6cf75"/>'; }
-    return svg('0 -14 232 134', '<defs><linearGradient id="' + r + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ef3b48"/><stop offset="1" stop-color="#b3111e"/></linearGradient><linearGradient id="' + v + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27a56b"/><stop offset="1" stop-color="#0c6039"/></linearGradient><linearGradient id="' + o + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0bd"/><stop offset=".5" stop-color="#f1c04c"/><stop offset="1" stop-color="#b9820f"/></linearGradient></defs>'
-      + '<rect x="20" y="40" width="24" height="22" rx="2" fill="#d6212f"/><rect x="30" y="40" width="4" height="22" fill="#f6cf75"/><rect x="48" y="44" width="22" height="18" rx="2" fill="#f1c04c"/><rect x="57" y="44" width="4" height="18" fill="#178a55"/>'
-      + '<rect x="8" y="58" width="80" height="34" rx="6" fill="url(#' + v + ')"/><rect x="8" y="70" width="80" height="6" fill="url(#' + o + ')"/>'
-      + '<rect x="86" y="82" width="20" height="5" rx="2" fill="#22202c"/>'
-      + '<rect x="186" y="22" width="14" height="24" fill="url(#' + o + ')"/><rect x="181" y="15" width="24" height="9" rx="3" fill="url(#' + o + ')"/>'
-      + '<rect x="138" y="42" width="76" height="32" rx="16" fill="url(#' + r + ')"/><rect x="104" y="66" width="114" height="26" rx="6" fill="url(#' + r + ')"/>'
-      + '<rect x="104" y="26" width="42" height="48" rx="5" fill="#a50f1c"/><rect x="113" y="35" width="24" height="19" rx="3" fill="#fff5d6"/><rect x="97" y="19" width="56" height="10" rx="4" fill="url(#' + o + ')"/>'
-      + '<circle cx="166" cy="42" r="9" fill="url(#' + o + ')"/><rect x="150" y="56" width="62" height="5" rx="2.5" fill="url(#' + o + ')"/><circle cx="215" cy="56" r="6.5" fill="#fff3b0"/><path d="M216 92 L230 104 H204 Z" fill="url(#' + o + ')"/>'
-      + rueda(28, 98, 13) + rueda(68, 98, 13) + rueda(124, 97, 15) + rueda(164, 100, 12) + rueda(196, 100, 12)
-      + '<rect x="120" y="94" width="80" height="4.5" rx="2" fill="#f6cf75"/>'
-      + '<g fill="#fff" opacity=".85"><circle cx="196" cy="6" r="7"/><circle cx="207" cy="-3" r="5.5"/><circle cx="188" cy="-4" r="4.5"/></g>'); };
   A.frasco = function(t){ var g = id(), u = 'url(#' + g + ')', c = id(), uc = 'url(#' + c + ')';
     var tapa = '<linearGradient id="' + c + '" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9a6f12"/><stop offset=".35" stop-color="#fff0bd"/><stop offset=".6" stop-color="#f1c04c"/><stop offset="1" stop-color="#a57a1c"/></linearGradient>';
     if (t === 1) return svg('0 0 60 104', '<defs><radialGradient id="' + g + '" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe3ec"/><stop offset=".55" stop-color="#f59ab5"/><stop offset="1" stop-color="#c8527a"/></radialGradient>' + tapa + '</defs>'

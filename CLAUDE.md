@@ -233,16 +233,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     halo y chispas y "campanazo" al pasar el mouse, regalos que pegan un saltito de a uno (`xmBrinco`) y se abren con luz y chispas.
     **Carrito:** el arbolito suma un regalito al pie por cada producto distinto del pedido, hasta 5 (`carroSvg(n)` + `cuantos()`; el
     dibujo de arriba va por la variable `--xm-carro`, el del menú de abajo se reemplaza; se actualiza al envolver `updateCartCount`).
-  - **Quinta tanda (2026-12-06): árbol 4 · "Clásico"** (`escena4`, clase `xm-cla`, link `/navidad/4/`). Ger rechazó del árbol 3 el
-    título y el fondo dorados ("más navideño") y el pino pintado; pidió piso con alfombra, perfumes, otros regalos y juguetes, y un
-    árbol con todos los adornos. Es un **living navideño**: pared roja con guirnalda de luces arriba (`.xm-guir4`), zócalo blanco
-    (`.xm-zocalo`), piso de madera (`.xm-madera`) y alfombra ovalada (`.xm-alfombra`) con los 4 regalos con producto y, de adorno, osito,
-    trencito, frascos de perfume y regalitos (`A.oso` / `A.tren` / `A.frasco(0..2)` / `A.regalito` al final de `arte.js`, clase `.xm-j4`,
-    con vida propia) + cascanueces en PC. El **árbol es un SVG** (`arbolSVG`: 12 pisos de ramas dentadas con degradé, de abajo hacia
-    arriba; guirnaldas de perlas —línea punteada de puntas redondas— y cintas rojas; luces `.xm-l4` que titilan; bolitas, estrellas y
-    bastones en las puntas `.xm-a4`), sin lienzo. Título blanco con sombra verde y bastón de caramelo (`.xm-t4`). **Bolita nueva**
-    (`.xm-b3.xm-b4`): esfera de color con brillo, ventana con aro dorado, moño, cinta roja con el precio y etiqueta con marca, nombre y
-    "Antes". Los regalos usan `.xm-g3`. Selector con 4 botones; `plantilla_textos.arbol` = 2, 3 o 4.
+  - **Quinta tanda (2026-12-06): árbol 4 · "De cerca"** (`escena4`, clase `xm-real xm-zoom`, link `/navidad/4/`). Hubo un árbol 4
+    anterior ("Clásico": árbol ENTERO dibujado en SVG, living con pared roja y alfombra ovalada vista de arriba) que **Ger rechazó entero**
+    ("el más feo de todos", "esta palmera", "esa alfombra en 2D horrible"): se borró. **Lo que pidió y hay que respetar: el árbol
+    CORTADO y con zoom (como el original), no entero; con detalles, luces y adornos metidos en el follaje, y una base bien hecha
+    (buen tronco, regalos, piso). Nada plano ni "2D".** También había rechazado el título y el fondo dorados del árbol 3.
+    Cómo está hecho: el mismo motor `pintarPino` en modo de cerca (`g.zoom` agranda ramas y ramitas, `g.arco` arquea el borde de abajo
+    para que se vea el tronco, `g.adornos(c)` pinta encima): bolas de vidrio, piñas, moños de raso, bayas, bastones y guirnaldas de
+    perlas van **pintados en el lienzo** (`cBola` / `cPina` / `cMono` / `cBayas` / `cBaston` / `cPerlas`, con sombra sobre el follaje).
+    La base es otro lienzo (`pintarBase`, `.xm-base5`): pared en penumbra, **piso de madera en perspectiva** (tablas que van a un punto
+    de fuga), tronco con corteza, falda de terciopelo rojo con pliegues y borde de piel. Encima: regalitos de adorno al fondo, frascos de
+    perfume y osito adelante (`.xm-j4`, de `A.regalito` / `A.frasco` / `A.oso` al final de `arte.js`), los 4 regalos con producto
+    partidos 2 y 2 a los lados del tronco (`.xm-r5`), viñeta y luces fuera de foco (`.xm-vin5` / `.xm-bok5`) y el cartel de terciopelo
+    rojo con nieve (`.xm-t5`). Bolitas `.xm-b3` con la etiqueta colgando de un hilo. Selector con 4 botones; `plantilla_textos.arbol` = 2, 3 o 4.
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
