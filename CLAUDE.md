@@ -254,6 +254,18 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     precio grande y el cartel "Precio de Navidad" van SOLO en la caja única de la oferta (`.popt.lit[style*="grid-column"]`). En la
     vista previa, si el catálogo vuelve a traer las ofertas y pisa los productos de ejemplo, se cargan de nuevo en el momento y se
     redibujan las tarjetas (`pisado` / `reiny` en `sync`).
+  - **Séptima tanda (2026-12-06): QUEDA UN SOLO ÁRBOL.** Ger eligió el "De cerca" (`escena4`) y pidió descartar los otros: se borraron
+    los árboles 1 (dibujo), 2 (realista) y 3 (dorado) con sus bolitas y regalos viejos (`.xm-pb` / `.xm-pr`), el selector de árbol
+    (`#xmArbolSel`, `arbolTipo`, `plantilla_textos.arbol`: ya no se usa) y los links `/navidad/2/` y `/navidad/3/`. **Lo que dicen las
+    tandas de arriba sobre esos árboles es historia.** Quedan `/navidad/` (abre el inicio) y `/navidad/4/` (abre derecho en la pestaña).
+    `pintarPino` conserva el modo de árbol entero (`g.apex`) aunque hoy no lo usa nadie.
+    **Movimiento (Ger: los saltitos de regalos y frascos eran "horribles, básicos y feos"): nada de saltos, rebotes ni estirones.**
+    Todo lento y con freno suave (`cubic-bezier(.22,1,.36,1)`): bolitas y regalos aparecen al llegar a la pantalla (`xmBaja` /
+    `xmAparece`); en reposo solo se mueve la luz (un brillo que recorre el papel, la tapa y el vidrio de a un regalo por vez
+    —`xmLustre` / `xmLustreV`—, destellos chicos `xmDestello`, péndulo de ±1,8° en las bolitas, la etiqueta apenas); al pasar el mouse
+    o tocar, la tapa se levanta despacio y sale luz de adentro. Los frascos del piso están quietos con un destello en la tapa; el osito
+    apenas respira.
+    **Luces de la barra de pestañas en el celular:** más chicas y más juntas (34 px), porque tapaban los botones de filtros.
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
