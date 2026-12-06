@@ -281,6 +281,15 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     **profundidad** (`C[]`: 0 = contra la pared, 1 = adelante → tamaño, altura, luz y qué tapa a qué; `.xm-fr`), entre ~17 regalitos de
     adorno (`A.regalito`, 6 combinaciones) y el osito (a Ger le gustó: se queda). "Un árbol inundado de regalos". Son adorno: no se
     tocan ni se compran. `A.frasco` (los dibujados) se borró.
+  - **Novena tanda (2026-12-06): los perfumes y cajas van en UN SOLO MONTÓN** (Ger: "todos juntos, no desparramados, abajo del
+    tronco, con los regalos, y que no queden tan 2D"). En `escena4`: `fila(y, ancho, patrón, alto, curva)` arma cada fila como un arco
+    (letras del patrón: `f` perfume, `F` perfume acostado, `g` caja, `p` perfume parado sobre una caja, `o` osito), de adelante hacia
+    atrás (los más vendidos quedan adelante), y `pila()` pone una caja chica sobre una grande. PC: el montón va al pie del tronco, entre
+    los regalos 2 y 3, y se abre adelante (nunca más ancho que ±405 px). Celular: va ENTRE el tronco y los regalos (`altoM`), no al
+    final. Para el volumen: `A.regalito(c1,c2,c3,lado)` dibuja la caja con frente, costado y tapa (`lado=-1` la espeja: cada caja
+    muestra la cara que mira al medio), cada perfume gira un poco según su lado (`--ry`), lleva sombra en el piso (`.xm-fs`) y una capa
+    de luz y sombra con su misma silueta (`.sh`, máscara de CSS con la misma foto: **no carga desde `file://`**, probar sirviendo el
+    sitio con `ctx.route`, ver `nav/monton.js`).
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`

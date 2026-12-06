@@ -365,55 +365,50 @@
     var pos0 = m ? POS_M : POS_PC, sube = m ? 44 : 30, pos = pos0.map(function(q){ return [q[0], q[1] - sube]; }), H = m ? 1234 : 790, i, j, cx = W / 2, Z = m ? 1.22 : 1.5, PW = m ? 132 : 170;
     if (bolas.length < 5) { var ult = pos[Math.max(0, bolas.length - 1)][1]; H = Math.max(m ? 620 : 700, ult + (m ? 380 : 430)); }
     var filas = m ? Math.ceil(regalos.length / 2) : (regalos.length ? 1 : 0);
-    var yPiso = H + (m ? 104 : 124), yBase = yPiso + (m ? 78 : 112), yReg = m ? yBase + 46 : yPiso - 110, altoReg = m ? filas * 322 + 6 : (regalos.length ? 372 : 0);
-    var total = (m ? yReg + altoReg + 306 : yPiso + 506), arco = m ? 46 : 118, Lmax = 225 * (m ? 0.78 : 1) * Z, yB = H - Lmax * 0.86;
+    var altoM = m ? 238 : 0;                                                  // en el celular el montón va entre el tronco y los regalos
+    var yPiso = H + (m ? 104 : 124), yBase = yPiso + (m ? 78 : 112), yReg = m ? yBase + altoM : yPiso - 110, altoReg = m ? filas * 322 + 6 : (regalos.length ? 372 : 0);
+    var total = (m ? yReg + altoReg + 34 : yPiso + 548), arco = m ? 46 : 118, Lmax = 225 * (m ? 0.78 : 1) * Z, yB = H - Lmax * 0.86;
     function yInf(x){ var u = (x - cx) / (W / 2); return yB + arco * u * u; }
     var sem = 17; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
     function libre(x, y, mx, my){ for (var q = 0; q < bolas.length; q++) { var px = pos[q][0] / 100 * W, py = pos[q][1]; if (Math.abs(x - px) < PW / 2 + mx && y > py - 30 && y < py + (m ? 300 : 350) + my) return false; }
       if (Math.abs(x - cx) < Math.min(330, W * 0.5) && y < (m ? 250 : 240)) return false; return y < yInf(x) + Lmax * 0.45; }
     var topB = H - (m ? 200 : 250), h = '<canvas class="xm-base5" aria-hidden="true" style="top:' + topB + 'px"></canvas>';
-    // ── bajo el árbol: los 30 perfumes más vendidos de Belle (20 árabes + 10 internacionales; fotos reales recortadas, en
-    //    navidad/frascos/), muchos regalitos y el osito. Cada cosa tiene una PROFUNDIDAD (0 = contra la pared, 1 = bien adelante):
-    //    de ahí salen su tamaño, su altura en pantalla, cuánta luz le llega y qué tapa a qué. Es adorno: no se toca ni se compra. ──
+    // ── bajo el árbol: UN SOLO MONTÓN pegado al tronco, junto a los regalos (Ger: "todos juntos, no desparramados"). Son los 30
+    //    perfumes más vendidos de Belle (20 árabes + 10 internacionales; fotos reales recortadas, en navidad/frascos/), cajas de
+    //    regalo y el osito. Se arma por filas de adelante hacia atrás (los más vendidos quedan adelante, enteros): cada fila es un
+    //    arco, más angosta y más chica cuanto más atrás, y en el medio hay cosas apiladas. Para que no quede plano: las cajas se
+    //    dibujan con sus tres caras, cada cosa gira un poco según de qué lado del tronco está, lleva su sombra en el piso y una
+    //    capa de luz y sombra con su misma silueta. Es adorno: no se toca ni se compra. ──
     var FR = [1.4, 0.86, 1.067, 1.233, 0.673, 1.143, 1.033, 1.227, 1.117, 0.887, 0.83, 1.21, 0.833, 1.267, 1.093, 1.043, 0.933, 0.94, 0.483, 0.977, 1.107, 1.013, 1.173, 0.75, 0.87, 0.783, 0.567, 1.353, 1.22, 0.907];
     var RG = [['#1c9a61', '#f0c04a', '#0b5a37'], ['#f6efe0', '#d6212f', '#8a0c18'], ['#c91b29', '#fffdf7', '#8a0c18'], ['#e9b23a', '#c91b29', '#8f5f08'], ['#0f6b43', '#fffdf7', '#06331f'], ['#7d0f1c', '#f0c04a', '#4c040b']];
     var s2 = 53; function r2(){ s2 = (s2 * 9301 + 49297) % 233280; return s2 / 233280; }
-    var yLejos = yPiso + (m ? 26 : 34), yCerca = total - (m ? 20 : 18), C = [], nf = 0, ng = 0, k;
-    var uso = [], ord = [0, 20, 6, 3, 21, 9, 12, 23, 1, 14, 24, 5, 10, 27, 7, 16, 28, 2, 19, 22, 13, 4, 29, 8, 17, 25, 11, 15, 26, 18];   // mezclados: árabes e internacionales intercalados
-    function fr(x, d, alto, angosto){ var q; if (nf >= 30) return;
-      if (angosto) { for (q = 0; q < 30; q++) { if (!uso[ord[q]] && FR[ord[q]] < 0.8) break; } if (q === 30) q = -1; } else q = -1;
-      if (q < 0) { for (q = 0; q < 30 && uso[ord[q]]; q++); } if (q >= 30) return; uso[ord[q]] = 1; nf++;
-      C.push({ t: 'f', n: ord[q], x: x, d: d, h: alto, g: r2() < 0.3 ? (r2() - 0.5) * 9 : (r2() - 0.5) * 3 }); }
-    function rg(x, d, ancho){ C.push({ t: 'r', n: ng++ % 6, x: x, d: d, h: ancho, g: (r2() - 0.5) * 6 }); }
-    if (!m) { var esc = function(d){ return 0.62 + 0.38 * d; }, x0 = W * 0.045, x1 = W * 0.955, filasF = [[0.77, 9], [0.875, 10], [0.985, 11]];
-      for (k = 0; k < filasF.length; k++) { var dd = filasF[k][0], nn = filasF[k][1], pasoF = (x1 - x0) / (nn - 1);
-        for (j = 0; j < nn; j++) { var xx = x0 + j * pasoF + (r2() - 0.5) * pasoF * 0.4 + (k % 2 ? pasoF * 0.22 : 0); if (xx < W * 0.13 && k > 0) { r2(); continue; }      // el rincón del osito
-          if (xx > W - 40) continue; if ((j * 3 + k * 2) % 7 === 3) rg(xx, dd - 0.02, (58 + r2() * 34) * esc(dd)); else fr(xx, dd + (r2() - 0.5) * 0.03, (112 + r2() * 30) * esc(dd)); } }
-      // a los costados del tronco, sobre la falda
-      fr(cx - 86, 0.44, 78); fr(cx + 92, 0.47, 82, true); fr(cx - 30, 0.6, 86, true); fr(cx + 40, 0.63, 80); rg(cx - 140, 0.36, 62); rg(cx + 150, 0.38, 56); rg(cx + 4, 0.5, 40);
-      // en las puntas, contra la pared: pilas de cajas y algún frasco
-      var bor = Math.min(W * 0.47, 700); rg(cx - bor - 10, 0.16, 124); rg(cx - bor + 78, 0.3, 86); rg(cx + bor + 4, 0.14, 116); rg(cx + bor - 84, 0.28, 92); rg(cx - bor + 20, 0.5, 64); rg(cx + bor - 16, 0.52, 70);
-      fr(cx - bor + 132, 0.4, 84); fr(cx + bor - 150, 0.42, 88); fr(cx - bor - 34, 0.62, 96); fr(cx + bor + 30, 0.64, 92);
-      for (k = 0; nf < 30 && k < 12; k++) fr(x0 + (x1 - x0) * (0.2 + 0.07 * k), 0.93, 118);
-      C.push({ t: 'o', x: Math.max(86, W * 0.065), d: 0.93, h: 150, g: 0 }); }
-    else { var yBajo = yReg + altoReg - 6, tira = yCerca - yBajo, dB = function(y){ return (y - yLejos) / (yCerca - yLejos); };
-      // a los costados del tronco, arriba de los regalos
-      fr(W * 0.13, dB(yBase + 34), 58); fr(W * 0.31, dB(yBase + 44), 62, true); fr(W * 0.7, dB(yBase + 42), 60); fr(W * 0.88, dB(yBase + 32), 56); rg(W * 0.04, dB(yBase + 40), 40); rg(W * 0.96, dB(yBase + 44), 38);
-      // por el medio, entre las dos columnas de regalos
-      for (k = 0; k < filas; k++) { fr(cx + (k % 2 ? 6 : -6), dB(yReg + (k + 1) * 322 - 46), 66, true); if (k < filas - 1) rg(cx, dB(yReg + (k + 1) * 322 - 2), 34); }
-      // adelante de todo: cuatro filas apretadas
-      for (k = 0; k < 4; k++) { var yF2 = yBajo + tira * (0.24 + 0.25 * k), n4 = k % 2 ? 6 : 7, p4 = (W - 36) / (n4 - 1);
-        for (j = 0; j < n4; j++) { var x4 = 18 + j * p4 + (r2() - 0.5) * p4 * 0.35; if (k === 3 && j < 2) { r2(); continue; }       // el rincón del osito
-          if ((j * 2 + k * 3) % 6 === 4) rg(x4, dB(yF2) - 0.004, 34 + r2() * 20); else fr(x4, dB(yF2), 64 + k * 7 + r2() * 12); } }
-      for (k = 0; nf < 30 && k < 12; k++) fr(30 + (W - 60) * ((k * 0.37) % 1), dB(yBajo + tira * 0.6), 70);
-      C.push({ t: 'o', x: 52, d: dB(yCerca), h: 92, g: 0 }); }
-    var dReg = m ? 2 : (yPiso + 262 - yLejos) / (yCerca - yLejos);    // más atrás que esto queda detrás de los regalos con producto (en el celular los frascos del medio no los pisan)
-    C.sort(function(p, q2){ return p.d - q2.d; });
-    for (i = 0; i < C.length; i++) { var e = C[i], yy = yLejos + (yCerca - yLejos) * e.d, z = e.d < dReg ? 2 : 6, luz = (0.7 + 0.3 * Math.min(1, e.d)).toFixed(2);
-      if (m) z = yy > yReg + altoReg - 30 ? 6 : 3;
-      if (e.t === 'f') h += '<div class="xm-fr" style="left:' + e.x.toFixed(0) + 'px;top:' + yy.toFixed(0) + 'px;--h:' + e.h.toFixed(0) + 'px;--a:' + FR[e.n] + ';--g:' + e.g.toFixed(1) + 'deg;--b:' + luz + ';z-index:' + z + '"><img src="navidad/frascos/f' + (e.n < 9 ? '0' : '') + (e.n + 1) + '.webp" alt="" loading="lazy" decoding="async"></div>';
-      else if (e.t === 'r') h += '<div class="xm-j4 rg" style="left:' + e.x.toFixed(0) + 'px;top:' + (yy + e.h * 0.04).toFixed(0) + 'px;--w:' + e.h.toFixed(0) + 'px;--g:' + e.g.toFixed(1) + 'deg;--b:' + luz + ';z-index:' + z + '">' + A.regalito.apply(null, RG[e.n]) + '</div>';
-      else h += '<div class="xm-j4 oso" style="left:' + e.x.toFixed(0) + 'px;top:' + yy.toFixed(0) + 'px;--w:' + e.h + 'px;z-index:7">' + A.oso() + '</div>'; }
+    var C = [], ng = 0, k, uso = [], ord = [0, 20, 6, 3, 21, 9, 12, 23, 1, 14, 24, 5, 10, 27, 7, 16, 28, 2, 19, 22, 13, 4, 29, 8, 17, 25, 11, 15, 26, 18];   // mezclados: árabes e internacionales intercalados
+    var hwM = m ? Math.min(W * 0.41, 230) : Math.min(405, W * 0.3), y0 = m ? yBase : yPiso + 262, yAtr = y0 - (m ? 0 : 135), yAde = y0 + (m ? 240 : 268);
+    function tomar(angosto){ var q = -1, t; if (angosto) for (t = 0; t < 30; t++) if (!uso[ord[t]] && FR[ord[t]] < 0.8) { q = t; break; }
+      if (q < 0) for (t = 0; t < 30; t++) if (!uso[ord[t]]) { q = t; break; } if (q < 0) return -1; uso[ord[q]] = 1; return ord[q]; }
+    function pon(t, x, y, a, clave, ac){ var e = { t: t, x: x, y: y, h: a, k: clave == null ? y : clave, ac: ac }; if (t === 'f') { e.n = tomar(ac); if (e.n < 0) return null; e.g = ac ? (r2() < 0.5 ? 90 : -90) + (r2() - 0.5) * 8 : (r2() < 0.28 ? (r2() - 0.5) * 13 : (r2() - 0.5) * 4); }
+      else if (t === 'r') { e.n = ng++ % 6; e.g = (r2() - 0.5) * 5; } C.push(e); return e; }
+    function fila(y, hw, pat, alto, curv){ var n = pat.length, j, u, x, yy, ch, a;
+      for (j = 0; j < n; j++) { ch = pat.charAt(j); u = n > 1 ? j / (n - 1) * 2 - 1 : 0; x = cx + u * hw + (r2() - 0.5) * hw / n * 0.5; yy = y0 + y - curv * u * u + (r2() - 0.5) * 7;
+        if (ch === 'g') pon('r', x, yy - 3, alto * (0.8 + r2() * 0.3));
+        else if (ch === 'o') pon('o', x, yy, alto * 1.22);
+        else if (ch === 'p') { a = alto * (0.92 + r2() * 0.12); pon('r', x, yy - 3, a); pon('f', x + a * 0.05, yy - 3 - a * 0.6, alto * 0.74, yy - 2.5); }      // un perfume parado arriba de una caja
+        else pon('f', x, yy, alto * (0.92 + r2() * 0.16), null, ch === 'F'); } }
+    function pila(x, y, w){ pon('r', x, y, w); pon('r', x + w * 0.05, y - w * 0.6, w * 0.56, y + 0.4); }                                             // caja chica arriba de una grande
+    if (!m) { var q5 = hwM / 405;
+      fila(268, 215 * q5, 'ofgF', 128, 30); fila(230, 345 * q5, 'Fgffgfg', 124, 52); fila(184, 405 * q5, 'fgffpfgf', 116, 46); fila(136, 400 * q5, 'gfpfgffg', 106, 30); fila(90, 330 * q5, 'fgffgfgf', 95, 10);
+      fila(6, 116, 'fgff', 90, 0); fila(-40, 112, 'ffgf', 82, 0); pila(cx - 4, y0 - 60, 112); fila(-100, 108, 'gg', 70, 0); fila(-132, 98, 'ff', 64, 0); }
+    else { fila(240, hwM * 0.7, 'ofgF', 86, 12); fila(214, hwM * 0.86, 'gfffgf', 82, 26); fila(184, hwM * 0.98, 'fgfpfgf', 78, 24); fila(150, hwM, 'gfffgffg', 72, 18); fila(116, hwM * 0.96, 'fgffgf', 68, 12);
+      fila(82, hwM * 0.84, 'ffgff', 62, 8); pila(cx - 2, y0 + 64, 80); fila(50, hwM * 0.7, 'fggf', 56, 0); fila(22, hwM * 0.56, 'ff', 52, 0); fila(2, hwM * 0.42, 'ff', 46, 0); }
+    C.sort(function(p, q2){ return p.k - q2.k; });
+    h += '<div class="xm-ms" style="left:' + cx.toFixed(0) + 'px;top:' + (y0 + (m ? 132 : 150)) + 'px;width:' + (hwM * 2.7).toFixed(0) + 'px;height:' + (m ? 300 : 360) + 'px"></div>';
+    for (i = 0; i < C.length; i++) { var e = C[i], d = Math.max(0, Math.min(1, (e.k - yAtr) / (yAde - yAtr))), z = m ? 3 : (e.k < y0 + 40 ? 2 : 6), luz = (0.74 + 0.26 * d).toFixed(2), uu = Math.max(-1, Math.min(1, (e.x - cx) / hwM));
+      if (e.t === 'f') { var af = FR[e.n], wf = e.h * af, rad = e.g * Math.PI / 180, ca = Math.abs(Math.cos(rad)), sa = Math.abs(Math.sin(rad)), hv = (e.h * ca + wf * sa) / 2, wv = wf * ca + e.h * sa, src = 'navidad/frascos/f' + (e.n < 9 ? '0' : '') + (e.n + 1) + '.webp';
+        h += '<i class="xm-fs" style="left:' + e.x.toFixed(0) + 'px;top:' + e.y.toFixed(0) + 'px;--w:' + (wv * 1.16).toFixed(0) + 'px;z-index:' + z + '"></i>'
+          + '<div class="xm-fr ' + (e.ac ? 'ac' : (uu < 0 ? 'iz' : 'de')) + '" style="left:' + e.x.toFixed(0) + 'px;top:' + (e.y - hv).toFixed(0) + 'px;--h:' + e.h.toFixed(0) + 'px;--a:' + af + ';--g:' + e.g.toFixed(1) + 'deg;--ry:' + (e.ac ? 0 : uu * 15).toFixed(1) + 'deg;--b:' + luz + ';--o:' + (0.56 - 0.3 * d).toFixed(2) + ';z-index:' + z + '">'
+          + '<img src="' + src + '" alt="" loading="lazy" decoding="async"><i class="sh" style="-webkit-mask-image:url(' + src + ');mask-image:url(' + src + ')"></i></div>'; }
+      else if (e.t === 'r') h += '<div class="xm-j4 rg" style="left:' + e.x.toFixed(0) + 'px;top:' + (e.y + e.h * 0.067).toFixed(0) + 'px;--w:' + e.h.toFixed(0) + 'px;--g:' + e.g.toFixed(1) + 'deg;--b:' + luz + ';z-index:' + z + '">' + A.regalito(RG[e.n][0], RG[e.n][1], RG[e.n][2], uu > 0 ? -1 : 1) + '</div>';
+      else h += '<i class="xm-fs" style="left:' + e.x.toFixed(0) + 'px;top:' + e.y.toFixed(0) + 'px;--w:' + (e.h * 1.1).toFixed(0) + 'px;z-index:' + z + '"></i><div class="xm-j4 oso" style="left:' + e.x.toFixed(0) + 'px;top:' + e.y.toFixed(0) + 'px;--w:' + e.h.toFixed(0) + 'px;z-index:' + z + '">' + A.oso() + '</div>'; }
     h += '<canvas class="xm-lienzo" aria-hidden="true"></canvas>';
     // luces cálidas: tiras que cruzan el follaje
     var col = ['#ffe2a0', '#fff3d6', '#ffd27a', '#ffe2a0', '#ff6b74', '#ffe2a0', '#ffc24a'], luces = [], nl = 0, pasoY = m ? 126 : 142, pasoX = m ? 50 : 66, nt = 0;
