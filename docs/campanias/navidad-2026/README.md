@@ -24,7 +24,7 @@ el código**: alcanza con preparar la base y activarla.
 | Rotación (tablas, funciones, reloj) | `docs/sql/2026-12-06-navidad-rotacion.sql` |
 | Configuración de la base (campaña, pestaña, oferta, reglas, llave, reloj) | `base.sql` (esta carpeta) |
 | Fotos de perfil de Instagram navideñas (20 opciones) | `marketing/instagram/perfil-navidad/` |
-| La versión exacta del código de 2026 | la marca `navidad-2026` del historial (`git checkout navidad-2026 -- navidad index.html`) |
+| La versión exacta del código de 2026 | la versión `62a8667` del historial (`git checkout 62a8667 -- navidad index.html js`) |
 | Cómo se armó, decisiones y gustos de Ger | `CLAUDE.md`, secciones "Navidad 2026" |
 
 ## Cómo relanzarla (≈ 15 minutos)

@@ -217,7 +217,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   del principio son del catálogo (arma la foto en un lienzo cuando llegan los productos).
 - **Navidad · RESPALDO para otros años (2026-12-06, pedido de Ger: "guardá esta campaña en el backup, así la usamos el año que viene"):**
   `docs/campanias/navidad-2026/` (`README.md` = qué es, dónde está cada cosa y cómo relanzarla paso a paso; `base.sql` = pestaña, campaña,
-  oferta, reglas, llave y reloj, re-ejecutable, con `<<AÑO>>` para reemplazar) + marca de git **`navidad-2026`**. El código calcula el año
+  oferta, reglas, llave y reloj, re-ejecutable, con `<<AÑO>>` para reemplazar) + versión exacta del código: commit **`62a8667`** (la etiqueta de git no se pudo subir: el servidor rechaza empujar etiquetas desde acá). El código calcula el año
   solo (`ANIO` en `navidad.js`: `NAVIDAD`, `ULTIMO` y el matasellos de la postal), así que el año que viene no hay que tocarlo. El 26/12 se
   completa `resultados.md` con lo que vendió (aviso programado). **Fotos de perfil navideñas de Instagram:** 20 opciones en
   `marketing/instagram/perfil-navidad/` (JPG + `veinte.html` y `variantes.py` para rehacerlas; usan la B exacta del logo, `B-logo.png`).
