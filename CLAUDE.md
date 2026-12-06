@@ -299,6 +299,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     entre regalos sigue de largo. Lo de `fila()` / `pila()` / patrones de la novena tanda ya no existe. Son **48 perfumes** reales
     (`f01…f48.webp`: 32 árabes + 16 internacionales; si faltan, se completan con cajas, nunca se repite uno). El osito va adelante, en
     el medio. El cartel suma "Ofertas diferentes todos los días" (`.dia`).
+  - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
+    de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
+    repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
+    que sale solo; si una oferta se agota entra otra de la misma categoría. `docs/sql/2026-12-06-navidad-rotacion.sql`: tablas
+    `navidad_plan` (las reglas, una fila por lugar del árbol) y `navidad_rotacion` (registro de lo publicado), `_navidad_candidatos` /
+    `_navidad_elegir` (qué entra), `navidad_simular(días)` (vista previa, no guarda), `navidad_rotar(dry, origen, forzar)` (cambio del
+    día: reescribe `ofertas_campania_productos` de la campaña, que es lo que ya cobran catálogo, ventas y admin) y `navidad_tick()` (cada
+    minuto: arma el día si falta y reemplaza lo agotado; avisa al admin). Precio = costo de Reportes × (1 + ganancia), para arriba a
+    $500. Dos llaves: campaña `navidad` activa **y** `configuracion.navidad_rotacion = 'on'`.
+    **ESTADO: el SQL está escrito pero NO aplicado** (Supabase pidió confirmación y no hubo respuesta); falta aplicarlo, programar el
+    reloj (`belle-navidad-tick`, cada minuto) y que Ger confirme: que "ganancia" es sobre el costo, si quiere tope de unidades por
+    cliente (hoy no existe) y si recategoriza antes. Las categorías: `recalcular_categorias()` (S ≥ 24 / 1 ≥ 12 / 2 ≥ 6 por mes) **no
+    está programada** y sus cortes quedaron altos para lo que se vende hoy; N es marca manual ("clavados") y no se toca sola.
   - Banco de pruebas (scratchpad, efímero): Playwright sobre `file://…/index.html?vista=navidad`, inyectando productos en
     `_ofertaCampaniaProductosOv` y ofertas del día en `_ofertas` (no toca la base).
 - **Estadísticas de campaña** (panel → Ofertas → 📊, rehechas 2026-11-27): `_campStatsCargar` / `_campStatsHTML` en `belle.html`
