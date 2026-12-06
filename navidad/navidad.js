@@ -957,11 +957,30 @@
     c.fillStyle = '#fffdf2'; for (k = 40; k < M.length; k += 70 + Math.floor(rnd() * 50)) { var sx = M[k][0] + (rnd() - 0.5) * R, sy = M[k][1] + (rnd() - 0.5) * R, sr = (m ? 5 : 7) * (0.7 + rnd() * 0.7);
       c.beginPath(); c.moveTo(sx, sy - sr); c.lineTo(sx + sr * 0.22, sy - sr * 0.22); c.lineTo(sx + sr, sy); c.lineTo(sx + sr * 0.22, sy + sr * 0.22); c.lineTo(sx, sy + sr); c.lineTo(sx - sr * 0.22, sy + sr * 0.22); c.lineTo(sx - sr, sy); c.lineTo(sx - sr * 0.22, sy - sr * 0.22); c.closePath(); c.fill(); }
     c.restore(); }
-  function btHTML(it, i, x, y, der){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora);
-    return '<button type="button" class="xm-bt ' + (der ? 's-r' : 's-l') + '" data-xmid="' + it.id + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--ro:' + RO_B[i % 9] + 'deg" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
+  // datos del producto para las postales
+  function generoTxt(p){ var g = String(p.genero || ''), f = g.indexOf('♀') >= 0, h = g.indexOf('♂') >= 0; return f && h ? 'Unisex' : f ? 'Femenino' : h ? 'Masculino' : (g ? 'Unisex' : ''); }
+  function acordesDe(p, n){ var a = p.acordes, o = []; try { if (typeof a === 'string') a = JSON.parse(a); } catch (e) { a = null; } if (a && a.length) for (var i = 0; i < a.length && o.length < n; i++) { if (a[i] && a[i].nombre) o.push(a[i]); } return o; }
+  function datosDe(p, n){ var o = [], i; for (i = 0; i < n.chips.length && i < 2; i++) o.push(n.chips[i]); var ml = parseFloat(p.ml); if (ml > 0 && !/ml/i.test(o.join(' '))) o.push(ml + ' ml'); var g = generoTxt(p); if (g) o.push(g); return o; }
+  function notasDe(p){ var t = String(p.notas || ''), o = [], re = /notas?\s+de\s+(salida|coraz[oó]n|fondo)\s*:?/ig, m, ant = null, i0 = 0;
+    while ((m = re.exec(t))) { if (ant) o.push([ant, t.slice(i0, m.index)]); ant = m[1]; i0 = re.lastIndex; } if (ant) o.push([ant, t.slice(i0)]);
+    for (var i = 0; i < o.length; i++) { o[i][0] = o[i][0].charAt(0).toUpperCase() + o[i][0].slice(1).toLowerCase(); o[i][1] = o[i][1].replace(/^[\s,.;:-]+|[\s,.;:-]+$/g, ''); }
+    return o; }
+  var SELLO = '<svg viewBox="0 0 44 52" aria-hidden="true"><rect x="3" y="3" width="38" height="46" rx="2" fill="#b3121f"/><rect x="5.5" y="5.5" width="33" height="41" rx="1" fill="none" stroke="#f0c04a" stroke-width=".9"/><path d="M22 13 L30 24 H26 L33 34 H27 L35 43 H9 L17 34 H11 L18 24 H14 Z" fill="#0f6b43" stroke="#fff6d2" stroke-width="1.3" stroke-linejoin="round"/><path d="M22 6.4 l1.5 3.1 3.4.5-2.5 2.4.6 3.4-3-1.6-3 1.6.6-3.4-2.5-2.4 3.4-.5z" fill="#f0c04a"/></svg>';
+  var MATA = '<svg viewBox="0 0 96 44" aria-hidden="true"><circle cx="22" cy="22" r="18.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="22" cy="22" r="13" fill="none" stroke="currentColor" stroke-width="1"/><text x="22" y="20.4" text-anchor="middle" font-size="6" font-weight="700" fill="currentColor" font-family="Georgia,serif">NAVIDAD</text><text x="22" y="28.4" text-anchor="middle" font-size="6.4" font-weight="700" fill="currentColor" font-family="Georgia,serif">2026</text><path d="M44 10 q6 -5 12 0 t12 0 t12 0 t12 0 M44 18 q6 -5 12 0 t12 0 t12 0 t12 0 M44 26 q6 -5 12 0 t12 0 t12 0 t12 0 M44 34 q6 -5 12 0 t12 0 t12 0 t12 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  // cada perfume: la foto recortada + una postal navideña con marca, nombre, EDP / ml / género, precios y el botón para sumarlo.
+  // Tocar la postal o la foto abre la postal grande (ficha) con todo; el botón "Agregar" lo suma derecho.
+  function btHTML(it, i, x, y, der){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora), dt = datosDe(p, n), ac = acordesDe(p, 3), j, hd = '', ha = '';
+    for (j = 0; j < dt.length; j++) hd += '<em>' + esc(dt[j]) + '</em>';
+    for (j = 0; j < ac.length; j++) ha += (j ? ' · ' : '') + esc(ac[j].nombre);
+    return '<div role="button" tabindex="0" class="xm-bt ' + (der ? 's-r' : 's-l') + '" data-xmid="' + it.id + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--ro:' + RO_B[i % 9] + 'deg" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora) + '. Ver más') + '">'
       + '<span class="bo"><img decoding="async" src="navidad/botellas/' + Number(it.id) + '.webp" data-f="' + esc(foto(p)) + '" alt="" onerror="this.onerror=null;this.parentNode.className+=\' foto\';this.src=this.getAttribute(\'data-f\')">'
       + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '') + '</span>'
-      + '<span class="tg">' + (n.marca ? '<i class="mk">' + esc(n.marca) + '</i>' : '') + '<span class="nm">' + esc(n.nombre) + '</span><span class="pr">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span></span></button>'; }
+      + '<span class="tg"><span class="in"><span class="est">' + SELLO + '</span><span class="mat">' + MATA + '</span>'
+      + '<i class="kk">' + (it.hoy ? 'Oferta de hoy' : 'Oferta de Navidad') + '</i>' + (n.marca ? '<i class="mk">' + esc(n.marca) + '</i>' : '') + '<span class="nm">' + esc(n.nombre) + '</span>'
+      + (hd ? '<span class="dt">' + hd + '</span>' : '') + (ha ? '<span class="ac">' + ha + '</span>' : '')
+      + '<span class="pr">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span>'
+      + '<button type="button" class="ag" data-xmadd="' + it.id + '" aria-label="Agregar ' + esc(n.nombre) + ' a mi pedido"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Agregar</span></button>'
+      + '</span></span></div>'; }
   function troncoSVG(){
     return '<svg class="xm-trc" viewBox="0 0 200 300" aria-hidden="true"><defs><linearGradient id="xmTrG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3b2413"/><stop offset=".22" stop-color="#7a5230"/><stop offset=".5" stop-color="#a87648"/><stop offset=".8" stop-color="#6f4728"/><stop offset="1" stop-color="#2f1c0e"/></linearGradient>'
       + '<linearGradient id="xmTrS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020a06" stop-opacity=".85"/><stop offset=".34" stop-color="#020a06" stop-opacity="0"/></linearGradient>'
@@ -986,8 +1005,8 @@
     window.addEventListener('scroll', function(){ if (!pend) { pend = true; (window.requestAnimationFrame || setTimeout)(paso); } }, { passive: true }); }
   function escenaP(es, items, m, W){
     var n = items.length, k = m ? 0.62 : Math.max(0.78, Math.min(1, W / 1440)), XP = m ? XP_M : XP_PC, ancho = Math.min(W, 1320), i, j, T = TEMAS[1];
-    var top0 = m ? 318 : 392, paso = m ? 292 : 304, Hf = top0 + Math.max(1, n) * paso + (m ? 40 : 60), pie = m ? 320 : 400, H = Hf + pie;
-    var BW = m ? 150 : Math.round(256 * k), BH = m ? 168 : Math.round(244 * k), TW = m ? 148 : Math.round(228 * Math.max(0.84, k));
+    var top0 = m ? 318 : 392, paso = m ? 300 : 312, Hf = top0 + Math.max(1, n) * paso + (m ? 40 : 60), pie = m ? 356 : 452, H = Hf + pie;
+    var BW = m ? 138 : Math.round(256 * k), BH = m ? 166 : Math.round(244 * k), TW = m ? Math.max(150, Math.min(196, Math.round(W - (W / 2 - 0.21 * ancho + BW / 2 + 8) - 8))) : Math.round(304 * Math.max(0.84, k));
     function cx(pp){ return W / 2 + (pp - 50) / 100 * ancho; }
     var P = [], h = '';
     for (i = 0; i < n; i++) P.push([cx(XP[i % 9]), top0 + i * paso + (m ? 96 : 126)]);
@@ -1010,9 +1029,10 @@
     var sem = 11; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
     h += '<div class="xm-capa3">'; for (i = 0; i < (m ? 40 : 76); i++) { var r0 = 2 + az() * 4; h += '<i class="xm-np" style="left:' + (az() * 100).toFixed(1) + '%;top:' + (az() * 100).toFixed(1) + '%;width:' + r0.toFixed(1) + 'px;height:' + r0.toFixed(1) + 'px;opacity:' + (0.3 + az() * 0.45).toFixed(2) + '"></i>'; } h += '</div>';
     // los regalos al pie, con volumen, a los lados del tronco
-    var RG = T.rg, GP = m ? [[-128, 22, 112, 0], [-56, 62, 74, 2], [72, 34, 98, 1], [138, 66, 70, 5], [-8, 96, 56, 4]] : [[-300, 0, 214, 0], [-146, 66, 142, 2], [156, 16, 190, 1], [300, 74, 134, 5], [-420, 92, 108, 4], [414, 106, 98, 3]];
+    var RG = T.rg, GP = m ? [[-138, 6, 118, 0], [92, 14, 108, 1], [-64, 50, 86, 2], [150, 60, 76, 5], [-20, 66, 82, 3], [40, 86, 72, 4], [-156, 96, 68, 4], [108, 110, 62, 0], [-92, 116, 60, 1], [2, 128, 58, 5], [56, 140, 50, 2], [-46, 146, 48, 0]]
+      : [[-338, -10, 226, 0], [172, 0, 206, 1], [-176, 34, 156, 2], [344, 36, 156, 3], [-484, 62, 132, 4], [484, 78, 122, 5], [-66, 78, 130, 3], [62, 90, 116, 4], [-262, 104, 122, 5], [266, 112, 116, 0], [-4, 136, 96, 1], [-150, 146, 92, 1], [150, 152, 88, 2], [-392, 148, 86, 3], [400, 158, 82, 1], [-80, 174, 70, 5], [84, 180, 66, 0]];
     h += '<div class="xm-regs" style="top:' + Math.round(Hf + (m ? 96 : 110)) + 'px">';
-    for (i = 0; i < GP.length; i++) { var gq = GP[i], rr = RG[gq[3] % RG.length]; h += '<div class="xm-rg2" style="left:' + gq[0] + 'px;top:' + gq[1] + 'px;--w:' + gq[2] + 'px;z-index:' + (10 + Math.round(gq[1])) + '">' + A.regalito(rr[0], rr[1], rr[2], gq[0] > 0 ? -1 : 1, rr[3]) + '</div>'; }
+    for (i = 0; i < GP.length; i++) { var gq = GP[i], rr = RG[gq[3] % RG.length]; h += '<div class="xm-rg2" style="left:' + gq[0] + 'px;top:' + gq[1] + 'px;--w:' + gq[2] + 'px;z-index:' + (10 + Math.round(gq[1] + gq[2] * 0.9)) + '">' + A.regalito(rr[0], rr[1], rr[2], gq[0] > 0 ? -1 : 1, rr[3]) + '</div>'; }
     h += '</div>';
     // cartel colgado
     h += '<div class="xm-ptit"><div class="so" style="height:' + (m ? 78 : 92) + 'px"><i></i><i></i></div>'
@@ -1025,8 +1045,8 @@
     var camino = [[W / 2, m ? 262 : 300]].concat(P).concat([[cx(n % 2 ? (m ? 74 : 73) : (m ? 26 : 27)), Hf - (m ? 262 : 330)]]);
     var G = []; for (i = 0; i < n; i++) { var xp = XP[i % 9];
       if (m) G.push([GRUPOS[i % 9], cx(i % 2 ? 27 : 73), P[i][1] + paso * 0.5 - 30, 3]);
-      else if (xp === 44) { G.push([GRUPOS[i % 9], cx(15), P[i][1] - 50, 9]); G.push([GRUPOS[(i + 5) % 9], cx(89), P[i][1] - 60, 9]); }
-      else G.push([GRUPOS[i % 9], cx(100 - xp + (xp < 50 ? 9 : -9)), P[i][1] - 60, 9]); }
+      else if (xp === 44) { G.push([GRUPOS[i % 9], cx(14), P[i][1] - 50, 9]); G.push([GRUPOS[(i + 5) % 9], cx(93), P[i][1] - 60, 2]); }
+      else G.push([GRUPOS[i % 9], cx(100 - xp + (xp < 50 ? 13 : -13)), P[i][1] - 60, 9]); }
     if (!m && W >= 1100) { var SU = ['br', 'es', 'bo', 'pi', 'bu', 'na', 'bw', 'mo'], ns = 0; for (var yy = 360; yy < Hf - 260; yy += 214, ns++) { var xs = (ns % 2 ? 0.93 + az() * 0.04 : 0.03 + az() * 0.04) * W, ys = yy + az() * 50, tp = SU[ns % SU.length]; if (!ocupado(xs, ys, 50, 50)) G.push([[[tp, 0, 0, tp === 'mo' ? 84 : tp === 'pi' ? 50 : 25]], xs, ys, 1]); } }
     try { pintarPino(es.querySelector('canvas.xm-pino2'), W, Math.round(Hf - 40), m, { cx: W / 2, yB: Hf - (m ? 236 : 304), hwT: W * 0.75 + 220, sl: 0, zoom: m ? 1.12 : 1.25, pal: T.pal, int: T.int, aguja: T.aguja,
       adornos: function(c, rnd){ cEspumillon(c, camino, m, rnd); for (var a = 0; a < G.length; a++) { var g = G[a]; for (var b = 0; b < Math.min(g[3], g[0].length); b++) { var q = g[0][b]; try { cAdorno(c, q[0], g[1] + q[1] * k, g[2] + q[2] * k, q[3] * (m ? 0.66 : k)); } catch (e) {} } } } }, LZ); } catch (e) {}
@@ -1056,26 +1076,38 @@
     var it = itemDe(id), p = prod(id); if (!it || !p) return; cerrarFicha();
     var n = nombre(p), d = pct(it.antes, it.ahora), q = 1, max = Math.max(1, p.stock_actual || 1);
     var v = document.createElement('div'); v.id = 'xmFicha'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', n.nombre);
-    var chips = ''; for (var i = 0; i < n.chips.length && i < 3; i++) chips += '<span>' + esc(n.chips[i]) + '</span>';
-    v.innerHTML = '<div class="xm-fi"><button type="button" class="xm-fi-x" aria-label="Cerrar">&times;</button>'
-      + '<div class="xm-fi-im">' + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '') + '<img src="' + esc(foto(p)) + '" alt=""></div>'
+    var dt = datosDe(p, n), ac = acordesDe(p, 6), no = notasDe(p), chips = '', hac = '', hno = '', i;
+    for (i = 0; i < dt.length; i++) chips += '<span>' + esc(dt[i]) + '</span>';
+    for (i = 0; i < ac.length; i++) hac += '<span><i style="background:' + esc(/^#[0-9a-f]{3,8}$/i.test(ac[i].color || '') ? ac[i].color : '#c9963a') + '"></i>' + esc(ac[i].nombre) + '</span>';
+    for (i = 0; i < no.length; i++) { if (no[i][1]) hno += '<div><dt>' + esc(no[i][0]) + '</dt><dd>' + esc(no[i][1]) + '</dd></div>'; }
+    if (!hno && p.notas && !no.length) hno = '<div><dt>Notas</dt><dd>' + esc(String(p.notas).slice(0, 260)) + '</dd></div>';
+    v.className = 'xm-postal';
+    v.innerHTML = '<div class="xm-fi"><div class="po-in"><button type="button" class="xm-fi-x" aria-label="Cerrar">&times;</button>'
+      + '<div class="xm-fi-im">' + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '') + '<img src="navidad/botellas/' + Number(it.id) + '.webp" data-f="' + esc(foto(p)) + '" alt="" onerror="this.onerror=null;this.parentNode.className+=\' foto\';this.src=this.getAttribute(\'data-f\')"><em class="po-fz">Felices fiestas</em></div>'
+      + '<div class="po-tx"><span class="est">' + SELLO + '</span><span class="mat">' + MATA + '</span>'
       + '<span class="xm-fi-k">' + (it.hoy ? 'Oferta de hoy' : 'Oferta de Navidad') + '</span>'
       + (n.marca ? '<div class="xm-fi-br">' + esc(n.marca) + '</div>' : '') + '<h3>' + esc(n.nombre) + '</h3>' + (chips ? '<div class="xm-fi-tg">' + chips + '</div>' : '')
-      + '<div class="xm-fi-px">' + (it.antes > it.ahora ? '<div class="a">Precio de lista<s>' + plata(it.antes) + '</s></div>' : '') + '<div class="n">Precio de Navidad<b>' + plata(it.ahora) + '</b></div></div>'
+      + (hac ? '<div class="po-ac"><b>Cómo huele</b><div>' + hac + '</div></div>' : '') + (hno ? '<dl class="po-no">' + hno + '</dl>' : '')
+      + '<div class="xm-fi-px">' + (it.antes > it.ahora ? '<div class="a">Precio de lista<s>' + plata(it.antes) + '</s></div>' : '') + '<div class="n">Precio de Navidad<b>' + plata(it.ahora) + '</b></div>' + (d ? '<div class="ah">Ahorrás<b>' + plata(it.antes - it.ahora) + '</b></div>' : '') + '</div>'
       + '<div class="xm-fi-ac"><div class="xm-fi-q"><button type="button" data-q="-1" aria-label="Menos">&minus;</button><span id="xmFiQ">1</span><button type="button" data-q="1" aria-label="Más">+</button></div>'
       + '<button type="button" class="xm-btn" id="xmFiAdd">Agregar a mi pedido</button></div>'
-      + '<div class="xm-fi-pie">100% original · Pagás al recibir · <a id="xmFiVer">Ver en la lista</a></div></div>';
+      + '<div class="xm-fi-pie">100% original · Pagás al recibir · <a id="xmFiVer">Ver en la lista</a></div></div></div></div>';
     document.body.appendChild(v);
     v.addEventListener('click', function(ev){ var t = ev.target;
       if (t === v || (t.className && String(t.className).indexOf('xm-fi-x') >= 0)) { cerrarFicha(); return; }
       var dq = t.getAttribute && t.getAttribute('data-q'); if (dq) { q = Math.min(max, Math.max(1, q + parseInt(dq, 10))); var s = $('xmFiQ'); if (s) s.textContent = q; } });
     $('xmFiAdd').onclick = function(){
-      try { if (typeof cstate === 'undefined' || typeof addCart !== 'function') return; var st = cstate[it.id] || {}; st.qty = q; cstate[it.id] = st; addCart(it.id); } catch (e) {}
-      cerrarFicha(); };
+      agregar(it.id, q); cerrarFicha(); };
     $('xmFiVer').onclick = function(){ cerrarFicha(); try { if (!enTab(SLUG)) irNavidad(); setTimeout(function(){ try { if (typeof scrollToProduct === 'function') scrollToProduct(it.id); } catch (e) {} }, enTab(SLUG) ? 60 : 700); } catch (e) {} };
   }
+  function agregar(id, q){ try { if (typeof cstate === 'undefined' || typeof addCart !== 'function') return false; var st = cstate[id] || {}; st.qty = q || 1; cstate[id] = st; addCart(Number(id)); return true; } catch (e) { return false; } }
   document.addEventListener('click', function(ev){ if (!on) return; var t = ev.target;
-    while (t && t !== document.body) { if (t.getAttribute && t.getAttribute('data-xmid')) { ev.preventDefault(); ficha(t.getAttribute('data-xmid')); return; } t = t.parentNode; } });
+    while (t && t !== document.body) {
+      if (t.getAttribute && t.getAttribute('data-xmadd')) { ev.preventDefault(); ev.stopPropagation(); var b = t, idA = b.getAttribute('data-xmadd');
+        if (agregar(idA, 1) && !(DEMO && DEMO_IDS[Number(idA)])) { b.classList.add('ok'); var sp = b.querySelector('span'), tx = sp ? sp.textContent : ''; if (sp) sp.textContent = 'Agregado'; setTimeout(function(){ try { b.classList.remove('ok'); if (sp) sp.textContent = tx; } catch (e) {} }, 1600); }
+        return; }
+      if (t.getAttribute && t.getAttribute('data-xmid')) { ev.preventDefault(); ficha(t.getAttribute('data-xmid')); return; } t = t.parentNode; } });
+  document.addEventListener('keydown', function(ev){ if (!on || (ev.key !== 'Enter' && ev.key !== ' ')) return; var t = ev.target; if (t && t.getAttribute && t.getAttribute('role') === 'button' && t.getAttribute('data-xmid')) { ev.preventDefault(); ficha(t.getAttribute('data-xmid')); } });
   document.addEventListener('keydown', function(ev){ if (ev.key === 'Escape') cerrarFicha(); });
 
   // ── tarjetas del catálogo que están en oferta de Navidad ────────────────────────────────────

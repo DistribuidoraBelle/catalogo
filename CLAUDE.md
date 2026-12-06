@@ -440,6 +440,22 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     Display, sello de descuento dorado con volumen, tronco con corteza y sombra (sigue con la cara y la bufanda) y al pie regalos con
     cuerpo (`A.regalito`, `.xm-rg2`). Se borraron `follaje()`, `espumillon()` (los dibujados) y `decoT`. `escena4`, `pintarPino`,
     `TEMAS[1]`, `cBola`… **vuelven a estar en uso: no borrarlos**.
+  - **GER ELIGIÓ LA OPCIÓN 2 REALISTA (2026-12-06, noche): "me gustó esta versión, vamos con esta".** Pidió tres cosas, hechas:
+    (1) **más regalos en la base, que no se vea el pie del tronco** → 17 regalos en PC y 12 en celular (`GP` en `escenaP`), apilados por
+    delante del tronco; se le ven la cara y la bufanda, no las raíces. (2) **las tarjetas de los productos como una postal navideña,
+    más grandes, con más datos y para elegir desde ahí** ("que salga EDP, fem, y para agregar") → `btHTML`: `.xm-bt` ya no es un
+    `<button>` sino un `div role="button"` (lleva un botón adentro); la postal (`.tg` > `.in`) tiene borde a rayas rojas y verdes,
+    estampilla (`SELLO`) y matasellos (`MATA`), "Oferta de Navidad", marca, nombre, pastillas con concentración / ml / género
+    (`datosDe`: lo que viene después de `|` en el nombre + `ml` + `generoTxt`, que lee el emoji de `genero`), los tres primeros acordes
+    (`acordesDe`; en el celular no se muestran), precio tachado + precio, y el botón **Agregar** (`data-xmadd` → `agregar(id, 1)`,
+    que usa `cstate` + `addCart`; en la vista previa con productos de ejemplo `addCart` avisa que no se puede pedir). (3) **al tocar,
+    se abre la postal en grande con toda la información** → `ficha()` ahora arma `#xmFicha.xm-postal`: a la izquierda la foto recortada
+    sobre verde con nieve y "Felices fiestas", a la derecha estampilla, marca, nombre, pastillas, "Cómo huele" (acordes con su color),
+    notas de salida / corazón / fondo (`notasDe` las separa del texto de `notas`), precio de lista, precio de Navidad, cuánto ahorra,
+    cantidad y "Agregar a mi pedido". Es la misma ficha para el árbol 1 y el bloque del inicio. Probado con Playwright: el botón
+    Agregar no abre la postal, tocar la postal sí, y cierra con la cruz (`scratchpad/nav/postal.js`).
+    **Pendiente: borrar la opción 1 y lo que no usa la 2 cuando Ger lo confirme, y poner `plantilla_textos.arbol = 2` en la campaña
+    (hoy, sin ese dato, al aire saldría el árbol 1).**
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
