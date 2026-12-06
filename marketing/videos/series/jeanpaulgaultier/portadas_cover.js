@@ -16,11 +16,11 @@ for(const [d,n,t1,t2,col] of PARTS){
   [...sv.querySelectorAll('rect')].forEach(e=>{if(e.getAttribute('y')=='560'&&e.getAttribute('height')=='4')e.remove()});
   function T(t,x,y,o){return '<text x="'+x+'" y="'+y+'" text-anchor="middle" font-family="'+(o.f||'Montserrat')+'" font-weight="'+(o.w||800)+'" font-size="'+o.s+'" letter-spacing="'+(o.ls||0)+'" fill="'+(o.c||'#fff')+'"'+(o.st?' stroke="'+o.st+'" stroke-width="'+o.sw+'" paint-order="stroke"':'')+'>'+t+'</text>'}
   var c=document.createElement('canvas').getContext('2d');function fit(t,max,base){c.font=base+'px Anton';var w=c.measureText(t).width;return Math.min(base,base*max/w)}
-  var s1=fit(t1,940,165),s2=fit(t2,960,180);
-  var o='<linearGradient id="cvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".25" stop-color="#000" stop-opacity=".55"/><stop offset=".8" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><rect x="0" y="440" width="1080" height="600" fill="url(#cvg)"/>';
+  var s1=fit(t1,820,118),s2=fit(t2,860,128);var ty=(n<=2)?1330:595;var gy=(n<=2)?1240:440;
+  var o='<linearGradient id="cvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".25" stop-color="#000" stop-opacity=".55"/><stop offset=".8" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient><rect x="0" y="'+gy+'" width="1080" height="460" fill="url(#cvg)"/>';
   o+='<rect x="'+(540-280)+'" y="500" width="560" height="70" rx="35" fill="'+col+'"/>'+T('LA SERIE · PARTE '+n+' DE 7',540,547,{s:32,ls:4,c:'#14110A'});
-  o+=T(t1,540,595+s1*0.92,{f:'Anton',w:400,s:s1,ls:2,c:'#fff',st:'#000',sw:10});
-  o+=T(t2,540,595+s1*0.92+s2*0.98,{f:'Anton',w:400,s:s2,ls:2,c:col,st:'#000',sw:10});
+  o+=T(t1,540,ty+s1*0.92,{f:'Anton',w:400,s:s1,ls:2,c:'#fff',st:'#000',sw:10});
+  o+=T(t2,540,ty+s1*0.92+s2*0.98,{f:'Anton',w:400,s:s2,ls:2,c:col,st:'#000',sw:10});
   
   sv.insertAdjacentHTML('beforeend',o);
  },[n,t1,t2,col]);
