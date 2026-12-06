@@ -372,6 +372,22 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     escribe nombre y precio ajustados al ancho de la cinta. **A** = fondo crema: estrella, campana, bota, farol y casita + caja abierta,
     cascanueces con cartel, trineo y sombrerera, dos duendes asomados. **B** = fondo verde: mitón, medallón, casita de jengibre, bola
     y tambor + trencito con duende, caja, bolsa de Papá Noel y duende con cartel. Falta la devolución de Ger para pasar a diseñar.
+  - **ÁRBOL DIBUJADO (2026-12-06), el camino actual.** Ger rechazó también las dos pruebas con adornos distintos hechas con imagen
+    generada ("no me gusta ninguno") y dijo: **"te acordás el primero de toda la serie de Navidad, el primer modelo de todos, por ese
+    lado andá"**. El primero es el árbol plano dibujado en SVG del commit `e3bc4b5` (pisos verdes con contorno de tinta, luces de
+    colores, cartel rojo con el duende, cascanueces). Se rehízo sobre esa base, todo por código y en el estilo de `arte.js`:
+    `escenaD` + `copaSVG` en `navidad.js` (clase `xm-dib` en `#xmEscena`; es la ÚNICA escena que se muestra: `escena()` ya no llama a
+    `escena4` ni al selector). Lo nuevo respecto del primero: **cada adorno es distinto** (`A.adorno`: bola roja, estrella dorada,
+    corona verde con moño, campana dorada, casita roja con techo nevado) y **cada regalo es distinto** (`A.regalo`: caja a rayas,
+    sombrerera verde, cofre dorado, bolsa de Papá Noel); cada dibujo trae su ventana crema (`vt`) donde va la foto con
+    `mix-blend-mode:multiply` (el fondo blanco de la foto desaparece, sin aureola y sin tener que recortar nada: sirve para la rotación
+    diaria); **nombre grande** (Baloo 2 800) con la marca arriba en una etiqueta crema con puntas doradas, y el **precio en una
+    pastilla roja** con el anterior tachado; "Ofertas diferentes todos los días" en el cartel; duendes que se asoman detrás de dos
+    regalos; cajitas de adorno (`A.cajita`) junto a los cascanueces en PC. Movimiento como le gusta: los adornos caen y se hamacan
+    (`xmCae` / `xmHamaca` / campanazo), los regalos saltan (`xmSalta` / `xmBrinco`). Clases `.xm-ad` (adorno) y `.xm-rg` (regalo,
+    dentro de `.xm-rgw`). Todo lo anterior (`escena4`, `TEMAS`, `ESTILOS`, `pintarPino`, `navidad/fondos/`, `navidad/frascos/`, las
+    bolitas `.xm-b3` y regalos `.xm-g3`) quedó en el archivo SIN USO: borrarlo cuando Ger apruebe este. Los links `/navidad/1/` …
+    `/navidad/5/` abren todos el mismo árbol. Para volver a ver el primero: `git archive e3bc4b5 index.html navidad js`.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo

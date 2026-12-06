@@ -265,11 +265,11 @@
     var sel = seleccion(), bolas = sel.slice(0, 5), regalos = sel.slice(5, 9), m = movil(), W = document.documentElement.clientWidth || window.innerWidth || 1200;
     var tp = arbolTipo(), f = firma + '|' + W + '|' + (m ? 'm' : 'p') + '|' + tp;
     var es = $('xmEscena');
-    if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; selector(es); return; }
+    if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; return; }
     firmaEscena = f;
     if (!es) { es = document.createElement('section'); es.id = 'xmEscena'; es.setAttribute('aria-label', 'Árbol de ofertas de Navidad'); lc.parentNode.insertBefore(es, lc); }
-    TEMA = ESTILOS[tp]; es.className = 'xm-real xm-zoom' + (TEMA.img ? ' xm-img' : '') + ' xm-o' + (TEMA.cls || tp);
-    escena4(es, bolas, regalos, m, W, TEMA); listaCab(es, lc); selector(es); tic();
+    es.className = 'xm-dib'; var sl = $('xmArbolSel'); if (sl && sl.parentNode) sl.parentNode.removeChild(sl);
+    escenaD(es, bolas, regalos, m, W); listaCab(es, lc); tic();
   }
   // bolitas y regalos entran cuando aparecen en pantalla (caen / saltan, de a uno)
   var _io = null;
@@ -279,7 +279,7 @@
     es.classList.add('xm-anim');
     if (!es.__xmAe) { es.__xmAe = 1; es.addEventListener('animationend', function(ev){ var t = ev.target; if ((ev.animationName === 'xmCae' || ev.animationName === 'xmSalta') && t && t.classList && t.classList.contains('xm-in')) { t.classList.remove('xm-in'); t.classList.add('xm-ya'); } }); }
     _io = new IntersectionObserver(function(en){ for (var k = 0; k < en.length; k++) { if (en[k].isIntersecting) { en[k].target.classList.add('xm-in'); _io.unobserve(en[k].target); } } }, { threshold: 0.12 });
-    var xs = es.querySelectorAll('.xm-pb,.xm-b3,.xm-pr,.xm-g3'); for (var i = 0; i < xs.length; i++) _io.observe(xs[i]);
+    var xs = es.querySelectorAll('.xm-ad,.xm-rg,.xm-b3,.xm-g3'); for (var i = 0; i < xs.length; i++) _io.observe(xs[i]);
   } catch (e) { try { es.classList.remove('xm-anim'); } catch (e2) {} } }
   function listaCab(es, lc){
     var cab = $('xmListaCab'); if (!cab) { cab = document.createElement('div'); cab.id = 'xmListaCab'; lc.parentNode.insertBefore(cab, lc); }
@@ -815,6 +815,100 @@
       if (!cv.getAttribute('data-listo')) cv.setAttribute('data-listo', '1');
       if (i < R.length) setTimeout(paso, 0); else { try { fin(); } catch (e) {} } }
     paso();
+  }
+
+  // ══ ÁRBOL DIBUJADO (2026-12-06). Ger, después de rechazar todo lo demás: "andá por el lado del primero de toda la serie".
+  //    Es el árbol plano del primer modelo (pisos con contorno de tinta, luces, cascanueces), pero cada adorno y cada regalo es distinto
+  //    (A.adorno / A.regalo), el nombre va grande en una etiqueta y el precio en una pastilla roja. ══
+  var AD_T = ['bola', 'estrella', 'corona', 'campana', 'casita'], RG_T = ['caja', 'sombrerera', 'cofre', 'bolsa'];
+  var POSD_PC = [[13, 356], [29, 264], [50, 398], [71, 264], [87, 356]], POSD_M = [[28, 262], [72, 404], [28, 606], [72, 748], [50, 1004]];
+  function pc(a, b){ return (a / b * 100).toFixed(2) + '%'; }
+  function ventana(M, p){ var v = M.vt, vb = M.vb;
+    return '<span class="vt ' + M.f + '" style="left:' + pc(v[0] + 2, vb[0]) + ';top:' + pc(v[1] + 2, vb[1]) + ';width:' + pc(v[2] - 4, vb[0]) + ';height:' + pc(v[3] - 4, vb[1]) + '"><img loading="lazy" decoding="async" src="' + esc(foto(p)) + '" alt=""></span>'; }
+  function precioD(it){ return '<span class="px">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span>'; }
+  function adAncho(i, m, k){ return Math.round((m ? 148 : 200 * k) * A.adorno(AD_T[i % 5]).w); }
+  function adHTML(it, i, pos, m, k){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora), t = AD_T[i % 5], M = A.adorno(t), w = adAncho(i, m, k), v = M.vt, vb = M.vb;
+    return '<button type="button" class="xm-ad a-' + t + '" data-xmid="' + it.id + '" style="left:' + pos[0] + '%;top:' + pos[1] + 'px;--w:' + w + 'px;--t:' + (4.6 + (i % 3) * 0.5) + 's;--d:-' + (i * 0.9) + 's;--i:' + i + '" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
+      + '<span class="hilo"></span><span class="cu" style="padding-top:' + pc(vb[1], vb[0]) + '">' + M.svg + ventana(M, p)
+      + (d ? '<span class="xm-pct" style="left:' + pc(v[0] + v[2] - 26, vb[0]) + ';top:' + pc(v[1] - 4, vb[1]) + '">&minus;' + d + '%</span>' : '') + '</span>'
+      + '<span class="eti">' + (n.marca ? '<i class="mk">' + esc(n.marca) + '</i>' : '') + '<span class="nm">' + esc(n.nombre) + '</span>' + precioD(it) + '</span></button>'; }
+  function rgHTML(it, i){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora), t = RG_T[i % 4], M = A.regalo(t), v = M.vt, pl = M.pl, vb = M.vb, du = '';
+    if (i % 4 === 0) du = '<div class="xm-duende" style="right:5%;bottom:79%;--w:36%;--d:-1.5s">' + A.duende('verde') + '</div>';
+    if (i % 4 === 3) du = '<div class="xm-duende" style="left:26%;bottom:76%;--w:36%;--d:-6s">' + A.duende('rojo') + '</div>';
+    return '<div class="xm-rgw">' + du + '<button type="button" class="xm-rg r-' + t + '" data-xmid="' + it.id + '" style="--i:' + i + '" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
+      + '<span class="cu" style="padding-top:' + pc(vb[1], vb[0]) + '">' + M.svg + ventana(M, p)
+      + (d ? '<span class="xm-pct" style="left:' + pc(v[0] - 12, vb[0]) + ';top:' + pc(v[1] - 12, vb[1]) + '">&minus;' + d + '%</span>' : '')
+      + '<span class="inf" style="left:' + pc(pl[0] + 3, vb[0]) + ';top:' + pc(pl[1] + 3, vb[1]) + ';width:' + pc(pl[2] - 6, vb[0]) + ';height:' + pc(pl[3] - 6, vb[1]) + '">' + (n.marca ? '<i class="mk">' + esc(n.marca) + '</i>' : '') + '<span class="nm">' + esc(n.nombre) + '</span></span></span>'
+      + precioD(it) + '</button></div>'; }
+  function escenaD(es, bolas, regalos, m, W){
+    var k = m ? 1 : Math.max(0.74, Math.min(1, W / 1440)), pos = m ? POSD_M : POSD_PC, H = m ? 1330 : 800, i, j;
+    if (bolas.length < 5) { var ult = pos[Math.max(0, bolas.length - 1)][1]; H = Math.max(m ? 600 : 680, ult + (m ? 330 : 380)); }
+    var copa = copaSVG(W, H, m), tw = m ? 96 : 150, th = m ? 150 : 190;
+    var filas = m ? Math.ceil(regalos.length / 2) : (regalos.length ? 1 : 0), anchoR = m ? Math.min(184, (W - 18 * 2 - 13) / 2) : Math.min(214, (W - 32 - 3 * 28) / 4), altoR = anchoR * 320 / 220 + 22;
+    var altoReg = m ? filas * (altoR + 18) + 6 : (regalos.length ? altoR + 14 : 0);
+    var total = H + (regalos.length ? altoReg + (m ? 124 : 104) : 150);
+    var h = '<div class="xm-fondo-est">', sem = 3; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
+    for (i = 0; i < 26; i++) h += '<i style="left:' + (az() * 100).toFixed(1) + '%;top:' + (az() * 100).toFixed(1) + '%;--t:' + (2 + az() * 3).toFixed(1) + 's;--d:-' + (az() * 4).toFixed(1) + 's"></i>';
+    h += '</div>';
+    h += '<div class="xm-tronco" style="top:' + (H - 34) + 'px;width:' + tw + 'px;height:' + (th + 40) + 'px"></div>';
+    h += copa.svg;
+    // luces del árbol: una guirnalda por piso
+    var col = ['#ff3b4b', '#ffc83a', '#6fc3ff', '#ff8ad1', '#fff3c4'], nl = 0, q;
+    for (q = (m ? 1 : 0); q < copa.tiers.length; q++) { var t = copa.tiers[q], x0 = Math.max(-20, W / 2 - t.hw * 0.9), x1 = Math.min(W + 20, W / 2 + t.hw * 0.9), y0 = t.yb - (m ? 92 : 120), cmb = m ? 56 : 84, paso = m ? 46 : 58, cnt = Math.max(4, Math.round((x1 - x0) / paso));
+      for (j = 0; j <= cnt; j++) { var u = j / cnt, x = x0 + (x1 - x0) * u, y = y0 + cmb * 4 * u * (1 - u) - (m ? 14 : 24) * Math.pow(2 * u - 1, 2);
+        if (x < -6 || x > W + 6) continue;
+        h += '<i class="xm-luzar" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--c:' + col[nl % 5] + ';--d:-' + ((nl % 4) * 0.55).toFixed(2) + 's"></i>'; nl++; } }
+    // adornos chicos en las puntas de las ramas, lejos de los adornos con producto y del cartel
+    var ad = ['rojo', 'oro', 'blanco', 'rojo', 'oro'], na = 0;
+    for (q = 0; q < copa.tiers.length; q++) { var pu = copa.tiers[q].puntas;
+      for (j = 0; j < pu.length; j++) { var px = pu[j][0], py = pu[j][1]; if (px < 24 || px > W - 24 || (j + q) % 2) continue;
+        var lejos = true; for (i = 0; i < bolas.length; i++) { var bx = pos[i][0] / 100 * W, by = pos[i][1], bw = adAncho(i, m, k); if (Math.abs(px - bx) < bw / 2 + (m ? 26 : 36) && py > by - 60 && py < by + bw * 1.15 + (m ? 96 : 110)) lejos = false; }
+        if (Math.abs(px - W / 2) < Math.min(310, W * 0.47) && py < (m ? 262 : 250)) lejos = false;
+        if (!lejos) continue;
+        var tipo = na % 5 === 4 ? 'b' : (na % 7 === 3 ? 'e' : (na % 6 === 1 ? 'm' : 'o'));
+        h += '<div class="xm-ador" style="left:' + px.toFixed(0) + 'px;top:' + (py - 6).toFixed(0) + 'px;--w:' + (tipo === 'o' ? (m ? 28 : 36) : (m ? 26 : 34)) + 'px;--t:' + (3.8 + (na % 4) * 0.5) + 's;--d:-' + (na * 0.7).toFixed(1) + 's">'
+          + (tipo === 'b' ? A.baston() : tipo === 'e' ? A.estrella() : tipo === 'm' ? A.mono(na % 2 ? '#f2b93b' : '#d81e2c') : A.bolita(ad[na % 5], na % 4)) + '</div>'; na++; } }
+    // cartel, con el duende asomado
+    h += '<div id="xmCartel"><div class="xm-duende" style="left:50%;margin-left:-55px;bottom:calc(100% - 100px);--w:110px;--d:-3s">' + A.duende('rojo') + '</div>'
+      + '<div class="xm-ct-sogas" style="height:' + (m ? 86 : 96) + 'px"><i></i><i></i></div>'
+      + '<div class="xm-ct"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2>'
+      + '<b class="dia">Ofertas diferentes todos los días</b>'
+      + '<p>Tocá un adorno o un regalo para verlo. <span data-xmcd="1"></span></p></div></div>';
+    for (i = 0; i < bolas.length; i++) h += adHTML(bolas[i], i, pos[i], m, k);
+    h += '<svg class="xm-piso" style="height:' + (m ? 170 : 190) + 'px" viewBox="0 0 1440 190" preserveAspectRatio="none" aria-hidden="true"><path d="M0 190 V70 Q200 10 480 52 Q720 92 960 46 Q1220 0 1440 60 V190 Z" fill="#e4f1ea"/><path d="M0 190 V112 Q260 56 560 98 Q800 132 1040 90 Q1260 54 1440 104 V190 Z" fill="var(--bg-body,#faf8f4)"/></svg>';
+    // regalitos de adorno a los costados (solo en pantalla ancha)
+    if (!m && W >= 1180 && regalos.length) { var lado = Math.max(0, (W - (anchoR * 4 + 28 * 3)) / 2), CJ = [['#178a55', '#f2b93b', 1, 80, -100, 60], ['#d81e2c', '#fffdf7', 0, 64, -42, 46], ['#f2b93b', '#d81e2c', 0, 46, -74, 26]];
+      for (i = 0; i < CJ.length; i++) { h += '<div class="xm-cj" style="left:' + (lado + CJ[i][4]).toFixed(0) + 'px;bottom:' + CJ[i][5] + 'px;--w:' + CJ[i][3] + 'px">' + A.cajita(CJ[i][0], CJ[i][1], CJ[i][2]) + '</div>'
+        + '<div class="xm-cj" style="right:' + (lado + CJ[i][4]).toFixed(0) + 'px;bottom:' + CJ[i][5] + 'px;--w:' + CJ[i][3] + 'px">' + A.cajita(CJ[(i + 1) % 3][0], CJ[(i + 1) % 3][1], CJ[i][2]) + '</div>'; } }
+    if (regalos.length) { h += '<div id="xmRegalos" class="xm-rd" style="top:' + (H + (m ? 66 : 34)) + 'px">'; for (i = 0; i < regalos.length; i++) h += rgHTML(regalos[i], i); h += '</div>'; }
+    if (!m && W >= 1180) { h += '<div class="xm-casca" style="left:' + Math.max(8, W * 0.03) + 'px;bottom:44px;--w:124px">' + A.cascanueces('rojo') + '</div><div class="xm-casca" style="right:' + Math.max(8, W * 0.03) + 'px;bottom:44px;--w:124px;--d:-1.7s">' + A.cascanueces('verde') + '</div>'; }
+    es.style.height = Math.round(total) + 'px'; es.innerHTML = h; animar(es);
+  }
+  function copaSVG(W, H, m){
+    var cx = W / 2, n = m ? 6 : 4, out = '', defs = '', k;
+    var tonos = [['#0c4a33', '#16774f'], ['#0e5239', '#1a8659'], ['#0c4a33', '#178152'], ['#0f5a3e', '#1d9160'], ['#0c4a33', '#17804f'], ['#10603f', '#1f9a63']];
+    function tier(k){
+      var yb = m ? H * (0.2 + 0.16 * k) : H * (0.34 + 0.22 * k), hw = m ? W * (0.56 + 0.085 * k) : W * (0.3 + 0.105 * k), yt = yb - H * (m ? 0.4 : 0.62);
+      var lob = Math.max(4, Math.round(hw * 2 / (m ? 112 : 150))), paso = hw * 2 / lob, drop = m ? 26 : 34, i;
+      function base(x){ var u = (x - cx) / hw; return yb - (m ? 20 : 34) * u * u; }
+      var d = 'M' + (cx - hw).toFixed(1) + ' ' + base(cx - hw).toFixed(1) + ' Q' + (cx - hw * 0.55).toFixed(1) + ' ' + (yb - (yb - yt) * 0.42).toFixed(1) + ' ' + (cx - hw * 0.1).toFixed(1) + ' ' + yt.toFixed(1)
+        + ' L' + (cx + hw * 0.1).toFixed(1) + ' ' + yt.toFixed(1) + ' Q' + (cx + hw * 0.55).toFixed(1) + ' ' + (yb - (yb - yt) * 0.42).toFixed(1) + ' ' + (cx + hw).toFixed(1) + ' ' + base(cx + hw).toFixed(1);
+      var brillo = '', puntas = [];
+      for (i = 0; i < lob; i++) { var x1 = cx + hw - (i + 0.5) * paso, x2 = cx + hw - (i + 1) * paso;
+        d += ' Q' + x1.toFixed(1) + ' ' + (base(x1) + drop).toFixed(1) + ' ' + x2.toFixed(1) + ' ' + base(x2).toFixed(1);
+        puntas.push([x1, base(x1) + drop * 0.5]);
+        brillo += 'M' + (x1 + paso * 0.3).toFixed(1) + ' ' + (base(x1 + paso * 0.3) - 6).toFixed(1) + ' Q' + x1.toFixed(1) + ' ' + (base(x1) + drop - 16).toFixed(1) + ' ' + (x1 - paso * 0.3).toFixed(1) + ' ' + (base(x1 - paso * 0.3) - 6).toFixed(1) + ' '; }
+      d += ' Z';
+      return { d: d, brillo: brillo, puntas: puntas, yb: yb, hw: hw };
+    }
+    var ts = []; for (k = 0; k < n; k++) ts.push(tier(k));
+    for (k = n - 1; k >= 0; k--) {
+      defs += '<linearGradient id="xmT' + k + '" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="' + tonos[k % 6][0] + '"/><stop offset="1" stop-color="' + tonos[k % 6][1] + '"/></linearGradient><clipPath id="xmTc' + k + '"><path d="' + ts[k].d + '"/></clipPath>';
+      out += '<path d="' + ts[k].d + '" fill="url(#xmT' + k + ')" stroke="#1d1a3a" stroke-width="3" stroke-linejoin="round"/>';
+      out += '<path d="' + ts[k].brillo + '" fill="none" stroke="#5fd9a0" stroke-width="3" stroke-linecap="round" opacity=".42"/>';
+      if (k > 0) out += '<g clip-path="url(#xmTc' + k + ')"><path d="' + ts[k - 1].d + '" transform="translate(0 ' + (m ? 18 : 26) + ')" fill="#04170f" opacity=".42"/></g>';
+    }
+    return { svg: '<svg class="xm-copa" width="' + W + '" height="' + (H + 60) + '" viewBox="0 0 ' + W + ' ' + (H + 60) + '" aria-hidden="true"><defs>' + defs + '</defs>' + out + '</svg>', tiers: ts };
   }
   function hexA(h, a){ var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // tira arriba de las listas de las otras pestañas: lleva al árbol

@@ -258,7 +258,127 @@
     return S('0 0 320 150', 'xm-rama-svg', '<path d="M-10 14 Q150 30 310 86" fill="none" stroke="' + MARRON2 + '" stroke-width="9" stroke-linecap="round"/>' + h);
   }
 
-  window.XM_ARTE = { vuelo: vuelo, reno: reno, duende: duende, cascanueces: cascanueces, bolita: bolita, destello: destello, copo: copo, acebo: acebo, gorro: gorro, baston: baston, mono: mono, estrella: estrella, rama: rama,
+  // ══ Adornos y regalos con VENTANA para un producto (árbol dibujado, 2026-12-06) ═══════════════════
+  // Cada uno es distinto (pedido de Ger: "no todos bolitas"). Devuelven { svg, vb:[ancho,alto], vt:[x,y,ancho,alto] = la ventana
+  // donde va la foto, f = forma de la ventana (c círculo, r rectángulo, a arco), w = ancho relativo, pl = placa del nombre (regalos) }.
+  var CREMA = '#fffdf7', _nc = 0;
+  function f1(n){ return Math.round(n * 10) / 10; }
+  function aro(cx){ return '<circle cx="' + cx + '" cy="11" r="8" fill="none" stroke="' + T + '" stroke-width="7"/><circle cx="' + cx + '" cy="11" r="8" fill="none" stroke="' + ORO + '" stroke-width="2.6"/>'; }
+  function lazo(cx, cy, s, c1, c2){
+    return '<g transform="translate(' + cx + ' ' + cy + ') scale(' + s + ')">'
+      + '<path d="M-6 6 L-22 36 L-10 31 L-4 40 L2 8 Z" fill="' + c2 + '"' + ST + '/><path d="M6 6 L22 36 L10 31 L4 40 L-2 8 Z" fill="' + c2 + '"' + ST + '/>'
+      + '<path d="M0 0 Q-26 -32 -48 -15 Q-56 7 -30 13 Q-12 13 0 0 Z" fill="' + c1 + '"' + ST + '/><path d="M0 0 Q26 -32 48 -15 Q56 7 30 13 Q12 13 0 0 Z" fill="' + c1 + '"' + ST + '/>'
+      + '<path d="M-12 -4 Q-26 -17 -38 -8" fill="none" stroke="' + c2 + '" stroke-width="3.4" stroke-linecap="round"/><path d="M12 -4 Q26 -17 38 -8" fill="none" stroke="' + c2 + '" stroke-width="3.4" stroke-linecap="round"/>'
+      + '<rect x="-11" y="-11" width="22" height="22" rx="8" fill="' + c1 + '"' + ST + '/><path d="M-4 -5 Q0 -8 4 -5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".6"/></g>'; }
+  function ondas(cx, cy, R, n, k, rot){ var d = '', i, a0, a1, am;
+    for (i = 0; i < n; i++) { a0 = rot + 2 * Math.PI * i / n; a1 = rot + 2 * Math.PI * (i + 1) / n; am = (a0 + a1) / 2;
+      if (!i) d = 'M' + f1(cx + R * Math.cos(a0)) + ' ' + f1(cy + R * Math.sin(a0));
+      d += ' Q' + f1(cx + R * k * Math.cos(am)) + ' ' + f1(cy + R * k * Math.sin(am)) + ' ' + f1(cx + R * Math.cos(a1)) + ' ' + f1(cy + R * Math.sin(a1)); }
+    return d + ' Z'; }
+  function bayas(x, y){ return '<circle cx="' + (x - 6) + '" cy="' + (y + 4) + '" r="6.4" fill="' + ROJO + '" stroke="' + T + '" stroke-width="2.4"/><circle cx="' + (x + 6) + '" cy="' + (y + 4) + '" r="6.4" fill="' + ROJO + '" stroke="' + T + '" stroke-width="2.4"/><circle cx="' + x + '" cy="' + (y - 5) + '" r="6.4" fill="' + ROJO + '" stroke="' + T + '" stroke-width="2.4"/><circle cx="' + (x - 2) + '" cy="' + (y - 7) + '" r="1.8" fill="#fff" opacity=".8"/>'; }
+  function adorno(tipo){ var i, a, r, d = '', e = '';
+    if (tipo === 'estrella') { var P = [], Q = [];
+      for (i = 0; i < 10; i++) { a = (-90 + 36 * i) * Math.PI / 180; r = i % 2 ? 60 : 104; P.push(f1(112 + r * Math.cos(a)) + ',' + f1(132 + r * Math.sin(a))); r = i % 2 ? 50 : 84; Q.push(f1(112 + r * Math.cos(a)) + ',' + f1(132 + r * Math.sin(a)));
+        if (!(i % 2)) e += '<circle cx="' + f1(112 + 92 * Math.cos(a)) + '" cy="' + f1(132 + 92 * Math.sin(a)) + '" r="5" fill="' + CREMA + '" stroke="' + T + '" stroke-width="2.2"/>'; }
+      return { vb: [224, 232], vt: [55, 77, 114, 114], f: 'c', w: 1.16, svg: S('0 0 224 232', 'xm-ad-svg', aro(112)
+        + '<polygon points="' + P.join(' ') + '" fill="' + T + '" stroke="' + T + '" stroke-width="22" stroke-linejoin="round"/>'
+        + '<polygon points="' + P.join(' ') + '" fill="' + ORO + '" stroke="' + ORO + '" stroke-width="16" stroke-linejoin="round"/>'
+        + '<polygon points="' + Q.join(' ') + '" fill="#ffd45e" stroke="#ffd45e" stroke-width="10" stroke-linejoin="round"/>'
+        + '<path d="M176 170 L182 214 L140 192 Z" fill="' + ORO2 + '" opacity=".45"/>'
+        + e + '<circle cx="112" cy="134" r="57" fill="' + CREMA + '"' + ST + '/>'
+        + '<path d="M98 44 L106 28" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".8"/>') }; }
+    if (tipo === 'corona') { var hj = '', B = [[-128, 88], [-38, 90], [152, 88], [28, 90]], O = [[-84, 86], [-168, 84], [0, 86], [118, 86], [62, 88]];
+      for (i = 0; i < B.length; i++) { a = B[i][0] * Math.PI / 180; hj += bayas(f1(112 + B[i][1] * Math.cos(a)), f1(120 + B[i][1] * Math.sin(a))); }
+      for (i = 0; i < O.length; i++) { a = O[i][0] * Math.PI / 180; hj += '<circle cx="' + f1(112 + O[i][1] * Math.cos(a)) + '" cy="' + f1(120 + O[i][1] * Math.sin(a)) + '" r="5.6" fill="' + ORO + '" stroke="' + T + '" stroke-width="2.2"/>'; }
+      return { vb: [224, 254], vt: [54, 62, 116, 116], f: 'c', w: 1.16, svg: S('0 0 224 254', 'xm-ad-svg',
+        '<path d="M104 26 L107 0 H117 L120 26 Z" fill="' + ROJO + '"' + ST + '/>'
+        + '<path d="' + ondas(112, 120, 92, 14, 1.2, 0) + '" fill="' + VERDE2 + '"' + ST + '/>'
+        + '<path d="' + ondas(112, 120, 81, 14, 1.2, Math.PI / 14) + '" fill="' + VERDE + '" stroke="' + T + '" stroke-width="2.4" stroke-linejoin="round"/>'
+        + '<path d="' + ondas(112, 120, 70, 14, 1.18, 0) + '" fill="#27a86b"/>'
+        + hj + '<circle cx="112" cy="120" r="58" fill="' + CREMA + '"' + ST + '/>' + lazo(112, 212, 0.94, ROJO, ROJO2)) }; }
+    if (tipo === 'campana') {
+      return { vb: [200, 232], vt: [45, 63, 110, 110], f: 'c', w: 1.06, svg: S('0 0 200 232', 'xm-ad-svg', aro(100)
+        + '<circle cx="100" cy="212" r="16" fill="' + ORO2 + '"' + ST + '/>'
+        + '<path d="M100 20 C52 20 40 64 36 118 C34 152 24 168 10 184 Q6 206 28 206 H172 Q194 206 190 184 C176 168 166 152 164 118 C160 64 148 20 100 20 Z" fill="' + ORO + '"' + ST + '/>'
+        + '<path d="M130 28 C150 46 158 80 162 118 C164 152 174 168 188 184 Q190 194 186 200 C168 184 152 160 148 118 C144 72 142 46 130 28 Z" fill="' + ORO2 + '" opacity=".5"/>'
+        + '<path d="M10 184 Q6 206 28 206 H172 Q194 206 190 184 Q100 200 10 184 Z" fill="' + ORO2 + '"' + ST + '/>'
+        + '<circle cx="100" cy="118" r="55" fill="' + CREMA + '"' + ST + '/>'
+        + '<path d="M50 76 Q54 48 76 34" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/>'
+        + '<ellipse cx="78" cy="32" rx="19" ry="9.5" transform="rotate(-20 78 32)" fill="' + VERDE + '"' + ST + '/><ellipse cx="122" cy="32" rx="19" ry="9.5" transform="rotate(20 122 32)" fill="' + VERDE + '"' + ST + '/>'
+        + '<path d="M64 37 L92 27 M136 37 L108 27" stroke="' + VERDE2 + '" stroke-width="2.4" stroke-linecap="round"/>' + bayas(100, 34)) }; }
+    if (tipo === 'casita') {
+      return { vb: [200, 246], vt: [46, 124, 108, 96], f: 'a', w: 1, svg: S('0 0 200 246', 'xm-ad-svg', aro(100)
+        + '<rect x="24" y="100" width="152" height="132" rx="10" fill="' + ROJO + '"' + ST + '/>'
+        + '<path d="M150 108 H166 Q176 108 176 118 V222 Q176 232 166 232 H150 Z" fill="' + ROJO2 + '" opacity=".6"/>'
+        + '<path d="M100 20 L194 104 H6 Z" fill="' + VERDE + '"' + ST + '/>'
+        + '<path d="M70 62 q10 10 20 0 q10 10 20 0 q10 10 20 0 M48 84 q10 10 20 0 q10 10 20 0 q10 10 20 0 q10 10 20 0 q10 10 20 0" fill="none" stroke="' + VERDE2 + '" stroke-width="2.6" stroke-linecap="round"/>'
+        + '<path d="M100 14 L134 46 Q124 56 114 47 Q104 59 94 47 Q82 57 66 46 Z" fill="' + CREMA + '"' + ST + '/>'
+        + '<path d="M6 96 H194 Q200 108 187 108 Q176 121 165 108 Q154 121 143 108 Q132 121 121 108 Q110 121 99 108 Q88 121 77 108 Q66 121 55 108 Q44 121 33 108 Q22 121 13 108 Q0 108 6 96 Z" fill="' + CREMA + '"' + ST + '/>'
+        + '<path d="M46 220 V178 A54 54 0 0 1 154 178 V220 Z" fill="' + CREMA + '"' + ST + '/>'
+        + '<circle cx="35" cy="130" r="4.6" fill="' + ORO + '" stroke="' + T + '" stroke-width="2"/><circle cx="165" cy="130" r="4.6" fill="' + ORO + '" stroke="' + T + '" stroke-width="2"/>'
+        + '<rect x="12" y="226" width="176" height="16" rx="8" fill="' + ORO + '"' + ST + '/>') }; }
+    for (i = 0; i < 12; i++) { a = (15 + 30 * i) * Math.PI / 180; d += '<circle cx="' + f1(100 + 78 * Math.cos(a)) + '" cy="' + f1(122 + 78 * Math.sin(a)) + '" r="4.6" fill="' + ORO + '" stroke="' + T + '" stroke-width="2"/>'; }
+    return { vb: [200, 216], vt: [35, 57, 130, 130], f: 'c', w: 1, svg: S('0 0 200 216', 'xm-ad-svg', aro(100)
+      + '<rect x="82" y="17" width="36" height="20" rx="5" fill="' + ORO + '"' + ST + '/><path d="M91 22 V32 M100 22 V32 M109 22 V32" stroke="' + ORO2 + '" stroke-width="2.4" stroke-linecap="round"/>'
+      + '<circle cx="100" cy="122" r="90" fill="' + ROJO + '"' + ST + '/>'
+      + '<path d="M150 47 A90 90 0 0 1 150 197 A112 112 0 0 0 150 47 Z" fill="' + ROJO2 + '" opacity=".7"/>'
+      + d + '<circle cx="100" cy="122" r="65" fill="' + CREMA + '"' + ST + '/>'
+      + '<path d="M28 96 Q38 60 68 43" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"/>') };
+  }
+  function regalo(tipo){ var i, d = '', c = 'xmRc' + (++_nc), PL;
+    if (tipo === 'sombrerera') { PL = [28, 234, 164, 62];
+      for (i = 0; i < 6; i++) d += '<circle cx="' + (i % 2 ? 182 : 38) + '" cy="' + (124 + Math.floor(i / 2) * 48) + '" r="4.4" fill="' + ORO + '" stroke="' + T + '" stroke-width="2"/>';
+      return { vb: [220, 320], vt: [52, 108, 116, 116], f: 'c', pl: PL, svg: S('0 0 220 320', 'xm-rg-svg',
+        '<path d="M24 92 H196 V290 Q196 312 110 312 Q24 312 24 290 Z" fill="' + VERDE + '"' + ST + '/>'
+        + '<path d="M24 268 V290 Q24 312 110 312 Q196 312 196 290 V268 Q196 292 110 292 Q24 292 24 268 Z" fill="' + VERDE2 + '" opacity=".6"/>' + d
+        + '<rect x="10" y="50" width="200" height="52" rx="22" fill="#1f9a63"' + ST + '/><rect x="10" y="80" width="200" height="12" fill="' + ORO + '" stroke="' + T + '" stroke-width="2.4"/>'
+        + '<path d="M26 62 H80" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".4"/>' + lazo(110, 46, 1, ROJO, ROJO2)
+        + '<circle cx="110" cy="166" r="58" fill="' + CREMA + '"' + ST + '/>'
+        + '<rect x="' + PL[0] + '" y="' + PL[1] + '" width="' + PL[2] + '" height="' + PL[3] + '" rx="13" fill="' + CREMA + '"' + ST + '/>') }; }
+    if (tipo === 'cofre') { PL = [28, 236, 164, 62];
+      return { vb: [220, 320], vt: [46, 120, 128, 106], f: 'r', pl: PL, svg: S('0 0 220 320', 'xm-rg-svg',
+        '<defs><clipPath id="' + c + '"><path d="M16 102 Q16 44 110 44 Q204 44 204 102 Z"/></clipPath></defs>'
+        + '<rect x="16" y="96" width="188" height="214" rx="10" fill="' + ORO + '"' + ST + '/>'
+        + '<path d="M16 286 H204 V300 Q204 310 194 310 H26 Q16 310 16 300 Z" fill="' + ORO2 + '" opacity=".55"/>'
+        + '<rect x="24" y="100" width="17" height="210" fill="' + ROJO + '" stroke="' + T + '" stroke-width="2.4"/><rect x="179" y="100" width="17" height="210" fill="' + ROJO + '" stroke="' + T + '" stroke-width="2.4"/>'
+        + '<path d="M16 102 Q16 44 110 44 Q204 44 204 102 Z" fill="' + ORO + '"' + ST + '/>'
+        + '<g clip-path="url(#' + c + ')"><rect x="24" y="40" width="17" height="66" fill="' + ROJO + '" stroke="' + T + '" stroke-width="2.4"/><rect x="179" y="40" width="17" height="66" fill="' + ROJO + '" stroke="' + T + '" stroke-width="2.4"/>'
+        + '<path d="M52 86 Q58 60 96 52" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".6"/></g>'
+        + '<path d="M16 102 Q16 44 110 44 Q204 44 204 102 Z" fill="none"' + ST + '/>'
+        + '<circle cx="32.5" cy="120" r="3.6" fill="' + ORO + '" stroke="' + T + '" stroke-width="1.8"/><circle cx="187.5" cy="120" r="3.6" fill="' + ORO + '" stroke="' + T + '" stroke-width="1.8"/><circle cx="32.5" cy="296" r="3.6" fill="' + ORO + '" stroke="' + T + '" stroke-width="1.8"/><circle cx="187.5" cy="296" r="3.6" fill="' + ORO + '" stroke="' + T + '" stroke-width="1.8"/>'
+        + '<rect x="46" y="120" width="128" height="106" rx="13" fill="' + CREMA + '"' + ST + '/>'
+        + '<rect x="94" y="84" width="32" height="30" rx="8" fill="' + ROJO + '"' + ST + '/><circle cx="110" cy="96" r="4.4" fill="' + T + '"/><path d="M110 98 V106" stroke="' + T + '" stroke-width="3.4" stroke-linecap="round"/>'
+        + '<rect x="' + PL[0] + '" y="' + PL[1] + '" width="' + PL[2] + '" height="' + PL[3] + '" rx="13" fill="' + CREMA + '"' + ST + '/>') }; }
+    if (tipo === 'bolsa') { PL = [34, 238, 152, 60];
+      return { vb: [220, 320], vt: [46, 124, 128, 104], f: 'r', pl: PL, svg: S('0 0 220 320', 'xm-rg-svg',
+        '<path d="M56 106 Q30 70 56 50 Q78 72 110 48 Q142 72 164 50 Q190 70 164 106 Z" fill="' + ROJO + '"' + ST + '/>'
+        + '<path d="M84 64 Q88 84 82 100 M110 54 V98 M136 64 Q132 84 138 100" fill="none" stroke="' + ROJO2 + '" stroke-width="3" stroke-linecap="round"/>'
+        + '<path d="M48 102 C10 150 4 268 28 298 Q110 318 192 298 C216 268 210 150 172 102 Z" fill="' + ROJO + '"' + ST + '/>'
+        + '<path d="M172 102 C210 150 216 268 192 298 Q178 303 162 306 C192 262 188 160 152 102 Z" fill="' + ROJO2 + '" opacity=".6"/>'
+        + '<path d="M196 110 Q206 126 198 142 M190 108 Q178 124 184 140" fill="none" stroke="' + T + '" stroke-width="7" stroke-linecap="round"/><path d="M196 110 Q206 126 198 142 M190 108 Q178 124 184 140" fill="none" stroke="' + ORO + '" stroke-width="2.8" stroke-linecap="round"/>'
+        + '<rect x="44" y="92" width="132" height="19" rx="9.5" fill="' + ORO + '"' + ST + '/><path d="M62 95 l-6 13 M80 95 l-6 13 M98 95 l-6 13 M116 95 l-6 13 M134 95 l-6 13 M152 95 l-6 13 M168 95 l-5 13" stroke="' + ORO2 + '" stroke-width="2.4" stroke-linecap="round"/>'
+        + '<circle cx="184" cy="102" r="10" fill="' + ORO + '"' + ST + '/>'
+        + '<rect x="39" y="117" width="142" height="118" rx="19" fill="none" stroke="' + CREMA + '" stroke-width="2.4" stroke-dasharray="7 6" stroke-linecap="round" opacity=".85"/>'
+        + '<rect x="46" y="124" width="128" height="104" rx="14" fill="' + CREMA + '"' + ST + '/>'
+        + '<rect x="' + PL[0] + '" y="' + PL[1] + '" width="' + PL[2] + '" height="' + PL[3] + '" rx="13" fill="' + CREMA + '"' + ST + '/>') }; }
+    PL = [28, 234, 164, 62];
+    for (i = 0; i < 11; i++) d += '<path d="M' + (30 + i * 34) + ' 80 L' + (i * 34 - 110) + ' 316" stroke="' + ROJO + '" stroke-width="12"/>';
+    return { vb: [220, 320], vt: [38, 108, 144, 114], f: 'r', pl: PL, svg: S('0 0 220 320', 'xm-rg-svg',
+      '<defs><clipPath id="' + c + '"><rect x="18" y="86" width="184" height="224" rx="10"/></clipPath></defs>'
+      + '<rect x="18" y="86" width="184" height="224" rx="10" fill="' + CREMA + '"/><g clip-path="url(#' + c + ')">' + d + '<rect x="18" y="290" width="184" height="20" fill="' + T + '" opacity=".12"/></g>'
+      + '<rect x="18" y="86" width="184" height="224" rx="10" fill="none"' + ST + '/>'
+      + '<rect x="6" y="50" width="208" height="46" rx="10" fill="' + ROJO + '"' + ST + '/><path d="M20 62 H74" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".45"/>'
+      + '<rect x="93" y="50" width="34" height="46" fill="' + VERDE + '"' + ST + '/>' + lazo(110, 46, 1, VERDE, VERDE2)
+      + '<rect x="38" y="108" width="144" height="114" rx="14" fill="' + CREMA + '"' + ST + '/>'
+      + '<rect x="' + PL[0] + '" y="' + PL[1] + '" width="' + PL[2] + '" height="' + PL[3] + '" rx="13" fill="' + CREMA + '"' + ST + '/>') };
+  }
+  // cajita de adorno (sin producto), plana y con contorno: c1 papel, c2 cinta
+  function cajita(c1, c2, alta){ var h = alta ? 78 : 56, y = 96 - h;
+    return S('0 0 100 100', 'xm-cajita-svg', '<rect x="10" y="' + y + '" width="80" height="' + h + '" rx="6" fill="' + c1 + '"' + ST + '/><rect x="42" y="' + y + '" width="16" height="' + h + '" fill="' + c2 + '" stroke="' + T + '" stroke-width="2.4"/>'
+      + '<rect x="5" y="' + (y - 12) + '" width="90" height="18" rx="6" fill="' + c1 + '"' + ST + '/><rect x="41" y="' + (y - 12) + '" width="18" height="18" fill="' + c2 + '" stroke="' + T + '" stroke-width="2.4"/>'
+      + lazo(50, y - 14, 0.46, c2, c2)); }
+
+  window.XM_ARTE = { vuelo: vuelo, reno: reno, duende: duende, cascanueces: cascanueces, bolita: bolita, destello: destello, copo: copo, acebo: acebo, gorro: gorro, baston: baston, mono: mono, estrella: estrella, rama: rama, adorno: adorno, regalo: regalo, cajita: cajita, lazo: lazo,
     col: { T: T, ROJO: ROJO, ROJO2: ROJO2, VERDE: VERDE, VERDE2: VERDE2, ORO: ORO, ORO2: ORO2, BLANCO: BLANCO } };
 })();
 
