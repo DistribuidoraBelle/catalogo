@@ -268,7 +268,7 @@
     if (es && f === firmaEscena) { if (es.style.display === 'none') es.style.display = ''; var cab0 = $('xmListaCab'); if (cab0) cab0.style.display = ''; selector(es); return; }
     firmaEscena = f;
     if (!es) { es = document.createElement('section'); es.id = 'xmEscena'; es.setAttribute('aria-label', 'Árbol de ofertas de Navidad'); lc.parentNode.insertBefore(es, lc); }
-    if (tp === 2) { es.className = 'xm-cam'; escenaP(es, sel.slice(0, 9), m, W); }
+    if (tp === 2) { es.className = 'xm-cam xm-rea'; escenaP(es, sel.slice(0, 9), m, W); }
     else { es.className = 'xm-dib'; escenaD(es, bolas, regalos, m, W); }
     listaCab(es, lc); selector(es); tic();
   }
@@ -917,82 +917,76 @@
   //    (la foto recortada, sin marco) con su etiqueta: marca, nombre, precio tachado, precio y descuento. Con luces por piso y adornos
   //    colgados; al final, el tronco (con cara) y los regalos al pie. Tocar un perfume abre la ficha de siempre. ══
   var XP_PC = [28, 67, 33, 71, 29, 67, 34, 72, 44], XP_M = [29, 71, 29, 71, 29, 71, 29, 71, 29], RO_B = [-7, 6, -4, 8, -6, 5, -8, 7, -3];
-  function decoT(t){ var R = '#d81e2c', V = '#178a55', O = '#f2b93b', C = '#fffdf7', K = '#c99a62';
-    switch (t) { case 'g1': return A.regaloT(K, R, ''); case 'g2': return A.regaloT(R, C, 'escoces'); case 'g3': return A.regaloT(C, R, 'rayas', 150, R); case 'g4': return A.regaloT(V, O, 'lunares'); case 'g5': return A.regaloT(C, V, 'copos', 120, R);
-      case 'g6': return A.regaloT(O, R, ''); case 'g7': return A.regaloT(R, O, 'copos', 160); case 'g8': return A.regaloT(K, V, 'lunares', 150, C); case 'gm': return A.galleta(); case 'ge': return A.galletaE(); case 'pi': return A.pina(); case 'na': return A.naranja();
-      case 'ba': return A.baston(); case 'es': return A.estrella(); case 'br': return A.bolita('rojo', 1); case 'bo': return A.bolita('oro', 2); case 'bb': return A.bolita('blanco', 0); case 'b2': return A.bolita('rojo', 3); case 'b3': return A.bolita('oro', 0);
-      case 'mr': return A.mono('#d81e2c'); case 'mo': return A.mono('#f2b93b'); case 'go': return A.gorro(); }
-    return ''; }
-  // adornos colgados del árbol, por grupo: [tipo, corrimiento x, corrimiento y, ancho] respecto del centro del grupo (medidas de PC)
+  // adornos pintados sobre el pino, por grupo: [tipo, corrimiento x, corrimiento y, tamaño] respecto del centro del grupo (medidas de PC)
   var GRUPOS = [
-    [['br', 0, 0, 66], ['gm', 112, 46, 78], ['es', -104, 34, 56], ['ba', 30, 118, 32]],
-    [['bo', 0, 0, 64], ['ge', -112, 40, 74], ['mr', 104, -6, 62], ['pi', -24, 112, 46]],
-    [['gm', 0, 0, 84], ['bb', 116, 24, 60], ['na', -108, 50, 58], ['es', 60, 122, 48]],
-    [['b2', 0, 0, 68], ['ba', -98, 30, 34], ['ge', 108, 50, 74], ['mo', -30, 118, 58]],
-    [['es', 0, 0, 66], ['br', -112, 48, 60], ['pi', 100, 36, 48], ['gm', 10, 124, 74]],
-    [['b3', 0, 0, 66], ['na', 108, 44, 58], ['mr', -108, 16, 62], ['ba', 24, 120, 32]],
-    [['ge', 0, 0, 82], ['bo', -114, 40, 60], ['bb', 110, 30, 58], ['pi', -10, 120, 46]],
-    [['br', 0, 0, 68], ['es', 110, 44, 56], ['gm', -112, 34, 76], ['na', 16, 122, 54]],
-    [['bo', 0, 0, 62], ['mr', -104, 30, 60], ['ge', 104, 44, 70]]
+    [['br', 0, 0, 31], ['es', 96, 30, 21], ['pi', -92, 30, 56], ['bo', 34, 108, 23]],
+    [['bo', 0, 0, 30], ['mo', -102, 34, 92], ['bu', 96, 24, 25], ['ba', -6, 104, 58]],
+    [['bu', 0, 0, 31], ['na', 100, 34, 25], ['bw', -98, 44, 25], ['es', 14, 112, 19]],
+    [['mo', 0, 10, 104], ['br', -106, 44, 26], ['bo', 104, 36, 26], ['pi', 10, 96, 50]],
+    [['es', 0, 0, 26], ['br', -100, 44, 28], ['pi', 94, 22, 52], ['bw', 16, 110, 23]],
+    [['bo', 0, 0, 31], ['na', 104, 44, 25], ['mo', -106, 30, 90], ['ba', 22, 100, 56]],
+    [['br', 0, 0, 30], ['bu', -104, 40, 26], ['bw', 102, 30, 25], ['pi', -8, 100, 50]],
+    [['bw', 0, 0, 30], ['es', 102, 40, 21], ['br', -104, 34, 27], ['na', 14, 112, 24]],
+    [['bo', 0, 0, 29], ['mo', -100, 34, 88], ['bu', 98, 40, 26]]
   ];
-  function grupoHTML(g, x, y, k, n, cl){ var h = '<div class="xm-gr ' + (cl || '') + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px">', i, q;
-    for (i = 0; i < Math.min(n || 9, g.length); i++) { q = g[i]; h += '<div class="xm-dc' + (cl ? '' : ' col') + '" style="left:' + (q[1] * k).toFixed(0) + 'px;top:' + (q[2] * k).toFixed(0) + 'px;--w:' + (q[3] * k).toFixed(0) + 'px;--ro:' + (q[4] || 0) + 'deg;--i:' + i + ';--t:' + (3.6 + (i % 4) * 0.5) + 's;--d:-' + (i * 0.8) + 's"><span>' + decoT(q[0]) + '</span></div>'; }
-    return h + '</div>'; }
+  function cAdorno(c, t, x, y, s){
+    if (t === 'br' || t === 'bo' || t === 'bu' || t === 'bw') { cHilo(c, x, y - s * 2.5, y - s * 0.95); cBola(c, x, y, s, t === 'br' ? B_ROJO : t === 'bo' ? B_ORO : t === 'bu' ? B_BURD : B_BLAN, t === 'bw' ? { banda: 'rgba(214,33,47,.75)' } : (t === 'bu' ? { banda: 'rgba(255,255,255,.45)' } : null)); }
+    else if (t === 'es') cEstrella(c, x, y, s * 1.25, ORO3);
+    else if (t === 'na') cNaranja(c, x, y, s);
+    else if (t === 'pi') { cHilo(c, x, y - s * 0.9, y - s * 0.4); cPina(c, x, y, s); }
+    else if (t === 'mo') cMono(c, x, y, s, '#c2101e', '#6d0610', '#ff7a84');
+    else if (t === 'ba') cBaston(c, x, y - s * 0.5, s); }
+  // el espumillón, pintado: un núcleo y miles de hebras doradas (las claras arriba) con su sombra sobre las ramas
+  function cEspumillon(c, pts, m, rnd){ var M = [], i, j, px = null, py = null, acum = 0, sep = m ? 2 : 2.4, R = m ? 13 : 19;
+    for (i = 0; i < pts.length - 1; i++) { var a = pts[i], b = pts[i + 1], dy = (b[1] - a[1]) * 0.55, c1 = [a[0], a[1] + dy], c2 = [b[0], b[1] - dy];
+      for (j = 0; j <= 260; j++) { var t = j / 260, u = 1 - t, x = u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0], y = u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1];
+        if (px === null) { px = x; py = y; continue; } var dx = x - px, dyy = y - py, dl = Math.sqrt(dx * dx + dyy * dyy); if (!dl) continue; acum += dl; px = x; py = y;
+        if (acum >= sep) { acum = 0; M.push([x, y, Math.atan2(dx, -dyy)]); } } }
+    if (!M.length) return; var k, q;
+    function linea(ox, oy){ c.beginPath(); c.moveTo(M[0][0] + ox, M[0][1] + oy); for (k = 1; k < M.length; k++) c.lineTo(M[k][0] + ox, M[k][1] + oy); c.stroke(); }
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(2,10,6,.30)'; c.lineWidth = R * 1.9; linea(5, 10); c.strokeStyle = 'rgba(2,10,6,.26)'; c.lineWidth = R * 1.2; linea(3, 6);
+    c.strokeStyle = '#6f4e0a'; c.lineWidth = R * 0.62; linea(0, 0);
+    var PAL = [['#6a4a08', '#8d660f'], ['#b8860b', '#dba62a'], ['#f3c94f', '#ffe9a6'], ['#fff6cf', '#ffffff']], pass, col;
+    for (pass = 0; pass < 4; pass++) for (col = 0; col < 2; col++) { c.strokeStyle = PAL[pass][col]; c.lineWidth = pass === 3 ? 0.9 : (1.15 + (pass === 0 ? 0.5 : 0)); c.beginPath();
+      for (k = 0; k < M.length; k++) { var n = pass === 3 ? (rnd() < 0.3 ? 1 : 0) : 2;
+        for (q = 0; q < n; q++) { var an = M[k][2] + (rnd() < 0.5 ? 0 : Math.PI) + (rnd() - 0.5) * 1.9, ln = R * (pass === 0 ? 0.75 + rnd() * 0.55 : pass === 3 ? 0.35 + rnd() * 0.6 : 0.45 + rnd() * 0.72), r0 = rnd() * R * 0.18;
+          c.moveTo(M[k][0] + Math.cos(an) * r0, M[k][1] + Math.sin(an) * r0); c.lineTo(M[k][0] + Math.cos(an) * ln, M[k][1] + Math.sin(an) * ln - (pass > 1 ? 1.5 : 0)); } }
+      c.stroke(); }
+    // destellos
+    c.fillStyle = '#fffdf2'; for (k = 40; k < M.length; k += 70 + Math.floor(rnd() * 50)) { var sx = M[k][0] + (rnd() - 0.5) * R, sy = M[k][1] + (rnd() - 0.5) * R, sr = (m ? 5 : 7) * (0.7 + rnd() * 0.7);
+      c.beginPath(); c.moveTo(sx, sy - sr); c.lineTo(sx + sr * 0.22, sy - sr * 0.22); c.lineTo(sx + sr, sy); c.lineTo(sx + sr * 0.22, sy + sr * 0.22); c.lineTo(sx, sy + sr); c.lineTo(sx - sr * 0.22, sy + sr * 0.22); c.lineTo(sx - sr, sy); c.lineTo(sx - sr * 0.22, sy - sr * 0.22); c.closePath(); c.fill(); }
+    c.restore(); }
   function btHTML(it, i, x, y, der){ var p = prod(it.id); if (!p) return ''; var n = nombre(p), d = pct(it.antes, it.ahora);
     return '<button type="button" class="xm-bt ' + (der ? 's-r' : 's-l') + '" data-xmid="' + it.id + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--ro:' + RO_B[i % 9] + 'deg" aria-label="' + esc((n.marca ? n.marca + ' ' : '') + n.nombre + ', ' + plata(it.ahora)) + '">'
       + '<span class="bo"><img decoding="async" src="navidad/botellas/' + Number(it.id) + '.webp" data-f="' + esc(foto(p)) + '" alt="" onerror="this.onerror=null;this.parentNode.className+=\' foto\';this.src=this.getAttribute(\'data-f\')">'
       + (d ? '<span class="xm-pct">&minus;' + d + '%</span>' : '') + '</span>'
       + '<span class="tg">' + (n.marca ? '<i class="mk">' + esc(n.marca) + '</i>' : '') + '<span class="nm">' + esc(n.nombre) + '</span><span class="pr">' + (it.antes > it.ahora ? '<s>' + plata(it.antes) + '</s>' : '') + '<b>' + plata(it.ahora) + '</b></span></span></button>'; }
-  // el follaje: pisos de ramas de lado a lado (el árbol tan de cerca que no se le ven los costados)
-  function follaje(W, Hf, m){ var th0 = m ? 188 : 226, n = Math.max(2, Math.round(Hf / th0)), th = Hf / n, lob = Math.max(4, Math.round(W / (m ? 108 : 148))), pl = W / lob, drop = m ? 24 : 34, arco = m ? 12 : 24, out = '', defs = '', j, i, T = [];
-    var tonos = [['#0c4a33', '#16774f'], ['#0e5239', '#1a8659'], ['#0c4a33', '#178152'], ['#0f5a3e', '#1d9160'], ['#0c4a33', '#17804f'], ['#10603f', '#1f9a63']];
-    for (j = n - 1; j >= 0; j--) { var yb = (j + 1) * th - drop, des = (j % 2) * pl / 2, xr = W + pl + des, d, br = '', x1, x2;
-      var base = (function(yb){ return function(x){ var u = (x - W / 2) / (W / 2); return yb - arco * u * u; }; })(yb);
-      d = 'M' + (-pl * 2) + ' ' + (yb - th - drop - 60).toFixed(1) + ' H' + (xr + pl).toFixed(1) + ' V' + base(xr).toFixed(1);
-      for (i = 0; xr - (i + 1) * pl > -pl * 2; i++) { x1 = xr - (i + 0.5) * pl; x2 = xr - (i + 1) * pl;
-        d += ' Q' + x1.toFixed(1) + ' ' + (base(x1) + drop).toFixed(1) + ' ' + x2.toFixed(1) + ' ' + base(x2).toFixed(1);
-        br += 'M' + (x1 + pl * 0.3).toFixed(1) + ' ' + (base(x1 + pl * 0.3) - 6).toFixed(1) + ' Q' + x1.toFixed(1) + ' ' + (base(x1) + drop - 16).toFixed(1) + ' ' + (x1 - pl * 0.3).toFixed(1) + ' ' + (base(x1 - pl * 0.3) - 6).toFixed(1) + ' '; }
-      d += ' Z';
-      defs += '<linearGradient id="xmF' + j + '" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="' + tonos[j % 6][0] + '"/><stop offset="1" stop-color="' + tonos[j % 6][1] + '"/></linearGradient>';
-      out += '<path d="' + d + '" transform="translate(0 ' + (m ? 16 : 24) + ')" fill="#04170f" opacity=".4"/><path d="' + d + '" fill="url(#xmF' + j + ')" stroke="#1d1a3a" stroke-width="3" stroke-linejoin="round"/><path d="' + br + '" fill="none" stroke="#5fd9a0" stroke-width="3" stroke-linecap="round" opacity=".4"/>';
-      T.unshift(yb); }
-    return { svg: '<svg class="xm-fol" width="' + W + '" height="' + Math.round(Hf + 60) + '" viewBox="0 0 ' + W + ' ' + Math.round(Hf + 60) + '" aria-hidden="true"><defs>' + defs + '</defs>' + out + '</svg>', pisos: T, th: th }; }
-  // el espumillón: una cinta con flecos que baja en zigzag. pts = por dónde pasa
-  function espumillon(pts, W, H, m){ var L = [], R = [], C = '', i, j, k2 = 0, acum = 0, sep = m ? 7 : 9, a1 = m ? 15 : 22, a0 = m ? 7 : 10, px = null, py = null, dest = '';
-    for (i = 0; i < pts.length - 1; i++) { var a = pts[i], b = pts[i + 1], dy = (b[1] - a[1]) * 0.55, c1 = [a[0], a[1] + dy], c2 = [b[0], b[1] - dy];
-      C += (i ? '' : 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1)) + ' C' + c1[0].toFixed(1) + ' ' + c1[1].toFixed(1) + ' ' + c2[0].toFixed(1) + ' ' + c2[1].toFixed(1) + ' ' + b[0].toFixed(1) + ' ' + b[1].toFixed(1);
-      for (j = 0; j <= 140; j++) { var t = j / 140, u = 1 - t, x = u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0], y = u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1];
-        if (px === null) { px = x; py = y; continue; }
-        var dx = x - px, dyy = y - py, dl = Math.sqrt(dx * dx + dyy * dyy); acum += dl; if (acum < sep || dl === 0) { if (dl) { px = x; py = y; } continue; }
-        acum = 0; var nx = -dyy / dl, ny = dx / dl, r1 = (k2 % 2 ? a1 : a0), r2 = (k2 % 2 ? a0 : a1);
-        L.push((x + nx * r1).toFixed(1) + ',' + (y + ny * r1).toFixed(1)); R.unshift((x - nx * r2).toFixed(1) + ',' + (y - ny * r2).toFixed(1));
-        if (k2 % 23 === 11) dest += '<path transform="translate(' + (x + nx * (k2 % 2 ? 12 : -12)).toFixed(0) + ' ' + (y + ny * 10).toFixed(0) + ') scale(' + (m ? 0.8 : 1.1) + ')" d="M0 -9 L2.2 -2.2 L9 0 L2.2 2.2 L0 9 L-2.2 2.2 L-9 0 L-2.2 -2.2 Z" fill="#fffdf7" class="xm-chis" style="animation-delay:-' + ((k2 % 7) * 0.4).toFixed(1) + 's"/>';
-        k2++; px = x; py = y; } }
-    var pol = L.concat(R).join(' ');
-    return '<svg class="xm-esp" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polygon points="' + pol + '" transform="translate(4 7)" fill="#04170f" opacity=".4"/>'
-      + '<polygon points="' + pol + '" fill="#f2b93b" stroke="#1d1a3a" stroke-width="2.4" stroke-linejoin="round"/><path d="' + C + '" fill="none" stroke="#c98a14" stroke-width="' + (m ? 6 : 9) + '" stroke-linecap="round" opacity=".55"/>'
-      + '<path d="' + C + '" fill="none" stroke="#ffe9a6" stroke-width="' + (m ? 2.4 : 3.4) + '" stroke-linecap="round" stroke-dasharray="2 ' + (m ? 9 : 12) + '"/>' + dest + '</svg>'; }
-  function troncoSVG(){ var T = '#1d1a3a';
-    return '<svg class="xm-trc" viewBox="0 0 200 300" aria-hidden="true"><path d="M30 -10 H170 V250 Q170 262 182 268 L196 276 Q200 288 188 288 H12 Q0 288 4 276 L18 268 Q30 262 30 250 Z" fill="#96643a" stroke="' + T + '" stroke-width="3" stroke-linejoin="round"/>'
-      + '<path d="M140 -10 H170 V250 Q170 262 182 268 L196 276 Q200 288 188 288 H150 Q140 200 140 -10 Z" fill="#7a4d2a" opacity=".7"/><path d="M30 -10 H170 V46 Q100 22 30 46 Z" fill="#04170f" opacity=".45"/>'
-      + '<path d="M52 60 Q48 120 54 170 M150 70 Q154 130 148 200 M70 232 Q74 252 66 270 M128 236 Q124 256 134 272" fill="none" stroke="#6b4222" stroke-width="3.4" stroke-linecap="round"/>'
-      + '<g class="xm-trc-cara"><ellipse cx="74" cy="118" rx="8" ry="10.5" fill="' + T + '"/><ellipse cx="126" cy="118" rx="8" ry="10.5" fill="' + T + '"/><circle cx="77" cy="114" r="3" fill="#fff"/><circle cx="129" cy="114" r="3" fill="#fff"/>'
-      + '<circle cx="56" cy="142" r="11" fill="#f59a8b" opacity=".7"/><circle cx="144" cy="142" r="11" fill="#f59a8b" opacity=".7"/><path d="M78 142 Q100 168 122 142 Q100 152 78 142 Z" fill="#fff" stroke="' + T + '" stroke-width="3" stroke-linejoin="round"/>'
-      + '<path d="M62 98 Q74 90 86 98 M114 98 Q126 90 138 98" fill="none" stroke="' + T + '" stroke-width="3.4" stroke-linecap="round"/></g>'
-      + '<path d="M22 182 Q100 204 178 182 L180 212 Q100 236 20 212 Z" fill="#d81e2c" stroke="' + T + '" stroke-width="3" stroke-linejoin="round"/><path d="M52 190 l-2 28 M84 197 l-1 28 M116 197 l1 28 M148 190 l2 28" stroke="#fffdf7" stroke-width="6" stroke-linecap="round"/>'
-      + '<path d="M132 208 L150 262 L128 256 L118 270 L108 212 Z" fill="#d81e2c" stroke="' + T + '" stroke-width="3" stroke-linejoin="round"/><path d="M122 232 l18 -4 M124 248 l14 -3" stroke="#fffdf7" stroke-width="5" stroke-linecap="round"/></svg>'; }
+  function troncoSVG(){
+    return '<svg class="xm-trc" viewBox="0 0 200 300" aria-hidden="true"><defs><linearGradient id="xmTrG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3b2413"/><stop offset=".22" stop-color="#7a5230"/><stop offset=".5" stop-color="#a87648"/><stop offset=".8" stop-color="#6f4728"/><stop offset="1" stop-color="#2f1c0e"/></linearGradient>'
+      + '<linearGradient id="xmTrS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020a06" stop-opacity=".85"/><stop offset=".34" stop-color="#020a06" stop-opacity="0"/></linearGradient>'
+      + '<linearGradient id="xmBuf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2303c"/><stop offset="1" stop-color="#a3121e"/></linearGradient></defs>'
+      + '<path d="M30 -10 H170 V246 Q170 262 184 270 L198 280 Q202 290 190 290 H10 Q-2 290 2 280 L16 270 Q30 262 30 246 Z" fill="url(#xmTrG)"/>'
+      + '<path d="M48 -10 Q44 70 50 150 Q54 210 46 262 M66 -10 Q70 60 64 120 M88 20 Q84 110 90 190 Q92 240 86 284 M112 -10 Q116 80 110 160 Q106 220 114 282 M134 10 Q130 90 136 170 M152 -10 Q156 100 150 200 Q148 240 156 270" fill="none" stroke="#2c1a0c" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>'
+      + '<path d="M58 30 Q56 90 60 140 M124 40 Q126 100 122 150 M100 200 Q98 240 102 270" fill="none" stroke="#c99866" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>'
+      + '<path d="M30 -10 H170 V246 Q170 262 184 270 L198 280 Q202 290 190 290 H10 Q-2 290 2 280 L16 270 Q30 262 30 246 Z" fill="url(#xmTrS)"/>'
+      + '<g class="xm-trc-cara"><ellipse cx="76" cy="120" rx="8.5" ry="11" fill="#1c0f06"/><ellipse cx="124" cy="120" rx="8.5" ry="11" fill="#1c0f06"/><circle cx="79" cy="115.5" r="3.2" fill="#fff"/><circle cx="127" cy="115.5" r="3.2" fill="#fff"/>'
+      + '<circle cx="58" cy="146" r="11" fill="#e98a78" opacity=".55"/><circle cx="142" cy="146" r="11" fill="#e98a78" opacity=".55"/><path d="M80 146 Q100 170 120 146 Q100 156 80 146 Z" fill="#fff8ee" stroke="#1c0f06" stroke-width="2.4" stroke-linejoin="round"/>'
+      + '<path d="M64 100 Q76 92 88 100 M112 100 Q124 92 136 100" fill="none" stroke="#1c0f06" stroke-width="3" stroke-linecap="round"/></g>'
+      + '<path d="M22 186 Q100 208 178 186 L180 216 Q100 240 20 216 Z" fill="url(#xmBuf)"/><path d="M22 186 Q100 208 178 186 L178.6 194 Q100 216 21.4 194 Z" fill="#fff" opacity=".18"/>'
+      + '<path d="M50 194 l-2 28 M82 201 l-1 28 M114 201 l1 28 M146 194 l2 28" stroke="#fff6e6" stroke-width="6" stroke-linecap="round" opacity=".92"/>'
+      + '<path d="M132 212 L150 266 L128 260 L118 274 L108 216 Z" fill="url(#xmBuf)"/><path d="M122 236 l18 -4 M124 252 l14 -3" stroke="#fff6e6" stroke-width="5" stroke-linecap="round" opacity=".92"/></svg>'; }
   var _ioP = null, _parOn = false;
   function parallax(){ if (_parOn) return; _parOn = true; var pend = false;
     function paso(){ pend = false; var es = $('xmEscena'); if (!es || es.className.indexOf('xm-cam') < 0 || es.style.display === 'none') return;
       if (document.documentElement.classList.contains('lite')) return;
-      var r = es.getBoundingClientRect(), vh = window.innerHeight || 800; if (r.bottom < -200 || r.top > vh + 200) return; var s = -r.top;
-      var c2 = es.querySelector('.xm-capa2'), c3 = es.querySelector('.xm-capa3');
-      if (c2) c2.style.transform = 'translate3d(0,' + (-s * 0.06).toFixed(1) + 'px,0)'; if (c3) c3.style.transform = 'translate3d(0,' + (s * 0.05).toFixed(1) + 'px,0)'; }
+      var r = es.getBoundingClientRect(), vh = window.innerHeight || 800; if (r.bottom < -200 || r.top > vh + 200) return;
+      var c3 = es.querySelector('.xm-capa3'); if (c3) c3.style.transform = 'translate3d(0,' + (r.top * 0.07).toFixed(1) + 'px,0)'; }
     try { if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
     window.addEventListener('scroll', function(){ if (!pend) { pend = true; (window.requestAnimationFrame || setTimeout)(paso); } }, { passive: true }); }
   function escenaP(es, items, m, W){
-    var n = items.length, k = m ? 0.62 : Math.max(0.78, Math.min(1, W / 1440)), XP = m ? XP_M : XP_PC, ancho = Math.min(W, 1320), i, j;
-    var top0 = m ? 318 : 392, paso = m ? 292 : 304, Hf = top0 + Math.max(1, n) * paso + (m ? 30 : 40), pie = m ? 318 : 396, H = Hf + pie;
+    var n = items.length, k = m ? 0.62 : Math.max(0.78, Math.min(1, W / 1440)), XP = m ? XP_M : XP_PC, ancho = Math.min(W, 1320), i, j, T = TEMAS[1];
+    var top0 = m ? 318 : 392, paso = m ? 292 : 304, Hf = top0 + Math.max(1, n) * paso + (m ? 40 : 60), pie = m ? 320 : 400, H = Hf + pie;
     var BW = m ? 150 : Math.round(256 * k), BH = m ? 168 : Math.round(244 * k), TW = m ? 148 : Math.round(228 * Math.max(0.84, k));
     function cx(pp){ return W / 2 + (pp - 50) / 100 * ancho; }
     var P = [], h = '';
@@ -1000,51 +994,49 @@
     function ocupado(x, y, mx, my){ var q; if (y < (m ? 300 : 330) && Math.abs(x - W / 2) < Math.min(330, W * 0.48)) return true;
       for (q = 0; q < P.length; q++) { var der = m ? (q % 2 === 1) : XP[q % 9] > 50, x0 = der ? P[q][0] - BW / 2 - TW - 16 : P[q][0] - BW / 2, x1 = der ? P[q][0] + BW / 2 : P[q][0] + BW / 2 + TW + 16;
         if (x > x0 - mx && x < x1 + mx && Math.abs(y - P[q][1]) < BH / 2 + my) return true; } return false; }
-    // el árbol: follaje de lado a lado, y al pie el tronco
-    var fol = follaje(W, Hf, m);
-    h += '<div class="xm-pie" style="top:' + Math.round(Hf - 40) + 'px;height:' + (pie + 40) + 'px"></div>';
+    // el pie: penumbra, tronco y (encima de todo) los regalos
+    h += '<div class="xm-pie" style="top:' + Math.round(Hf - 60) + 'px;height:' + (pie + 60) + 'px"></div>';
     var tw = m ? 124 : 176;
-    h += '<div class="xm-trw" style="top:' + Math.round(Hf - 6) + 'px;width:' + tw + 'px;margin-left:' + (-tw / 2) + 'px">' + troncoSVG() + '</div>' + fol.svg;
-    // luces: una guirnalda por piso de ramas
-    var col = ['#ff3b4b', '#ffc83a', '#6fc3ff', '#ff8ad1', '#fff3c4'], nl = 0, Lg = m ? 196 : 290, sag = m ? 30 : 46, sepL = m ? 44 : 56;
-    for (j = 0; j < fol.pisos.length; j++) { var y0 = fol.pisos[j] - (m ? 84 : 108), des = (j % 2) * Lg / 2;
+    h += '<div class="xm-trw" style="top:' + Math.round(Hf - 40) + 'px;width:' + tw + 'px;margin-left:' + (-tw / 2) + 'px">' + troncoSVG() + '</div>';
+    // el pino: se pinta en un lienzo (agujas de verdad), de lado a lado
+    h += '<canvas class="xm-pino2" aria-hidden="true"></canvas>';
+    // luces: una guirnalda por tramo; cada una deja su resplandor pintado sobre las ramas
+    var col = T.luz, nl = 0, Lg = m ? 196 : 290, sag = m ? 30 : 46, sepL = m ? 44 : 56, th = m ? 188 : 226, LZ = [], fila = 0;
+    for (var yb = th - 30; yb < Hf - 90; yb += th, fila++) { var y0 = yb - (m ? 84 : 108), des = (fila % 2) * Lg / 2;
       for (var x = -des + sepL / 2; x < W + 10; x += sepL) { var tt = (((x + des) % Lg) + Lg) % Lg / Lg, y = y0 + sag * 4 * tt * (1 - tt); if (x < 4 || x > W - 4 || ocupado(x, y, 14, 12)) continue;
-        h += '<i class="xm-luzar" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--c:' + col[nl % 5] + ';--d:-' + ((nl % 4) * 0.55).toFixed(2) + 's"></i>'; nl++; } }
-    // capa 3: nieve fina que cae por delante
+        var cl = col[nl % col.length]; LZ.push([x, y, cl]);
+        h += '<i class="xm-luzar" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;--c:' + cl + ';--d:-' + ((nl % 5) * 0.62).toFixed(2) + 's"></i>'; nl++; } }
+    // nieve fina que cae por delante
     var sem = 11; function az(){ sem = (sem * 9301 + 49297) % 233280; return sem / 233280; }
     h += '<div class="xm-capa3">'; for (i = 0; i < (m ? 40 : 76); i++) { var r0 = 2 + az() * 4; h += '<i class="xm-np" style="left:' + (az() * 100).toFixed(1) + '%;top:' + (az() * 100).toFixed(1) + '%;width:' + r0.toFixed(1) + 'px;height:' + r0.toFixed(1) + 'px;opacity:' + (0.3 + az() * 0.45).toFixed(2) + '"></i>'; } h += '</div>';
-    // el espumillón dorado que baja en zigzag de un perfume al siguiente
-    h += espumillon([[W / 2, m ? 262 : 300]].concat(P).concat([[cx(n % 2 ? (m ? 74 : 73) : (m ? 26 : 27)), Hf - (m ? 30 : 40)]]), W, Math.round(Hf + 20), m);
-    // adornos colgados: en PC del lado opuesto a cada perfume; en el celular, entre un perfume y el siguiente
-    h += '<div class="xm-capa1">';
-    for (i = 0; i < n; i++) { var g = GRUPOS[i % 9], xp = XP[i % 9];
-      if (m) h += grupoHTML(g, cx(i % 2 ? 27 : 73), P[i][1] + paso * 0.5 - 22, k, 3);
-      else if (xp === 44) { h += grupoHTML(g, cx(15), P[i][1] - 40, k) + grupoHTML(GRUPOS[(i + 5) % 9], cx(89), P[i][1] - 50, k); }
-      else h += grupoHTML(g, cx(100 - xp + (xp < 50 ? 9 : -9)), P[i][1] - 56, k); }
+    // los regalos al pie, con volumen, a los lados del tronco
+    var RG = T.rg, GP = m ? [[-128, 22, 112, 0], [-56, 62, 74, 2], [72, 34, 98, 1], [138, 66, 70, 5], [-8, 96, 56, 4]] : [[-300, 0, 214, 0], [-146, 66, 142, 2], [156, 16, 190, 1], [300, 74, 134, 5], [-420, 92, 108, 4], [414, 106, 98, 3]];
+    h += '<div class="xm-regs" style="top:' + Math.round(Hf + (m ? 96 : 110)) + 'px">';
+    for (i = 0; i < GP.length; i++) { var gq = GP[i], rr = RG[gq[3] % RG.length]; h += '<div class="xm-rg2" style="left:' + gq[0] + 'px;top:' + gq[1] + 'px;--w:' + gq[2] + 'px;z-index:' + (10 + Math.round(gq[1])) + '">' + A.regalito(rr[0], rr[1], rr[2], gq[0] > 0 ? -1 : 1, rr[3]) + '</div>'; }
     h += '</div>';
-    // capa 2: adornos sueltos en los bordes, se mueven un poco más rápido que el árbol al bajar
-    var SU = ['es', 'bb', 'mr', 'ba', 'br', 'na', 'ge', 'bo', 'pi', 'mo', 'b2'], ns = 0;
-    h += '<div class="xm-capa2">';
-    for (var yy = (m ? 430 : 350); yy < Hf * 1.04; yy += (m ? 330 : 214)) { var izq = ns % 2 === 0, xs = m ? (izq ? 7 + az() * 4 : 90 + az() * 4) : (izq ? 4 + az() * 6 : 90 + az() * 6), tp = SU[ns % SU.length], ws = ({ ba: 30, pi: 46, na: 54, ge: 66, mr: 56, mo: 56 })[tp] || 54, ys = yy + az() * 50;
-      ns++; if (ocupado(xs / 100 * W, ys, 40, 40)) continue;
-      h += '<div class="xm-dc col" style="left:' + xs.toFixed(1) + '%;top:' + ys.toFixed(0) + 'px;--w:' + (ws * (m ? 0.7 : 1)).toFixed(0) + 'px;--t:' + (3.8 + (ns % 4) * 0.5) + 's;--d:-' + (ns * 0.7).toFixed(1) + 's"><span>' + decoT(tp) + '</span></div>'; }
-    h += '</div>';
-    // los regalos al pie, a los lados del tronco
-    h += '<div class="xm-capa1 xm-arriba">' + grupoHTML([['g7', -262, 0, 196, -6], ['g5', -118, 44, 118, 8], ['g1', 150, 8, 150, 7], ['g4', 276, 40, 128, -10], ['ge', -372, 70, 64, -10], ['gm', 372, 72, 80, 10], ['go', -250, -96, 92, -12]], W / 2, H - (m ? 140 : 186), m ? 0.56 : k, 9, 'xm-fin') + '</div>';
-    // cartel colgado, con el duende asomado
-    h += '<div class="xm-ptit"><div class="xm-duende" style="left:50%;margin-left:-55px;bottom:calc(100% - 100px);--w:110px;--d:-3s">' + A.duende('rojo') + '</div><div class="so" style="height:' + (m ? 78 : 92) + 'px"><i></i><i></i></div>'
+    // cartel colgado
+    h += '<div class="xm-ptit"><div class="so" style="height:' + (m ? 78 : 92) + 'px"><i></i><i></i></div>'
       + '<div class="tj"><small>' + (HOY.length ? 'Ofertas de hoy' : 'Navidad en Belle') + '</small><h2>Ofertas de <em>Navidad</em></h2><b class="dia">Ofertas diferentes todos los días</b>'
       + '<p>Bajá por el árbol siguiendo el espumillón y tocá un perfume para verlo. <span data-xmcd="1"></span></p></div></div>';
     for (i = 0; i < n; i++) h += btHTML(items[i], i, P[i][0], P[i][1], m ? (i % 2 === 1) : XP[i % 9] > 50);
     h += '<svg class="xm-piso" style="height:' + (m ? 80 : 110) + 'px" viewBox="0 0 1440 110" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110 V44 Q200 6 480 34 Q720 60 960 30 Q1220 0 1440 38 V110 Z" fill="#e4f1ea"/><path d="M0 110 V70 Q260 36 560 62 Q800 84 1040 58 Q1260 36 1440 66 V110 Z" fill="var(--bg-body,#faf8f4)"/></svg>';
     es.style.height = Math.round(H) + 'px'; es.style.setProperty('--bw', BW + 'px'); es.style.setProperty('--bh', BH + 'px'); es.style.setProperty('--tw', TW + 'px'); es.innerHTML = h;
-    // cada perfume y cada grupo de adornos entra cuando llega a la pantalla
+    // pintar el pino; cuando termina las ramas, encima van el espumillón y los adornos (así quedan con su sombra sobre el follaje)
+    var camino = [[W / 2, m ? 262 : 300]].concat(P).concat([[cx(n % 2 ? (m ? 74 : 73) : (m ? 26 : 27)), Hf - (m ? 262 : 330)]]);
+    var G = []; for (i = 0; i < n; i++) { var xp = XP[i % 9];
+      if (m) G.push([GRUPOS[i % 9], cx(i % 2 ? 27 : 73), P[i][1] + paso * 0.5 - 30, 3]);
+      else if (xp === 44) { G.push([GRUPOS[i % 9], cx(15), P[i][1] - 50, 9]); G.push([GRUPOS[(i + 5) % 9], cx(89), P[i][1] - 60, 9]); }
+      else G.push([GRUPOS[i % 9], cx(100 - xp + (xp < 50 ? 9 : -9)), P[i][1] - 60, 9]); }
+    if (!m && W >= 1100) { var SU = ['br', 'es', 'bo', 'pi', 'bu', 'na', 'bw', 'mo'], ns = 0; for (var yy = 360; yy < Hf - 260; yy += 214, ns++) { var xs = (ns % 2 ? 0.93 + az() * 0.04 : 0.03 + az() * 0.04) * W, ys = yy + az() * 50, tp = SU[ns % SU.length]; if (!ocupado(xs, ys, 50, 50)) G.push([[[tp, 0, 0, tp === 'mo' ? 84 : tp === 'pi' ? 50 : 25]], xs, ys, 1]); } }
+    try { pintarPino(es.querySelector('canvas.xm-pino2'), W, Math.round(Hf - 40), m, { cx: W / 2, yB: Hf - (m ? 236 : 304), hwT: W * 0.75 + 220, sl: 0, zoom: m ? 1.12 : 1.25, pal: T.pal, int: T.int, aguja: T.aguja,
+      adornos: function(c, rnd){ cEspumillon(c, camino, m, rnd); for (var a = 0; a < G.length; a++) { var g = G[a]; for (var b = 0; b < Math.min(g[3], g[0].length); b++) { var q = g[0][b]; try { cAdorno(c, q[0], g[1] + q[1] * k, g[2] + q[2] * k, q[3] * (m ? 0.66 : k)); } catch (e) {} } } } }, LZ); } catch (e) {}
+    // cada perfume entra cuando llega a la pantalla
     try { if (_ioP) { _ioP.disconnect(); _ioP = null; }
-      var xs2 = es.querySelectorAll('.xm-bt,.xm-gr'), quieto = document.documentElement.classList.contains('lite') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      var xs2 = es.querySelectorAll('.xm-bt'), quieto = document.documentElement.classList.contains('lite') || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       if (quieto || typeof IntersectionObserver === 'undefined') { for (i = 0; i < xs2.length; i++) xs2[i].classList.add('xm-in'); }
       else { _ioP = new IntersectionObserver(function(en){ for (var q2 = 0; q2 < en.length; q2++) { if (en[q2].isIntersecting) { en[q2].target.classList.add('xm-in'); _ioP.unobserve(en[q2].target); } } }, { threshold: 0.18 });
         for (i = 0; i < xs2.length; i++) _ioP.observe(xs2[i]); parallax(); }
-    } catch (e) { try { var xs3 = es.querySelectorAll('.xm-bt,.xm-gr'); for (i = 0; i < xs3.length; i++) xs3[i].classList.add('xm-in'); } catch (e2) {} }
+    } catch (e) { try { var xs3 = es.querySelectorAll('.xm-bt'); for (i = 0; i < xs3.length; i++) xs3[i].classList.add('xm-in'); } catch (e2) {} }
   }
   function hexA(h, a){ var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // tira arriba de las listas de las otras pestañas: lleva al árbol

@@ -428,6 +428,18 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     fondo es lo casi blanco conectado con el borde de la foto, y `rembg` se usa solo para sacar la sombra suelta (con `rembg` solo, los
     frascos de vidrio quedaban medio transparentes). Las 9 de ejemplo se rehicieron así (producto entero: caja y frasco). **Para la
     promo real falta correrlo sobre los productos que entren en la rotación** (hace falta tener instalada la rotación para saber cuáles).
+  - **OPCIÓN 2, versión "un poco más realista" (2026-12-06, noche).** Ger sobre la versión dibujada de "bajar por el árbol": **"el fondo
+    de árbol y el espumillón y todo un poco más realista por favor"**. O sea: en ESTA opción sí quiere volumen (la regla de "nada
+    hiperrealista" era por las escenas generadas con IA; el pino pintado por código le había gustado en el árbol "De cerca"). Hecho, en
+    `escenaP` (clases `xm-cam xm-rea`): el fondo es un `<canvas class="xm-pino2">` que pinta `pintarPino` de lado a lado (`hwT` ancho,
+    `sl: 0`, sin `arco` ni `apex`, paleta y agujas de `TEMAS[1]`; tarda ~3 s en PC y ~1 s en celular, va apareciendo de abajo hacia
+    arriba); encima, en el mismo lienzo (gancho `g.adornos`), `cEspumillon` (núcleo + miles de hebras doradas en 4 pasadas, con sombra y
+    destellos) y los adornos de `GRUPOS` con `cAdorno` (bolas de vidrio `cBola`, estrellas, piñas, moños de raso, naranjas, bastones:
+    ya no se hamacan, están pintados con su sombra). Luces blancas cálidas con resplandor (`.xm-luzar` + el brillo que pinta
+    `pintarPino`), cartel rojo con brillo y sogas doradas (sin el duende), etiquetas crema con filete dorado y el nombre en Playfair
+    Display, sello de descuento dorado con volumen, tronco con corteza y sombra (sigue con la cara y la bufanda) y al pie regalos con
+    cuerpo (`A.regalito`, `.xm-rg2`). Se borraron `follaje()`, `espumillon()` (los dibujados) y `decoT`. `escena4`, `pintarPino`,
+    `TEMAS[1]`, `cBola`… **vuelven a estar en uso: no borrarlos**.
   - **Cómo se va a cargar la campaña (definido por Ger el 2026-12-06): rotación diaria automática.** 4 regalos = categoría N con 20 %
     de ganancia; 5 bolitas = 2 de categoría 3 (22 %), 2 de categoría 2 (24 %) y 1 de categoría 1 (25 %). Cambian todos los días sin
     repetir; **la prioridad SIEMPRE es el stock parado de cada categoría** (lo que hace rato no se vende y tiene más unidades), nunca lo
