@@ -28,7 +28,7 @@ Y en 2026 llegó Narcisse: bergamota, almizcle y haba tonka, una caricia en la p
 Su familia más atrevida se llama, justamente, Scandal.
 1. Scandal Pour Homme (2021, EDT): mandarina, salvia · caramelo, haba tonka · vetiver. Frasco: corona dorada + placa de campeón ("rey del ring"). Estrella: caramelo. [citas · noche]
 2. Scandal Pour Homme Le Parfum (2022, EDP intense): geranio · haba tonka · sándalo. Negro y oro, más intenso y menos dulce. Estrella: geranio. [eventos · oficina]
-3. Scandal Pour Homme Absolu (2024, parfum concentré): ciruela mirabel · castaña · sándalo. Frasco dorado lacado, amaderado goloso. Estrella: castaña. [noche · invierno]
+3. Scandal Pour Homme Absolu (2024, parfum concentré): ciruela mirabel · castaña · sándalo. Frasco dorado lacado, amaderado dulce ("Cálido, dulce y atrevido"). Estrella: castaña. [noche · invierno]
 4. Scandal Pour Homme Intense (2025, EDP intense): salvia · cuero · vetiver. Frasco azul noche con vidrio estriado. Estrella: cuero. [oficina · noche]
 5. Scandal Pour Homme Elixir (2026, parfum): cereza negra · pachulí · haba tonka. Frasco que pasa del ámbar al blanco. Estrella: cereza negra. [citas · noche]
 ¿Con cuál te quedás? Los encontrás en distribuidorabelle punto com.
