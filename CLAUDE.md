@@ -174,7 +174,11 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `js/caja-admin.js`, estado `ST.vista`). `caja_mes(vendedor, mes)` (solo lectura; admin cualquiera, vendedor la suya) devuelve los días
     cerrados del mes ±6 días. El calendario es de lunes a domingo y debajo de cada semana va la suma de sus cajas
     (abrió + entró − salió ± correcciones = cerró, con "✔ la suma cierra" o cuánto difiere) y cuántas se contaron / con diferencia /
-    sin contar. Tocar un día abre su detalle. Pendiente opcional: la misma vista de mes en "Mi caja" del vendedor.
+    sin contar. Tocar un día abre su detalle. **"Mi caja" del vendedor también tiene la vista de mes (2026-12-07)**, en el mismo
+    bloque `MI CAJA` de `ventas.html` (PC y app del celular): botón "📅 Ver el mes" → `cajaVendMes(mes)` (calendario de lunes a domingo, el mes en
+    números, suma de cada semana, flechas de mes), tocar un día → `cajaVendDia(fecha)` (detalle de solo lectura: abrió / entró / salió / cerró, el
+    conteo y los movimientos), `cajaVendHoy()` vuelve. Estado `S.vista` ('hoy' | 'mes' | 'dia'). Solo lee `caja_mes` / `caja_ver` con su
+    `VENDEDOR_ID` (la base no deja ver otra caja). Los "Días anteriores" de la vista de hoy también abren su detalle.
   - **Período cerrado**: el trigger `belle_set_periodo_actual` (ventas, gastos, rendiciones) pasa al período abierto todo
     lo que una app desactualizada mande etiquetado con un período ya cerrado. Una venta `confirmada` = abierta = del período en curso.
 - **Black Friday 2026** (campaña creada 2026-11-26; **se activa sola el 27/11 00:00 AR** por el cron `belle-bf2026-activar` →
