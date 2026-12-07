@@ -737,6 +737,15 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     no se baja entera de nuevo (~180 KB por visita).
   - Lo que sigue pesando (no tocado): el trabajo del navegador con los ~560 KB de estilos dentro de `index.html` y el armado de la página
     (en el celular lento, ~5 s de bloqueo en total), `catalogo-1.js` (229 KB comprimido) y ~290 KB de fuentes.
+- **Fotos WebP → JPG (2026-12-07, pedido de Ger):** el bot de WhatsApp avisa cada lunes ("MANTENIMIENTO (no es un cliente): hay N fotos
+  del catálogo en WebP…", tabla `wa_avisos`, tipo `fotos_webp`) porque WhatsApp no manda WebP y esos perfumes salen sin foto. Había 58,
+  subidas entre el 18/11 y el 5/12 por alguna herramienta que NO es la subida del panel (esa guarda JPG); el `scripts/convertir-fotos.py`
+  que nombra el aviso no está en este repo y `belle-webp-fix` está apagada. Se convirtieron: JPG q90 sobre blanco, subidas al bucket
+  `productos` como `productos_<id>_<azar>.jpg`, `productos_priv.imagen_url` cambiado solo si seguía la WebP vieja; las WebP viejas quedan en
+  el bucket. Antes y después: `docs/sql/2026-12-07-fotos-webp-a-jpg.csv`. También se rehicieron sus fotos chicas (`fotos/mini`).
+  **Cómo se hizo (para repetirlo):** convertir acá, publicarlas un rato en el sitio (`fotos/temp-jpg/`), una función de un solo uso las copia
+  al bucket con la clave del servidor (llamada desde la base con `net.http_post` + secreto `belle_cron_secret` del Vault, como `respaldo-leer`),
+  verificar byte por byte, actualizar con SQL y borrar todo lo temporal. Desde esta sesión `distribuidorabelle.com` no se puede abrir (proxy).
 - **Menú de abajo flotante del catálogo** (2026-12-04): `index.html › #bmFlotaCss` (+ un script chico que pone `title`/`aria-label`). Son
   SOLO estilos sobre la barra de siempre (`#bmBottom`, selectores con el id repetido para ganarle a los temas): píldora de vidrio "en el
   aire", solo íconos. Celular: vidrio cálido, activo con pastilla dorada suave. PC: vidrio blanco bien transparente, lo único dorado es
