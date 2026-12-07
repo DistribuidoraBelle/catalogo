@@ -257,7 +257,9 @@
   }
   function promo(){
     var hw = $('hbWrap'), rects = $('hbRects'); if (!hw || !rects) return;
-    var sel = seleccion().slice(0, 3), f = firma + '|' + sel.length + '|' + (movil() ? 'm' : 'p') + '|' + hoyAR();
+    // solo las ofertas cuyo producto ya llegó al catálogo (al arrancar la lista de la campaña llega antes que los productos:
+    // el cartel salía sin productos y, como la firma no cambiaba, se quedaba así)
+    var sel = seleccion().filter(function(x){ return !!prod(x.id); }).slice(0, 3), f = firma + '|' + sel.length + '|' + (movil() ? 'm' : 'p') + '|' + hoyAR();
     var pr = $('xmPromo');
     if (!sel.length) { if (pr && pr.parentNode) pr.parentNode.removeChild(pr); firmaPromo = ''; return; }
     // En el celular el cartel de envío gratis (#envioPromo, index.html) se pone justo arriba de las categorías cada 500 ms:
@@ -707,7 +709,9 @@
 
   // ── ficha rápida ────────────────────────────────────────────────────────────────────────────
   function itemDe(id){ var s = seleccion(); for (var i = 0; i < s.length; i++) { if (s[i].id === Number(id)) return s[i]; } return null; }
-  function cerrarFicha(){ var f = $('xmFicha'); if (f && f.parentNode) f.parentNode.removeChild(f); }
+  // desdeAtras = la cerró el botón atrás del celular (el catálogo ya la sacó de su pila de ventanas)
+  function cerrarFicha(desdeAtras){ var f = $('xmFicha'); if (!f) return; if (f.parentNode) f.parentNode.removeChild(f);
+    if (desdeAtras !== true) { try { if (typeof window._catModalBackDesregistrar === 'function') window._catModalBackDesregistrar('xmFicha'); } catch (e) {} } }
   function ficha(id){
     var it = itemDe(id), p = prod(id); if (!it || !p) return; cerrarFicha();
     var n = nombre(p), d = pct(it.antes, it.ahora), q = 1, max = Math.max(1, p.stock_actual || 1);
@@ -729,6 +733,8 @@
       + '<button type="button" class="xm-btn" id="xmFiAdd">Agregar a mi pedido</button></div>'
       + '<div class="xm-fi-pie">100% original · Pagás al recibir · <a id="xmFiVer">Ver en la lista</a></div></div></div></div>';
     document.body.appendChild(v);
+    // el botón atrás del celular la cierra (mismo sistema que las otras ventanas del catálogo, catalogo-1.js)
+    try { if (typeof window._catModalBackRegistrar === 'function') window._catModalBackRegistrar('xmFicha', function(){ cerrarFicha(true); }); } catch (e) {}
     v.addEventListener('click', function(ev){ var t = ev.target;
       if (t === v || (t.className && String(t.className).indexOf('xm-fi-x') >= 0)) { cerrarFicha(); return; }
       var dq = t.getAttribute && t.getAttribute('data-q'); if (dq) { q = Math.min(max, Math.max(1, q + parseInt(dq, 10))); var s = $('xmFiQ'); if (s) s.textContent = q; } });

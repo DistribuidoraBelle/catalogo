@@ -220,6 +220,10 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   quedar los dos justo arriba de `#hbRects` y se movían uno al otro sin parar. Ahora `#xmPromo` va arriba de `#envioPromo`. **Cualquier
   bloque nuevo del inicio que se acomode solo tiene que respetar a los otros que también se acomodan** (probar con un MutationObserver que
   no haya altas/bajas repetidas después de la carga: `scratchpad/nav/tilde.js`).
+  **Mismo día:** el botón atrás del celular cierra la postal de Navidad (`#xmFicha` se anota en la pila de ventanas del catálogo,
+  `_catModalBackRegistrar` / `_catModalBackDesregistrar` de `catalogo-1.js`; queda en la misma pestaña y a la misma altura) y el cartel del
+  inicio no aparece vacío: `promo()` solo usa las ofertas cuyo producto ya llegó (`prod(id)`) y la cantidad entra en la firma, así se
+  rehace cuando llegan los productos. **Toda ventana nueva del catálogo tiene que anotarse en esa pila** (Ger: mucha gente usa el atrás).
 - **Navidad · RESPALDO para otros años (2026-12-06, pedido de Ger: "guardá esta campaña en el backup, así la usamos el año que viene"):**
   `docs/campanias/navidad-2026/` (`README.md` = qué es, dónde está cada cosa y cómo relanzarla paso a paso; `base.sql` = pestaña, campaña,
   oferta, reglas, llave y reloj, re-ejecutable, con `<<AÑO>>` para reemplazar) + versión exacta del código: commit **`62a8667`** (la etiqueta de git no se pudo subir: el servidor rechaza empujar etiquetas desde acá). El código calcula el año
