@@ -260,7 +260,11 @@
     var sel = seleccion().slice(0, 3), f = firma + '|' + sel.length + '|' + (movil() ? 'm' : 'p') + '|' + hoyAR();
     var pr = $('xmPromo');
     if (!sel.length) { if (pr && pr.parentNode) pr.parentNode.removeChild(pr); firmaPromo = ''; return; }
-    if (pr && f === firmaPromo) { if (pr.nextElementSibling !== rects) rects.parentNode.insertBefore(pr, rects); return; }
+    // En el celular el cartel de envío gratis (#envioPromo, index.html) se pone justo arriba de las categorías cada 500 ms:
+    // el de Navidad va arriba de ese cartel. Si los dos querían quedar pegados a las categorías se movían uno al otro sin parar
+    // (la página saltaba y no dejaba bajar).
+    var ep = $('envioPromo'), dest = (ep && ep.parentNode === rects.parentNode && ep.nextElementSibling === rects) ? ep : rects;
+    if (pr && f === firmaPromo) { if (pr.nextElementSibling !== dest) dest.parentNode.insertBefore(pr, dest); return; }
     firmaPromo = f;
     if (!pr) { pr = document.createElement('section'); pr.id = 'xmPromo'; pr.setAttribute('aria-label', 'Ofertas de Navidad'); }
     var tiles = ''; for (var i = 0; i < sel.length; i++) tiles += ofHTML(sel[i]);
@@ -274,7 +278,7 @@
       + '<button type="button" class="xm-btn" id="xmIrArbol">Ver el árbol de ofertas <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>'
       + '<div class="xm-pm-ofs">' + tiles + '</div>'
       + calHTML() + '</div>';
-    rects.parentNode.insertBefore(pr, rects);
+    dest.parentNode.insertBefore(pr, dest);
     var b = $('xmIrArbol'); if (b) b.onclick = irNavidad;
     tic();
   }
