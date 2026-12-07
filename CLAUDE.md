@@ -215,6 +215,11 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   portada en el momento si el catálogo la saca. (4) `_rec = null`: antes `recordar(false)` no borraba `belle_xm_hasta`. Resultado
   medido: decoración a los 0,7 s (antes 3 s) para quien vuelve y 1,3 s (antes 4,4 s) la primera vez. Las tarjetas de categorías blancas
   del principio son del catálogo (arma la foto en un lienzo cuando llegan los productos).
+- **Navidad · arreglo del 2026-12-07 (Ger: "en el celular el inicio abre y cierra los bloques, no deja bajar, te lleva arriba"):** en el
+  celular el cartel de envío gratis (`#envioPromoJs` en `index.html`, cada 500 ms) y el de Navidad (`promo()` en `navidad.js`) querían
+  quedar los dos justo arriba de `#hbRects` y se movían uno al otro sin parar. Ahora `#xmPromo` va arriba de `#envioPromo`. **Cualquier
+  bloque nuevo del inicio que se acomode solo tiene que respetar a los otros que también se acomodan** (probar con un MutationObserver que
+  no haya altas/bajas repetidas después de la carga: `scratchpad/nav/tilde.js`).
 - **Navidad · RESPALDO para otros años (2026-12-06, pedido de Ger: "guardá esta campaña en el backup, así la usamos el año que viene"):**
   `docs/campanias/navidad-2026/` (`README.md` = qué es, dónde está cada cosa y cómo relanzarla paso a paso; `base.sql` = pestaña, campaña,
   oferta, reglas, llave y reloj, re-ejecutable, con `<<AÑO>>` para reemplazar) + versión exacta del código: commit **`62a8667`** (la etiqueta de git no se pudo subir: el servidor rechaza empujar etiquetas desde acá). El código calcula el año
