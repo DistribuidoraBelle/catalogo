@@ -702,9 +702,18 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     identificador y el número de orden: si se corta la señal y se toca "Reservar" otra vez, no se duplica). Lo usan reservar desde el
     carrito (`_confirmarReservarPedContinuar`, antes 1 + 2 escrituras por producto) y el pedido desde Mis Clientes (`_vcContinuarPedido`).
     Editar un pedido ya era atómico (`pedido_editar_atomico`). Con `window._COBRO_ATOMICO=false` vuelve el camino viejo.
-    **Lo que sigue en pasos sueltos:** la transferencia de un pedido a otro vendedor (alta con reserva propia, ~línea 17800 de
-    `ventas.html`), borrar una venta suelta desde el admin (`adminConfirmarDelVenta`: venta + stock + anotación; se usó por última vez
-    en mayo). Editar una venta ya es una sola escritura. La pantalla de Devoluciones de `marcela.html` **se quitó** (2026-12-05, pedido de
+    **Las dos que quedaban en pasos sueltos, ya en una llamada (2026-12-07, `docs/sql/2026-12-07-transferir-y-borrar-venta-atomico.sql`,
+    aplicado y probado en seco):** (1) **pasarle el carrito a otro vendedor** (`ventas.html › ejecutarTransfer`, helper
+    `_transferItemsData`) usa `pedido_crear_atomico`, que ahora acepta los campos de transferencia (`transferida_por_id`, `transferida_at`,
+    `con_reserva`, `reserva_ejecutada`, `origen`, `notas_transferencia`), `p_pedido._reemplaza {id, estado, nota}` (cancela en la misma
+    transacción el pedido que se estaba editando; si ya no está reservado/pendiente → `PEDIDO_CAMBIO`, no guarda nada) y ajustes con
+    `exacto:true` (si el disponible no alcanza, no guarda nada: `ajustar_stock` deja en 0 sin avisar). Las claves con `_` adelante no son
+    columnas. El modo edición se limpia recién cuando salió bien. (2) **borrar una venta desde el admin** (`belle.html ›
+    adminConfirmarDelVenta`) → `venta_eliminar_admin(p_venta_id, p_motivo, p_accion)` (SOLO admin; `stock` devuelve stock + baja el
+    vendido de quien la hizo + anota el movimiento, `incidencia` crea el reclamo, `no` solo la marca; si ya estaba eliminada contesta
+    `repetida` y no toca nada). Los caminos viejos quedan en `ejecutarTransferAntes` / `adminConfirmarDelVentaAntes`
+    (`window._COBRO_ATOMICO=false`). Editar una venta ya era una sola escritura. "Tomar" y "transferir" un pedido ya armado
+    (`tomarPedido` / `_confirmarTransferirPedido`) son un solo cambio del pedido + su anotación: no mueven stock. La pantalla de Devoluciones de `marcela.html` **se quitó** (2026-12-05, pedido de
     Ger): nunca se usó y fallaba (mandaba `venta_original_id`, columna que no existe en `ventas`); pestaña, página y código fuera.
     **Auditoría de campos (2026-12-05):** se comparó todo lo que los paneles mandan en `apiPost` / `apiPatch` con objeto escrito a mano
     (50 tablas, 436 campos) contra las columnas reales de la base. Único error vivo: `adminConfirmarDelVenta` opción "mandar a

@@ -17791,7 +17791,87 @@ function openTransferModal(){
   document.getElementById("moTransfer").classList.add("open");
 }
 
+// ── Transferir en UN paso (2026-12-07) — ver docs/sql/2026-12-07-transferir-y-borrar-venta-atomico.sql ──
+// Crear el pedido para el otro vendedor + apartar la mercadería + (si venía de editar un pedido) cancelar el original
+// van en UNA llamada a pedido_crear_atomico: todo o nada. Antes eran escrituras sueltas (cancelar, 2 por producto,
+// deshacer a mano si faltaba alguno, crear) y un corte de señal en el medio dejaba stock apartado sin pedido o el
+// pedido original cancelado sin el nuevo. El stock lo chequea la base ("exacto"): si no alcanza, no se guarda nada.
+// El camino viejo quedó en ejecutarTransferAntes (window._COBRO_ATOMICO=false lo vuelve a usar).
+function _transferItemsData(items){
+  var totalUnits=_totalUnidadesSeg(items);
+  return items.map(function(item){
+    if(item.isCombo){
+      return{producto_id:null,nombre:item.nombre,qty:item.qty,segmento:"combo",precio:item.price,
+        total:(item.price*item.qty)-(item.descuento||0),isCombo:true,combo_id:item.comboId||null,comboItems:_comboSnapCart(item),
+        isDecan:false,cajaCant:1,isCosm:false,descuento:item.descuento||0,descuento_motivo:item.descMotivo||""};
+    }
+    var p=prods.find(function(x){return x.id===item.id;});
+    var seg,price;
+    if(item.isCosm){ seg=_rgVSegItem(item); price=item.price; }
+    else if(item.isDecan){ seg="decan"; price=item.price; }
+    else { var lp=_calcLineaPrecio(item,totalUnits,p||null); seg=lp.seg; price=lp.price; }
+    return{producto_id:(item.isDecan||item.isCosm)?(item.prodId||null):item.id,
+      nombre:item.nombre,qty:item.qty,segmento:seg,precio:price,
+      total:(item.isCosm?_rgVTotItem(item):((price*item.qty)-(item.descuento||0))),
+      isDecan:item.isDecan||false,cajaCant:item.cajaCant||1,isCosm:item.isCosm||false,isRegalo:!!item.isRegalo,
+      descuento:item.descuento||0,descuento_motivo:item.descMotivo||""};
+  });
+}
 function ejecutarTransfer(targetId,targetNombre){
+  if(window._COBRO_ATOMICO===false) return ejecutarTransferAntes(targetId,targetNombre);
+  var items=Object.values(cart);
+  if(!items.length)return;
+  var _pedOrigId=window._editandoPedidoId||null;
+  var _reservaHeredada=!!_pedOrigId;   // si venimos de editar un pedido, su stock YA está apartado y pasa al nuevo
+  var itemsData=_transferItemsData(items);
+  var total=itemsData.reduce(function(s,it){return s+(parseFloat(it.total)||0);},0);
+  var conReserva=document.getElementById("transferConReserva")&&document.getElementById("transferConReserva").checked;
+  if(_reservaHeredada) conReserva=true;
+  // mismo carrito reintentado (se cortó la señal) → mismo identificador y mismo número: el servidor no lo duplica
+  var ident=_altaIdent('transfer|'+targetId+'|'+(_pedOrigId||'')+'|'+(conReserva?1:0)+'|'+JSON.stringify(itemsData), genOrden());
+  var nroOrden=ident.nro;
+  var perfs=items.filter(function(i){return !i.isDecan&&!i.isCombo&&!i.isCosm;});
+  var cosms=items.filter(function(i){return i.isCosm;});
+  var plan=(conReserva&&!_reservaHeredada)
+    ? _altaPlanCarrito(perfs, cosms, items, nroOrden).then(function(pl){
+        // la base frena si el disponible no alcanza; el nombre va para el aviso
+        pl.ajustes.forEach(function(a){ a.exacto=true; a.motivo=(a.motivo||'Reserva')+' (transferencia)';
+          var it=items.find(function(i){ return (i.isBonificado?i.prodId:(i.isCosm?i.prodId:i.id))===a.pid; }); if(it) a.nombre=_nomMl(it.nombre, a.pid); });
+        pl.movs.forEach(function(m){ m.motivo='Reserva transfer '+nroOrden+(m.motivo&&m.motivo.indexOf('combo')>=0?' (combo)':''); });
+        return pl; })
+    : Promise.resolve({ajustes:[],movs:[]});
+  var pedidoData={
+    nro_orden: nroOrden, items: itemsData, total: total, dedicatoria: _rgVDedic()||null,
+    vendedor_id: targetId, transferida_por_id: VENDEDOR_ID, transferida_at: new Date().toISOString(),
+    con_reserva: conReserva, reserva_ejecutada: conReserva, estado: 'pendiente', confirmado_cobro: null,
+    origen: 'transferencia', periodo: periodoActual,
+    notas_transferencia: "De "+VENDEDOR_NOMBRE+" para "+targetNombre+(conReserva?" [CON RESERVA]":"")
+  };
+  if(_pedOrigId) pedidoData._reemplaza={ id:_pedOrigId, nota:'Reemplazado por transferencia — la reserva pasó al pedido nuevo' };
+  var log={ estado:'transferido', nota:"Transferido de "+VENDEDOR_NOMBRE+" a "+targetNombre, usuario:VENDEDOR_NOMBRE };
+  return plan.then(function(pl){ return _pedidoCrearEnviar(pedidoData, pl.ajustes, pl.movs, ident.token, log); }).then(function(res){
+    // recién ahora (salió bien) se sale del modo edición: si fallaba, el pedido original seguía intacto y editable
+    if(_pedOrigId){ window._editandoPedidoId=null; window._editandoPedidoOrden=null; window._editandoPedidoToken=null; }
+    document.getElementById("moTransfer").classList.remove("open");
+    cart={};cstate={};decanState={};
+    updateCartBar();closeDrawer();renderCat();
+    loadPedidosWeb();
+    var lineasT=[items.length+' producto'+(items.length!==1?'s':'')+' por '+fmt(total), 'Para: '+targetNombre];
+    if(conReserva) lineasT.push('✅ Stock reservado');
+    if(res&&res.repetida) lineasT.push('(ya se había guardado: no se duplicó)');
+    toastInfo({titulo:'↗️ Transferencia enviada — '+nroOrden, lineas:lineasT}, "tok");
+    _logAct('transferencia_pedido', {
+      nro_orden: nroOrden, monto: total, cant_items: items.length, con_reserva: conReserva, reserva_ejecutada: conReserva,
+      transferida_por_id: VENDEDOR_ID, transferida_a_id: targetId, transferida_a_nombre: targetNombre, pedido_origen_id: _pedOrigId, un_paso: true
+    });
+  }).catch(function(e){
+    var m=(e&&e.message)||String(e);
+    toast(/PEDIDO_CAMBIO/.test(m)?"El pedido que estabas editando cambió (otro lo cobró o lo canceló). No se transfirió nada.":("No se transfirió: "+m),"terr");
+    _logAct('transferencia_pedido', { nro_orden: nroOrden, monto: total, transferida_a_id: targetId }, { exito:false, error_msg: m });
+  });
+}
+
+function ejecutarTransferAntes(targetId,targetNombre){
   var items=Object.values(cart);
   if(!items.length)return;
   // Si estamos editando un pedido existente, cancelarlo antes de crear la transferencia
