@@ -755,6 +755,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     no se baja entera de nuevo (~180 KB por visita).
   - Lo que sigue pesando (no tocado): el trabajo del navegador con los ~560 KB de estilos dentro de `index.html` y el armado de la página
     (en el celular lento, ~5 s de bloqueo en total), `catalogo-1.js` (229 KB comprimido) y ~290 KB de fuentes.
+- **Inicio: los bloques aparecen TODOS JUNTOS (2026-12-08, Ger: "primero se carga uno, después aparece otro… tiene que aparecer todo
+  junto").** Al cargar, el inicio se arma en pasos: tarjetas → envío gratis → (a los ~2,5 s el catálogo rearma el inicio entero y se
+  lleva el envío gratis) → cartel de Navidad que empuja todo. `index.html` arriba de todo: `#hbJuntoCss` + `#hbJuntoJs` ponen
+  `html.hb-arma` (deja a la vista solo la portada con el buscador; esconde con opacidad `#xmPromo`, `#envioPromo`, `#hbRects`, `.nv-cinta`,
+  `#mcWrap`, `#hbWa`, `#hbSep`, `#homeDynamic(Wait)`) y lo saca cuando: hay productos, `_homeCache`, no está el spinner, con Navidad al aire
+  ya están `#xmPromo` y `#xmKicker`, y nada se movió en ~300 ms; ahí entra todo con un fundido (`html.hb-junto`, .5 s). **Tope 5 s**: nunca
+  queda escondido más. Medido: aparece a los ~2,8 s (normal) / ~4,7 s (celular 4× más lento) y después no se mueve nada. Además:
+  `navidad.js › vigilarInicio` repone en el momento el cartel y "Navidad en Belle" si el rearmado se los lleva (llama a `portada()`, que
+  solo agrega lo que falta), y el armador de la portada de `index.html` repone el logo "Belle" en el momento (antes esperaba 80 ms de
+  quietud y con las animaciones de Navidad el logo faltaba un rato). Probar con `scratchpad/nav/orden.js` (línea ">>> SE MUESTRA TODO")
+  y video (`carga4.js`). **Si se agrega un bloque nuevo al inicio, sumarlo a la lista de `#hbJuntoCss`.**
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala

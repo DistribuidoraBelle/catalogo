@@ -809,7 +809,10 @@
   // pinte la pantalla), así no parpadea
   var _obsH = null;
   function vigilarInicio(){ try { if (_obsH || typeof MutationObserver === 'undefined' || !document.body) return;   // mira toda la página: el catálogo a veces cambia el contenedor entero
-    _obsH = new MutationObserver(function(){ try { if ((on || pre) && $('hbFoto') && !$('xmPortada') && enInicio()) portada(); } catch (e) {} });
+    // 2026-12-08: si el catálogo rearma el inicio y se lleva el cartel o la línea "Navidad en Belle" de la portada, se reponen
+    // enseguida (antes esperaban al repaso, hasta 0,7 s, y la portada cambiaba de alto delante del cliente). portada() solo agrega lo que falta.
+    _obsH = new MutationObserver(function(){ try { if (!(on || pre) || !$('hbFoto') || !enInicio()) return;
+      if (!$('xmPortada') || (!$('xmKicker') && document.querySelector('#hbWrap .hb-marca')) || (on && $('hbRects') && !$('xmPromo'))) portada(); } catch (e) {} });
     _obsH.observe(document.body, { childList: true, subtree: true }); } catch (e) {} }
   function asegurar(){
     try {
