@@ -535,6 +535,11 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     tinta y contorno grueso). De los 291 recortes, en 109 el frasco se separa solo.
     Probado como si la campaña tuviera las 9 ofertas del día 1 (`scratchpad/nav/real.js`: se agregan a la respuesta del catálogo, no se
     toca la base): se ven con su recorte, "Agregar" suma al carrito al precio de Navidad y la postal grande agrega con cantidad.
+  - **Recortes rehechos (2026-12-08, Ger: "salen mal cortadas varias fotos de la campaña"):** en las cajas blancas o muy claras el
+    recorte se comía pedazos de la caja (la confundía con el fondo). `navidad-recortar-fotos.py` suma `rescate()` (inundación del fondo
+    que no cruza el contorno de la caja; descarta sombras grises lisas, rayitas y lo que queda abajo del producto) y se rehicieron 63 de
+    298 en `navidad/botellas/` y `fotos/recortes/producto/`, revisados a ojo (la 2524 quedó como estaba). Para revisar: capturas del
+    árbol al aire con Playwright (`scratchpad/nav/cortes.js`) y hojas viejo | nuevo sobre verde.
   - **ARCHIVO DE FOTOS RECORTADAS (2026-12-06; Ger: "todas estas fotos mejoradas guardalas para futuras campañas y trabajos"):**
     **`fotos/recortes/`** (permanente, NO es de Navidad: no borrarlo al terminar la campaña; ~27 MB). `producto/<id>.webp` = producto
     entero sin fondo, hasta 1000 px de alto (298) · `frasco/<id>.webp` = el frasco solo (107, donde caja y frasco no se tocan) ·

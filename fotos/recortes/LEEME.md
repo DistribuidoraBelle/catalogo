@@ -22,3 +22,10 @@ podían entrar en la promo de Navidad. **No depende de la campaña: no borrar cu
    Anda bien salvo con cajas blancas o muy claras; ahí conviene la máscara de `rembg` endurecida (ver notas en `CLAUDE.md`).
 2. Frasco solo y dibujo: `python3 docs/herramientas/frasco-a-dibujo.py recorte.webp salida.webp [alto]`.
 3. Agregar el producto a `indice.json`.
+
+## 2026-12-08 · cajas blancas rehechas
+Ger avisó que varias fotos de la campaña de Navidad salían "mal cortadas". Causa: en las cajas blancas o muy claras el recorte
+confundía la caja con el fondo blanco y se comía pedazos (ej. 2285 Fatima Velvet Love, 2091, 2148, 2455, 2556, 2600). Se agregó a
+`docs/herramientas/navidad-recortar-fotos.py` un paso de rescate (inundación del fondo que no cruza el contorno de la caja) y se
+rehicieron 63 de 298 recortes, revisados uno por uno (`producto/` y la versión liviana `navidad/botellas/`). La 2524 quedó como
+estaba (la nueva traía pedacitos de la base).
