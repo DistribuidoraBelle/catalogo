@@ -538,7 +538,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   - **Recortes rehechos (2026-12-08, Ger: "salen mal cortadas varias fotos de la campaña"):** en las cajas blancas o muy claras el
     recorte se comía pedazos de la caja (la confundía con el fondo). `navidad-recortar-fotos.py` suma `rescate()` (inundación del fondo
     que no cruza el contorno de la caja; descarta sombras grises lisas, rayitas y lo que queda abajo del producto) y se rehicieron 63 de
-    298 en `navidad/botellas/` y `fotos/recortes/producto/`, revisados a ojo (la 2524 quedó como estaba). Para revisar: capturas del
+    298 en `navidad/botellas/` y `fotos/recortes/producto/`, revisados a ojo (la 2524 quedó como estaba). Segunda vuelta a mano: 2037 Candee (botella blanca), 2151, 2224 y 2296 (cajas casi blancas que ni el rescate ve: ahí sirve tomar como producto todo lo que no es blanco puro, `min < 249`, y completar la caja con su contorno). Después se revisaron las 298 a ojo. Para revisar: capturas del
     árbol al aire con Playwright (`scratchpad/nav/cortes.js`) y hojas viejo | nuevo sobre verde.
   - **ARCHIVO DE FOTOS RECORTADAS (2026-12-06; Ger: "todas estas fotos mejoradas guardalas para futuras campañas y trabajos"):**
     **`fotos/recortes/`** (permanente, NO es de Navidad: no borrarlo al terminar la campaña; ~27 MB). `producto/<id>.webp` = producto

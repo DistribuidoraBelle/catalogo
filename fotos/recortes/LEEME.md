@@ -29,3 +29,7 @@ confundía la caja con el fondo blanco y se comía pedazos (ej. 2285 Fatima Velv
 `docs/herramientas/navidad-recortar-fotos.py` un paso de rescate (inundación del fondo que no cruza el contorno de la caja) y se
 rehicieron 63 de 298 recortes, revisados uno por uno (`producto/` y la versión liviana `navidad/botellas/`). La 2524 quedó como
 estaba (la nueva traía pedacitos de la base).
+Mismo día, segunda vuelta (Ger: "el Odyssey Candee sale roto en la botella"): 4 a mano. 2037 Candee (cuerpo blanco de la botella
+completado con su contorno y el hueco de la manija transparente) y 2151 Shaheen Gold, 2224 Hawas Eclat y 2296 Anaïs Anaïs (cajas casi
+blancas: se toma como producto todo lo que no es blanco puro, 2224 sin el reflejo de abajo y 2296 con la caja completada por su contorno).
+Se miraron las 298 a ojo después de esto.
