@@ -2093,6 +2093,10 @@ function _slVista(r){ if(!r||!r.solo_lista) return r; var o={}; for(var k in r) 
 function _slAviso(chico){
   return "<button type='button' class='sl-login' onclick='event.stopPropagation();if(typeof toggleMiCuenta===\"function\")toggleMiCuenta();' style='grid-column:1/-1;width:100%;border:0;background:none;padding:.15rem 0 0;margin:0;cursor:pointer;font:inherit;font-size:"+(chico?".6rem":".66rem")+";font-weight:600;color:var(--gold,#a57c3d);text-decoration:underline;text-underline-offset:2px'>Iniciá sesión para ver precios por cantidad</button>";
 }
+// recuadro de x10 / x3 sin precio: se ve el recuadro de siempre y adentro, chiquito, "Iniciá sesión para ver" (toca → iniciar sesión)
+var _slOnClick="event.stopPropagation();if(typeof toggleMiCuenta===\"function\")toggleMiCuenta();";
+function _slTxt(){ return "<span class='sl-ver' style='display:block;font-size:.56rem;line-height:1.15;font-weight:700;color:var(--gold,#a57c3d);text-decoration:underline;text-underline-offset:2px;white-space:normal'>Iniciá sesión<br>para ver</span>"; }
+function _slPopt(lbl){ return "<div class='popt sl-bloq' role='button' tabindex='0' title='Iniciá sesión para ver este precio' onclick='"+_slOnClick+"' style='cursor:pointer'><span class='pol'>"+lbl+"</span>"+_slTxt()+"</div>"; }
 // al iniciar o cerrar sesión se vuelven a dibujar el listado y el inicio con los precios que corresponden
 function _slRefrescar(){
   try{
@@ -4578,7 +4582,9 @@ function _homeTrioCard(p, grande){
     pricesHtml="<div style='display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:.35rem'>"+
       box('Precio VIP',pm,{})+box('x3',pe,{tach:true})+box('Precio de lista',pi,{tach:true})+"</div>";
   } else if(r.solo_lista){
-    pricesHtml="<div style='display:grid;grid-template-columns:1fr;gap:.35rem'>"+box('Precio de lista',pi,{})+_slAviso(true)+"</div>";
+    var _slB=function(lbl){ return "<div onclick='"+_slOnClick+"' style='cursor:pointer;border:1px solid "+ca+"55;background:"+ca+"12;border-radius:8px;padding:.4rem .3rem;text-align:center'><div style='font-size:.55rem;letter-spacing:.04em;color:"+ca+";font-weight:700;text-transform:uppercase;white-space:nowrap'>"+lbl+"</div>"+_slTxt()+"</div>"; };
+    var _slR=_segRotulos();
+    pricesHtml="<div style='display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:.35rem'>"+_slB(_slR[0])+_slB(_slR[1])+box('Precio de lista',pi,{})+"</div>";
   } else {
     pricesHtml="<div style='display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:.35rem'>"+
       box('10 o más',pm,{})+box('3 o más',pe,{})+box('Precio de lista',pi,{})+"</div>";
@@ -6344,7 +6350,7 @@ function renderCard(p,totalUnits){
   } else if(r.solo_lista && !(_pUnico>0)){
     // Internacionales sin sesión: solo el precio de lista (con su oferta, si tiene) y el aviso para ver los precios por cantidad
     var _slOrig=r.pi_orig||0, _slOf=_hasOferta && _slOrig>r.pi;
-    popts="<div class='popt lit' style='grid-column:1/-1;justify-content:center"+(_slOf?";border:2px solid "+_ofBox+";background:"+_ofBox+"1f":"")+"'>"+
+    popts=_slPopt(segLabels[0])+_slPopt(segLabels[1])+"<div class='popt lit' style='"+(_slOf?"border:2px solid "+_ofBox+";background:"+_ofBox+"1f":"")+"'>"+
       "<span class='pol'"+(_slOf?" style='color:"+_ofTxt+";font-weight:700'":"")+">"+(_slOf?(_oferta&&_oferta.etiqueta?_oferta.etiqueta:'OFERTA'):segLabels[2])+"</span>"+
       "<span class='pov'"+(_slOf?" style='color:"+_ofTxt+";font-weight:700'":"")+">"+fmt(r.pi)+"</span>"+
       (_slOf?"<div style='font-size:.6rem;color:#999;text-decoration:line-through;margin-top:.1rem'>"+fmt(_slOrig)+"</div>":"")+
@@ -6597,7 +6603,7 @@ if(_esKit(p)&&_jsonArr(p.kit_componentes).length){
     "</div>"+
     "<div class='cright'>"+_px.right+
     (nostock?((decanHtml?"<div class='prices-row' style='justify-content:flex-end'>"+decanHtml+"</div>":"")+kitDecHtml+"<button class='avisame-btn' onclick='event.stopPropagation();abrirAvisoStock("+id+")'>&#128276; Avisame cuando vuelva</button>")
-            :(minNoticeHtml+"<div class='prices-row'>"+popts+decanHtml+"</div>"+((r.solo_lista&&!nostock&&!(_pUnico>0))?"<div class='sl-fila'>"+_slAviso()+"</div>":"")+kitDecHtml))+
+            :(minNoticeHtml+"<div class='prices-row'>"+popts+decanHtml+"</div>"+kitDecHtml))+
     (nostock?"":appliedHtml)+
     (nostock||p.tipo==='cosmetico'?"":(
       "<div class='qrow'>"+
@@ -10740,6 +10746,7 @@ function _renderUnPanel(containerEl, panelKey, dests, bgImg, _ca, _cn, _cp, _cf,
       if(pe)ph+='<div class="dest-chip-price" style="border-color:'+_ca+'44;background:'+_ca+'08;opacity:.75"><span class="dest-chip-price-lbl" style="color:'+_ca+'">x3</span><span class="dest-chip-price-val" style="color:#c97a82;text-decoration:line-through;text-decoration-color:#c97a82;text-decoration-thickness:1px">$'+Math.round(pe).toLocaleString('es-AR')+'</span></div>';
       if(pi)ph+='<div class="dest-chip-price" style="border-color:'+_ca+'44;background:'+_ca+'08;opacity:.75"><span class="dest-chip-price-lbl" style="color:'+_ca+'">Lista</span><span class="dest-chip-price-val" style="color:#c97a82;text-decoration:line-through;text-decoration-color:#c97a82;text-decoration-thickness:1px">$'+Math.round(pi).toLocaleString('es-AR')+'</span></div>';
     } else {
+      if(r.solo_lista){ ['x10','x3'].forEach(function(l){ ph+='<div class="dest-chip-price" onclick=\''+_slOnClick+'\' style="cursor:pointer;border-color:'+_ca+'44;background:'+_ca+'0d"><span class="dest-chip-price-lbl" style="color:'+_ca+'">'+l+'</span>'+_slTxt()+'</div>'; }); }
       if(pm)ph+='<div class="dest-chip-price" style="border-color:'+_ca+'44;background:'+_ca+'12"><span class="dest-chip-price-lbl" style="color:'+_ca+'">x10</span><span class="dest-chip-price-val" style="color:'+_cp+'">$'+Math.round(pm).toLocaleString('es-AR')+'</span></div>';
       if(pe)ph+='<div class="dest-chip-price" style="border-color:'+_ca+'44;background:'+_ca+'0d"><span class="dest-chip-price-lbl" style="color:'+_ca+'">x3</span><span class="dest-chip-price-val" style="color:'+_cp+'">$'+Math.round(pe).toLocaleString('es-AR')+'</span></div>';
       if(pi)ph+='<div class="dest-chip-price" style="border-color:'+_ca+'44;background:'+_ca+'08"><span class="dest-chip-price-lbl" style="color:'+_ca+'">Lista</span><span class="dest-chip-price-val" style="color:'+_cp+'">$'+Math.round(pi).toLocaleString('es-AR')+'</span></div>';

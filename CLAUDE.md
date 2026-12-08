@@ -759,8 +759,9 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
   x3 y x10 al de lista y marca `r.solo_lista` (así el **carrito también cobra lista**: si no, al sumar 3 o 10 unidades se veía el precio
-  escondido; el servidor acepta, lista está por encima del mayorista), `renderCard` muestra un solo recuadro "Precio lista" (o la oferta,
-  con su tachado) + `_slAviso()` "Iniciá sesión para ver precios por cantidad" (abre `toggleMiCuenta`) en `.sl-fila` debajo de los precios;
+  escondido; el servidor acepta, lista está por encima del mayorista), `renderCard` muestra los TRES recuadros (Ger, mismo día: "que aparezcan pero que adentro diga
+  loguearse"): x10 y x3 sin precio, con "Iniciá sesión para ver" chiquito adentro (`_slPopt` / `_slTxt`, clase `.sl-bloq`, abre
+  `toggleMiCuenta`), y el de lista con su precio (o la oferta con su tachado); lo mismo en el trío y en los destacados del inicio;
   `_slVista(r)` pone pm/pe en 0 para las pantallas que listan "x10 / x3"; `_slRefrescar()` redibuja listado o inicio al iniciar sesión
   (`_catFinalizarCargaCliente`, solo si se llegó a mostrar algo como invitado: `window._slVisto`) y al cerrarla (`SIGNED_OUT`). El panel del
   vendedor no cambia. **Ojo:** los números x3 / x10 siguen viajando en los datos públicos de productos (alguien técnico los ve en el
