@@ -772,7 +772,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (`sinLienzo()`: la foto va sobre recuadro blanco y el fondo de la tarjeta es fijo, el recorte no se veía); (2) apenas aparecen las
   tarjetas se muestra una foto de `INI` (fotos chicas de `fotos/mini` de productos que se venden bien, armada con SQL el 2026-12-08: si
   alguno se queda sin stock no pasa nada, la rotación sigue con los que hay); (3) si el catálogo rearma el inicio, `reponer()` deja la
-  misma foto sin animación; (4) el MutationObserver ya no se reprograma con cada cambio (corre a lo sumo cada 80 ms). Medido: 6,3 s → 1,5 s
+  misma foto sin animación; (4) el MutationObserver ya no se reprograma con cada cambio (corre a lo sumo cada 80 ms). **Ojo (arreglado el mismo día):** con eso `arranque()` corría cada 80 ms y rehacía `pools()` (calcP de todo el catálogo) en cada pasada: ~700 calcP por segundo con la página quieta. Ahora `pools()` se rehace solo si cambia la cantidad de productos / combos (`VID.nP`) y `arranque()` sale enseguida si no hay nada que hacer. Medir siempre con un contador sobre `calcP` (`scratchpad/nav/urg.js`) después de tocar algo que corre con MutationObserver. Medido: 6,3 s → 1,5 s
   en celular lento, 3,5 s → 0,6 s en uno normal. Para renovar la lista `INI`: productos con stock ≥ 3 más vendidos en 60 días por
   `cat_catalogo` + regalería + combos, nombre del archivo sin extensión (tiene que existir en `fotos/mini`).
 - **Fotos WebP → JPG (2026-12-07, pedido de Ger):** el bot de WhatsApp avisa cada lunes ("MANTENIMIENTO (no es un cliente): hay N fotos
