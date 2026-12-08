@@ -2024,6 +2024,7 @@ function calcP(p){
   var _fij = parseInt(_cdc.precio_decan_fijo)||3000;
   var decan=p.precio_decan>0?p.precio_decan:(pi>0?(Math.ceil(pi*_pct/1000)*1000+_fij):0);
   var r={ct:ct,pm:pm,pe:pe,pi:pi,rM:rM,rE:rE,decan:decan};
+  var _sl=_soloLista(p); if(_sl){ r.pm=r.pi; r.pe=r.pi; }
   // ── INTEGRACIÓN CON OFERTAS ──
   // Si el producto tiene una oferta vigente, aplicarla.
   // El cliente CC siempre ve el precio más barato (decisión de Ger).
@@ -2062,6 +2063,7 @@ function calcP(p){
       }
     }
   }
+  if(_sl) r.solo_lista=true;
   return r;
 }
 
@@ -2074,6 +2076,29 @@ function getCartTotalUnits(){return Object.values(cart).filter(function(i){retur
 function _esVIPPrecio(){
   if(typeof _catCliente==='undefined' || !_catCliente) return false;
   return !!(_catCliente.cuenta_corriente_habilitada || _catCliente.precio_mayorista);
+}
+
+// 2026-12-08 · pedido de Ger: en los perfumes de INTERNACIONALES, quien no inició sesión ve (y paga) solo el precio de lista;
+// los precios x3 y x10 aparecen al iniciar sesión con su cuenta. calcP iguala x3 y x10 al de lista (así el carrito tampoco los
+// muestra) y marca r.solo_lista; las tarjetas muestran un solo recuadro + "Iniciá sesión para ver precios por cantidad".
+function _soloLista(p){
+  try{
+    if(typeof _catCliente!=='undefined' && _catCliente) return false;
+    if(String((p&&p.cat_catalogo)||'').toLowerCase()!=='internacionales') return false;
+    window._slVisto=true; return true;
+  }catch(e){ return false; }
+}
+// para mostrar: sin los precios x3/x10 (los recuadros que preguntan por pm/pe no se dibujan)
+function _slVista(r){ if(!r||!r.solo_lista) return r; var o={}; for(var k in r) o[k]=r[k]; o.pm=0; o.pe=0; return o; }
+function _slAviso(chico){
+  return "<button type='button' class='sl-login' onclick='event.stopPropagation();if(typeof toggleMiCuenta===\"function\")toggleMiCuenta();' style='grid-column:1/-1;width:100%;border:0;background:none;padding:.15rem 0 0;margin:0;cursor:pointer;font:inherit;font-size:"+(chico?".6rem":".66rem")+";font-weight:600;color:var(--gold,#a57c3d);text-decoration:underline;text-underline-offset:2px'>Iniciá sesión para ver precios por cantidad</button>";
+}
+// al iniciar o cerrar sesión se vuelven a dibujar el listado y el inicio con los precios que corresponden
+function _slRefrescar(){
+  try{
+    if(typeof curTab!=='undefined' && curTab==='inicio'){ if(window._homeCache && typeof renderHomePage==='function') renderHomePage(window._homeCache.sections, window._homeCache.combos); }
+    else if(typeof applyFilters==='function' && (window.allProds||[]).length) applyFilters();
+  }catch(e){}
 }
 
 // 2026-10-08: rótulos de los tres precios de la tarjeta (un renglón; "Precio lista" porque
@@ -4552,6 +4577,8 @@ function _homeTrioCard(p, grande){
   } else if(_isCC){
     pricesHtml="<div style='display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:.35rem'>"+
       box('Precio VIP',pm,{})+box('x3',pe,{tach:true})+box('Precio de lista',pi,{tach:true})+"</div>";
+  } else if(r.solo_lista){
+    pricesHtml="<div style='display:grid;grid-template-columns:1fr;gap:.35rem'>"+box('Precio de lista',pi,{})+_slAviso(true)+"</div>";
   } else {
     pricesHtml="<div style='display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:.35rem'>"+
       box('10 o más',pm,{})+box('3 o más',pe,{})+box('Precio de lista',pi,{})+"</div>";
@@ -5438,7 +5465,7 @@ function _qzResultado(){
   document.getElementById('qzCuerpo').innerHTML=h;
 }
 function _qzPrecioHtml(p){
-  var r; try{r=calcP(p);}catch(e){return '';}
+  var r; try{r=_slVista(calcP(p));}catch(e){return '';}
   if(!r) return '';
   function f(v){return (typeof fmt==='function')?fmt(v):('$'+Math.round(v||0).toLocaleString('es-AR'));}
   // Precio único (precio_pestana) → individual
@@ -6314,6 +6341,14 @@ function renderCard(p,totalUnits){
       "<span class='pov' style='font-weight:700;color:"+_ofTxt+"'>"+fmt(r.precio_unico)+"</span>"+
       (precioOriginal>r.precio_unico?"<div style='font-size:.62rem;color:#999;text-decoration:line-through;margin-top:.15rem'>"+fmt(precioOriginal)+"</div>":"")+
     "</div>";
+  } else if(r.solo_lista && !(_pUnico>0)){
+    // Internacionales sin sesión: solo el precio de lista (con su oferta, si tiene) y el aviso para ver los precios por cantidad
+    var _slOrig=r.pi_orig||0, _slOf=_hasOferta && _slOrig>r.pi;
+    popts="<div class='popt lit' style='grid-column:1/-1;justify-content:center"+(_slOf?";border:2px solid "+_ofBox+";background:"+_ofBox+"1f":"")+"'>"+
+      "<span class='pol'"+(_slOf?" style='color:"+_ofTxt+";font-weight:700'":"")+">"+(_slOf?(_oferta&&_oferta.etiqueta?_oferta.etiqueta:'OFERTA'):segLabels[2])+"</span>"+
+      "<span class='pov'"+(_slOf?" style='color:"+_ofTxt+";font-weight:700'":"")+">"+fmt(r.pi)+"</span>"+
+      (_slOf?"<div style='font-size:.6rem;color:#999;text-decoration:line-through;margin-top:.1rem'>"+fmt(_slOrig)+"</div>":"")+
+    "</div>";
   } else if(_hasOferta && (r.oferta_tipo==='x10_sin_minimo'||r.oferta_tipo==='x3_sin_minimo')){
     // x10/x3 sin mínimo: muestra el precio efectivo destacado, los demás tachados (estilo CC)
     var efectivo=r.precio_efectivo||'pm';
@@ -6562,7 +6597,7 @@ if(_esKit(p)&&_jsonArr(p.kit_componentes).length){
     "</div>"+
     "<div class='cright'>"+_px.right+
     (nostock?((decanHtml?"<div class='prices-row' style='justify-content:flex-end'>"+decanHtml+"</div>":"")+kitDecHtml+"<button class='avisame-btn' onclick='event.stopPropagation();abrirAvisoStock("+id+")'>&#128276; Avisame cuando vuelva</button>")
-            :(minNoticeHtml+"<div class='prices-row'>"+popts+decanHtml+"</div>"+kitDecHtml))+
+            :(minNoticeHtml+"<div class='prices-row'>"+popts+decanHtml+"</div>"+((r.solo_lista&&!nostock&&!(_pUnico>0))?"<div class='sl-fila'>"+_slAviso()+"</div>":"")+kitDecHtml))+
     (nostock?"":appliedHtml)+
     (nostock||p.tipo==='cosmetico'?"":(
       "<div class='qrow'>"+
@@ -10576,7 +10611,7 @@ function compartirProducto(prodId){
 
   var _btnWsp=document.getElementById('_btnCpWsp');
   if(_btnWsp) _btnWsp.onclick=function(){
-    var precioTxt=""; try{var r=calcP(p); if(r){ function _f(v){return "$"+Math.round(v||0).toLocaleString('es-AR');}
+    var precioTxt=""; try{var r=_slVista(calcP(p)); if(r){ function _f(v){return "$"+Math.round(v||0).toLocaleString('es-AR');}
       if(p.precio_pestana>0){ precioTxt=_f(p.precio_pestana); }
       else { var ps=[]; if(r.pi>0)ps.push("lista "+_f(r.pi)); if(r.pe>0)ps.push("x3 "+_f(r.pe)); if(r.pm>0)ps.push("x10 "+_f(r.pm)); precioTxt=ps.join(" · "); }
     }}catch(e){}
@@ -10655,7 +10690,7 @@ function _renderUnPanel(containerEl, panelKey, dests, bgImg, _ca, _cn, _cp, _cf,
     if(p.ml)tagsHtml+='<span class="dest-chip-tag dest-chip-tag-ml">'+p.ml+' ML</span>';else if(tags.ml)tagsHtml+='<span class="dest-chip-tag dest-chip-tag-ml">'+tags.ml+'</span>';
     // FIX: usar calcP() para obtener precios calculados (igual que el catálogo principal)
     // Antes se usaba directamente p.precio_may_ars etc., valores guardados que podían estar desactualizados
-    var r=(typeof calcP==='function')?calcP(p):{pm:p.precio_may_ars||0,pe:p.precio_med_ars||0,pi:p.precio_min_ars||0};
+    var r=(typeof calcP==='function')?_slVista(calcP(p)):{pm:p.precio_may_ars||0,pe:p.precio_med_ars||0,pi:p.precio_min_ars||0};
     var pm=r.pm||0,pe=r.pe||0,pi=r.pi||0;
     // Si el cliente tiene CC habilitada o precio_mayorista, mostrar el panel con estilo VIP
     // 🎯 FEAT 2026-05-22: precio_mayorista activa la misma vista VIP que CC.

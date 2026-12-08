@@ -755,6 +755,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     no se baja entera de nuevo (~180 KB por visita).
   - Lo que sigue pesando (no tocado): el trabajo del navegador con los ~560 KB de estilos dentro de `index.html` y el armado de la página
     (en el celular lento, ~5 s de bloqueo en total), `catalogo-1.js` (229 KB comprimido) y ~290 KB de fuentes.
+- **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
+  Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
+  destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
+  x3 y x10 al de lista y marca `r.solo_lista` (así el **carrito también cobra lista**: si no, al sumar 3 o 10 unidades se veía el precio
+  escondido; el servidor acepta, lista está por encima del mayorista), `renderCard` muestra un solo recuadro "Precio lista" (o la oferta,
+  con su tachado) + `_slAviso()` "Iniciá sesión para ver precios por cantidad" (abre `toggleMiCuenta`) en `.sl-fila` debajo de los precios;
+  `_slVista(r)` pone pm/pe en 0 para las pantallas que listan "x10 / x3"; `_slRefrescar()` redibuja listado o inicio al iniciar sesión
+  (`_catFinalizarCargaCliente`, solo si se llegó a mostrar algo como invitado: `window._slVisto`) y al cerrarla (`SIGNED_OUT`). El panel del
+  vendedor no cambia. **Ojo:** los números x3 / x10 siguen viajando en los datos públicos de productos (alguien técnico los ve en el
+  navegador); esconderlos de verdad pide tocar lo que devuelve la base a quien no inició sesión. Para sumar otra pestaña: ampliar `_soloLista`.
 - **Las 4 tarjetas del inicio sin demora (2026-12-08, Ger: "cuando se abre la web tarda en mostrarse el inicio, sobre todo los 4
   recuadros tardan en mostrar imágenes"):** la "vidriera" (`index.html`, script después de `#hbRects .hb-ph img.plate`) esperaba a que
   llegara el catálogo entero (`allProds`) y después pasaba cada foto por un lienzo (sacar el fondo + color dominante), justo mientras se

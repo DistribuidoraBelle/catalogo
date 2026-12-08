@@ -270,6 +270,7 @@ function initCatAuth(){
         if(session) _catCargarClienteData();
       } else if(event === 'SIGNED_OUT'){
         _catCliente = null;
+        if(typeof _slRefrescar === 'function') setTimeout(_slRefrescar, 0);
         _catFavs = [];
         _catDrawerView = "login";
         if(typeof catActualizarBoton === 'function') catActualizarBoton();
@@ -394,6 +395,8 @@ function _catAutocrearClienteDesdeOAuth(user){
 // Pasos finales después de tener _catCliente cargado (existía o se acaba de crear)
 function _catFinalizarCargaCliente(){
   if(typeof catActualizarBoton === 'function') catActualizarBoton();
+  // precios de Internacionales: si ya se dibujaron como para alguien sin sesión, se redibujan con los x3 / x10
+  if(window._slVisto && typeof _slRefrescar === 'function'){ window._slVisto=false; _slRefrescar(); }
   if(typeof catCargarFavsIds === 'function') catCargarFavsIds();
   if(typeof _catCargarNotifs === 'function') _catCargarNotifs();
   // Catálogos del cliente: si Belle cambió precios desde la última vez, deja
