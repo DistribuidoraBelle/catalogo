@@ -755,6 +755,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     no se baja entera de nuevo (~180 KB por visita).
   - Lo que sigue pesando (no tocado): el trabajo del navegador con los ~560 KB de estilos dentro de `index.html` y el armado de la página
     (en el celular lento, ~5 s de bloqueo en total), `catalogo-1.js` (229 KB comprimido) y ~290 KB de fuentes.
+- **Las 4 tarjetas del inicio sin demora (2026-12-08, Ger: "cuando se abre la web tarda en mostrarse el inicio, sobre todo los 4
+  recuadros tardan en mostrar imágenes"):** la "vidriera" (`index.html`, script después de `#hbRects .hb-ph img.plate`) esperaba a que
+  llegara el catálogo entero (`allProds`) y después pasaba cada foto por un lienzo (sacar el fondo + color dominante), justo mientras se
+  arma el catálogo: en un celular 4× más lento las fotos salían a los 6 s. Ahora: (1) con el diseño nuevo (`html.nv`) NO se usa el lienzo
+  (`sinLienzo()`: la foto va sobre recuadro blanco y el fondo de la tarjeta es fijo, el recorte no se veía); (2) apenas aparecen las
+  tarjetas se muestra una foto de `INI` (fotos chicas de `fotos/mini` de productos que se venden bien, armada con SQL el 2026-12-08: si
+  alguno se queda sin stock no pasa nada, la rotación sigue con los que hay); (3) si el catálogo rearma el inicio, `reponer()` deja la
+  misma foto sin animación; (4) el MutationObserver ya no se reprograma con cada cambio (corre a lo sumo cada 80 ms). Medido: 6,3 s → 1,5 s
+  en celular lento, 3,5 s → 0,6 s en uno normal. Para renovar la lista `INI`: productos con stock ≥ 3 más vendidos en 60 días por
+  `cat_catalogo` + regalería + combos, nombre del archivo sin extensión (tiene que existir en `fotos/mini`).
 - **Fotos WebP → JPG (2026-12-07, pedido de Ger):** el bot de WhatsApp avisa cada lunes ("MANTENIMIENTO (no es un cliente): hay N fotos
   del catálogo en WebP…", tabla `wa_avisos`, tipo `fotos_webp`) porque WhatsApp no manda WebP y esos perfumes salen sin foto. Había 58,
   subidas entre el 18/11 y el 5/12 por alguna herramienta que NO es la subida del panel (esa guarda JPG); el `scripts/convertir-fotos.py`
