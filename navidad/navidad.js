@@ -864,6 +864,12 @@
   var _t0 = Date.now();
   (function repaso(){ try { if (!document.hidden) asegurar(); } catch (e) {} setTimeout(repaso, Date.now() - _t0 < 20000 ? 700 : 2000); })();
   setInterval(function(){ if (!document.hidden) tic(); }, 1000); setTimeout(asegurar, 60); setTimeout(asegurar, 250);
+  // 2026-12-09: apenas llegan productos u ofertas se acomoda todo (antes esperaba al repaso, hasta 0,7 s más de inicio a medio armar).
+  // Es una cuenta barata: solo compara cuántos datos hay.
+  (function () { var k0 = '', iv = setInterval(function(){ try {
+    if (Date.now() - _t0 > 15000) { clearInterval(iv); return; }
+    var k = (window.allProds || []).length + '|' + (Array.isArray(window._ofertaCampaniasTodas) ? window._ofertaCampaniasTodas.length : '-') + '|' + (Array.isArray(window._ofertas) ? window._ofertas.length : '-');
+    if (k !== k0) { k0 = k; if (!document.hidden) asegurar(); } } catch (e) {} }, 100); })();
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) { try { asegurar(); } catch (e) {} } });
   window.XM = { ficha: ficha, apagar: apagar, estado: function(){ return { on: on, demo: DEMO, lista: LIST.length, hoy: HOY.length, ini: INI, fin: FIN }; } };
 })();

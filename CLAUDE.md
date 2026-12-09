@@ -775,6 +775,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   pide el redibujo, así no se dibuja dos veces). `navidad.js › vigilar` decora las tarjetas en una microtarea (antes `setTimeout(0)`: se
   veían un instante sin el diseño); si se encadenan más de 4 seguidas vuelve al `setTimeout`. Probar: `scratchpad/nav/pest.js` (cel/pc,
   pestaña, `pre` = cliente que vuelve) → tiene que dar MUESTRA → una sola línea con las tarjetas ya decoradas.
+- **Inicio más rápido (2026-12-09, Ger: "inicio sigue como lento, y salió un cartel de conexión lenta").** El cartel NO es del sitio (no
+  existe ese texto en el código): lo pone el navegador del celular cuando la página tarda. Causas y arreglos: (1) `loadProds` pedía
+  productos, ESPERABA, y recién ahí ofertas / campañas / pestañas / combos / secciones del inicio: ahora salen a la par (`_pre.ofe` /
+  `_pre.home` al principio de `loadProds`; acordes y fichas siguen después porque pesan). (2) `fichas-belle.json` se pedía al abrir y le
+  competía la señal a los productos: ahora se pide después de que llegan, y solo redibuja si la lista está a la vista. (3) `navidad.js`
+  mira cada 100 ms (los primeros 15 s) si llegaron productos u ofertas y se arma en el momento (antes esperaba al repaso de 0,7 s).
+  (4) `#hbJuntoJs` muestra el inicio con 200 ms de quietud (antes 300). Medido: inicio completo 2,9 → 2,2 s (normal) y 4,9 → 3,1–3,5 s
+  (celular 4× más lento + 4G); pestaña Árabes con productos 2,6 → 1,8 s; después de mostrarse no se mueve nada. Banco: `scratchpad/aud/aud.js
+  <carpeta> <cpu> <3g|4g|wifi> [pre]` (con `W=1` lista cada pedido). **Ojo:** `_chequearVersion` (catalogo-2) recarga sola la página si
+  hubo una publicación nueva y el carrito está vacío: con muchas publicaciones seguidas la página "se recarga sola".
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala

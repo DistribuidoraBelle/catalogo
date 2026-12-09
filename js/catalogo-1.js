@@ -814,6 +814,24 @@ function _ofertasWatchdogInit(){
 }
 
 function loadProds(){
+  // 2026-12-09: ofertas, campañas, pestañas, combos y secciones del inicio se piden YA, a la par de los productos
+  // (antes salían recién cuando llegaban los productos: en un celular con poca señal era ~1 s más de espera para
+  // el inicio y el cartel de Navidad). Son livianos (~10 KB); acordes y fichas siguen esperando (pesan y competirían).
+  var _pre={};
+  try{
+    _pre.ofe=Promise.all([
+      apiGet('paneles_destacados','select=*&order=orden'),
+      apiGet('pestanas_catalogo','select=*&activa=is.true&order=orden'),
+      apiGet('ofertas','select=*&activa=is.true&limit=5000').catch(function(){return [];}),
+      apiGet('ofertas_campanias','select=*&limit=5000').catch(function(){return [];}),
+      apiGet('ofertas_campania_productos','select=*&limit=5000').catch(function(){return [];})
+    ]);
+    _pre.home=Promise.all([
+      apiGet("combos","select=*,combo_items(producto_id,cantidad,producto_nombre,es_decan,precio_ref)&activo=is.true&order=created_at.desc"),
+      apiGet("home_sections","select=*&activo=is.true&slug_pestana=eq.inicio&order=orden")
+    ]);
+    _pre.ofe.catch(function(){}); _pre.home.catch(function(){});
+  }catch(e){ _pre={}; }
   // Load productos first (critical), then extras with fallback
   // Auditoría 2026-10-03: el catálogo ya no recibe costos ni ganancias (quedan privados en la base;
   // calcP usa precio_may/med/min_ars que la base mantiene con la misma fórmula).
@@ -893,7 +911,7 @@ function loadProds(){
       window._fichasSBLoading = false;
       return [];
     });
-    Promise.all([
+    (_pre.ofe||Promise.all([
       apiGet('paneles_destacados','select=*&order=orden'),
       apiGet('pestanas_catalogo','select=*&activa=is.true&order=orden'),
       // ── Cargar ofertas activas + TODAS las campañas (activas+inactivas) + asignaciones ──
@@ -902,7 +920,7 @@ function loadProds(){
       apiGet('ofertas','select=*&activa=is.true&limit=5000').catch(function(){return [];}),
       apiGet('ofertas_campanias','select=*&limit=5000').catch(function(){return [];}),
       apiGet('ofertas_campania_productos','select=*&limit=5000').catch(function(){return [];})
-    ]).then(function(pr){
+    ])).then(function(pr){
       window._catPaneles=Array.isArray(pr[0])?pr[0]:[];
       window._catPanelesTimestamp=Date.now();
       window._catPanelesLoading=false;
@@ -962,10 +980,10 @@ function loadProds(){
       applyFilters(); // re-render para que aparezcan precios con ofertas
     }).catch(function(){window._catPanelesLoading=false;try{buildTabs();}catch(e){}renderDestacados(curTab);});
     // Precargar combos y home_sections en paralelo al init
-    Promise.all([
+    (_pre.home||Promise.all([
       apiGet("combos","select=*,combo_items(producto_id,cantidad,producto_nombre,es_decan,precio_ref)&activo=is.true&order=created_at.desc"),
       apiGet("home_sections","select=*&activo=is.true&slug_pestana=eq.inicio&order=orden")
-    ]).then(function(r){
+    ])).then(function(r){
       if(Array.isArray(r[0])){combosPublicos=r[0];if(window._miniCambiar)window._miniCambiar(combosPublicos,'imagen_url');window._combosCargados=true;renderCombosEnCatalogo();}
       if(Array.isArray(r[1])){
         window._homeCache={sections:r[1],combos:combosPublicos};
@@ -11076,14 +11094,19 @@ function _fichaDetalle(pid){
 }
 // Auditoría 2026-10-04: las fichas de respaldo (250 KB) viven en fichas-belle.json y se bajan
 // aparte, sin frenar la carga. Cuando llegan, se vuelve a pintar el catálogo si ya estaba.
+// 2026-12-09: se piden DESPUÉS de los productos (antes salían al abrir la página y le competían la señal a los productos en el celular).
 (function(){
-  try{
-    fetch('fichas-belle.json',{cache:'force-cache'}).then(function(r){ return r.json(); }).then(function(a){
-      if(!Array.isArray(a)) return;
-      FICHAS_BELLE=a; window._fichasBelleListas=true;
-      try{ if(window.allProds && allProds.length && typeof applyFilters==='function') applyFilters(); }catch(e){}
-    }).catch(function(e){ console.warn('[fichas] no se pudieron bajar las fichas de respaldo', e); });
-  }catch(e){}
+  var t0=Date.now();
+  function bajar(){
+    try{
+      fetch('fichas-belle.json',{cache:'force-cache'}).then(function(r){ return r.json(); }).then(function(a){
+        if(!Array.isArray(a)) return;
+        FICHAS_BELLE=a; window._fichasBelleListas=true;
+        try{ var lc=document.getElementById('listContainer'); if(window.allProds && allProds.length && typeof applyFilters==='function' && lc && lc.style.display!=='none') applyFilters(); }catch(e){}
+      }).catch(function(e){ console.warn('[fichas] no se pudieron bajar las fichas de respaldo', e); });
+    }catch(e){}
+  }
+  (function esperar(){ if(((window.allProds||[]).length && Date.now()-t0>300) || Date.now()-t0>8000) setTimeout(bajar,400); else setTimeout(esperar,250); })();
 })();
 
 function fichaMatchProd(prodNombre, fichasArr, prodId){
