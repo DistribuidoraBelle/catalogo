@@ -5979,9 +5979,43 @@ function _grpSwap(gid, pid, actualId){
   card.parentNode.replaceChild(nuevo, card);
   try{ _pxObservar(); }catch(e){}
 }
+// 2026-12-08 · pedido de Ger: al entrar a una pestaña antes de que lleguen los productos se veía "Sin resultados", después la lista, y
+// después la lista otra vez reordenada y decorada por Navidad. Ahora, mientras tanto, se muestran tarjetas de muestra y la lista real
+// aparece UNA vez: con los productos y, si Navidad está al aire, con su orden ya armado (navidad.js avisa con window._xmListo). Tope 5 s.
+window._t0Pag=window._t0Pag||Date.now();
+function _listaEsperaNavidad(){
+  try{
+    if(window._xmListo || Date.now()-window._t0Pag>5000) return false;
+    var h=document.documentElement.classList; if(h.contains('xm-pre')||h.contains('xm')) return true;
+    var cs=window._ofertaCampanias||[]; for(var i=0;i<cs.length;i++){ if(cs[i]&&cs[i].slug==='navidad'&&cs[i].activa!==false) return true; }
+  }catch(e){}
+  return false;
+}
+var _lvEspT=null;
+function _lvEsqueleto(){
+  if(!document.getElementById('lvEsqCss')){ var st=document.createElement('style'); st.id='lvEsqCss';
+    st.textContent=".lv-esq{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.9rem;padding:.2rem 0 1rem}"+
+      ".lv-esq i{display:block;height:340px;border-radius:18px;background:linear-gradient(100deg,rgba(150,140,125,.10) 30%,rgba(150,140,125,.20) 50%,rgba(150,140,125,.10) 70%);background-size:300% 100%;animation:lvEsq 1.3s ease-in-out infinite}"+
+      "@media(max-width:680px){.lv-esq{grid-template-columns:1fr}.lv-esq i{height:300px}}"+
+      "@keyframes lvEsq{from{background-position:100% 0}to{background-position:0 0}}@media(prefers-reduced-motion:reduce){.lv-esq i{animation:none}}";
+    document.head.appendChild(st); }
+  return "<div class='lv-esq' aria-busy='true' aria-label='Cargando perfumes'><i></i><i></i><i></i><i></i><i></i><i></i></div>";
+}
+function _lvEsperar(){
+  if(_lvEspT) return;
+  _lvEspT=setInterval(function(){
+    if(!(window.allProds||[]).length || _listaEsperaNavidad()) return;
+    clearInterval(_lvEspT); _lvEspT=null;
+    if(window._xmListoT && Date.now()-window._xmListoT<400) return;   // Navidad recién avisó: ella misma pide el redibujo (no dibujar dos veces)
+    try{ if(typeof curTab==='undefined' || curTab!=='inicio') applyFilters(); }catch(e){}
+  },200);
+}
 function renderList(prods){
   var container=document.getElementById("listContainer");
   if(!container)return;
+  if(!(window.allProds||[]).length || _listaEsperaNavidad()){
+    container.innerHTML=_lvEsqueleto(); _lv.sig=null; _lv.prods=[]; _lv.n=0; window._lastRenderProds=[]; _lvEsperar(); return;
+  }
   // 2026-10-08: el packaging que cae en una búsqueda se muestra con SUS tarjetas (packs, colores, unidades),
   // nunca como perfume suelto (antes entraba al carrito como perfume: sin packs, sin mínimo, sumaba al x3/x10).
   var rgProds=[]; if(typeof _rgEsReg==='function'){ rgProds=prods.filter(function(p){ return _rgEsReg(p); }); prods=prods.filter(function(p){ return !_rgEsReg(p); }); }

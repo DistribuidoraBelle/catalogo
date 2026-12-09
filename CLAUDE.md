@@ -766,6 +766,15 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   solo agrega lo que falta), y el armador de la portada de `index.html` repone el logo "Belle" en el momento (antes esperaba 80 ms de
   quietud y con las animaciones de Navidad el logo faltaba un rato). Probar con `scratchpad/nav/orden.js` (línea ">>> SE MUESTRA TODO")
   y video (`carga4.js`). **Si se agrega un bloque nuevo al inicio, sumarlo a la lista de `#hbJuntoCss`.**
+- **Pestañas sin "Sin resultados" al entrar (2026-12-09, Ger: "paso a árabes o internacionales, me sale sin resultados, después se carga
+  y luego se carga campaña navidad").** Pasaba: (1) entrar antes de que lleguen los productos → lista vacía = "Sin resultados"; (2) llegan
+  y se dibuja; (3) llega Navidad, reordena (`MAPA`, ofertas primero) y redibuja + decora. Ahora `renderList` (`js/catalogo-1.js`) muestra
+  **tarjetas de muestra** (`_lvEsqueleto`, `.lv-esq`, gris con brillo) mientras no haya `allProds` o mientras `_listaEsperaNavidad()` (Navidad
+  al aire —`html.xm-pre` / `html.xm` / campaña activa— y `navidad.js` todavía no armó su orden: avisa con `window._xmListo` / `_xmListoT` en
+  `sync`; tope 5 s desde que abrió la página). `_lvEsperar()` redibuja cuando se cumple (salvo que Navidad recién haya avisado: ella misma
+  pide el redibujo, así no se dibuja dos veces). `navidad.js › vigilar` decora las tarjetas en una microtarea (antes `setTimeout(0)`: se
+  veían un instante sin el diseño); si se encadenan más de 4 seguidas vuelve al `setTimeout`. Probar: `scratchpad/nav/pest.js` (cel/pc,
+  pestaña, `pre` = cliente que vuelve) → tiene que dar MUESTRA → una sola línea con las tarjetas ya decoradas.
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala

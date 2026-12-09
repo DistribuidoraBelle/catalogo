@@ -99,6 +99,7 @@
     var f = (c ? c.id : 'demo') + '|' + INI + '|' + FIN + '|' + lista.map(function(x){ return x.id + ':' + x.ahora; }).join(',') + '|' + hoy.map(function(x){ return x.id + ':' + x.ahora; }).join(',');
     if (DEMO) DEMO_FIJO = true;
     if (f !== firma || reiny) { firma = f; LIST = lista; HOY = hoy; MAPA = {}; var sl = seleccion(); for (i = 0; i < sl.length; i++) MAPA[sl[i].id] = i + 1;
+      window._xmListo = true; window._xmListoT = Date.now();   // el catálogo espera esto para dibujar las pestañas una sola vez, ya ordenadas (y el redibujo lo pide esta misma línea de abajo)
       // cambió la selección: las pestañas se reordenan (las ofertas de Navidad van primero)
       setTimeout(function(){ try { if (!enInicio() && typeof applyFilters === 'function') applyFilters(); } catch (e) {} }, 30); }
     return true;
@@ -770,7 +771,13 @@
   function vigilar(si){ try { var lc = $('listContainer');
     if (!si || !lc || typeof MutationObserver === 'undefined') { if (_obs) { _obs.disconnect(); _obs = null; } return; }
     if (_obs && _obs.__lc === lc) return; if (_obs) _obs.disconnect();
-    _obs = new MutationObserver(function(){ if (_obsT) return; _obsT = setTimeout(function(){ _obsT = 0; if (on) marcar(); }, 0); });
+    // 2026-12-08: se decora antes de que el navegador pinte (microtarea), así la tarjeta nunca se ve un instante sin el diseño navideño;
+    // si se encadenan muchas seguidas (no debería), vuelve a la espera de antes para no trabar la página
+    var _seg = 0, _segT = 0;
+    _obs = new MutationObserver(function(){ if (_obsT) return; _obsT = 1;
+      var corre = function(){ _obsT = 0; if (on) marcar(); };
+      if (++_seg > 4) { _obsT = setTimeout(corre, 0); } else { Promise.resolve().then(corre); }
+      if (!_segT) _segT = setTimeout(function(){ _seg = 0; _segT = 0; }, 0); });
     _obs.__lc = lc; _obs.observe(lc, { childList: true, subtree: true }); } catch (e) {} }
 
   // ── aviso de vista previa ───────────────────────────────────────────────────────────────────
