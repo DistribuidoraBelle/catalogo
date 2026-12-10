@@ -818,6 +818,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   "Esta semana vs anterior" (daba otro % que el pulso). La parte de arriba quedó igual, con dos arreglos visuales: etiquetas de x10 / x3 / Lista
   arriba del número (se cortaban) y el precio por decant debajo de las unidades. En el pulso, "Pedidos web N sin tomar" pasó a "pendientes"
   (cuenta estado pendiente en 30 días; "sin tomar" = sin vendedor, que es lo que muestra el bloque nuevo).
+- **Panel admin · tanda 3 (2026-12-10): menú, pantallas juntas y buscador.** (1) Menú en 5 secciones: **Hoy** (Dashboard, Chats, Pedidos,
+  Caja diaria) · **Ventas y plata** (Vendedores, Historial de ventas, Cobranzas, Clientes, Reportes, Períodos) · **Stock y compras** (Stock y
+  precios, Ayudante de compras, Pedidos en viaje, Historial de stock, Reclamos, Depósito Marcela + las dos de Marcela) · **Tienda online**
+  (Ofertas, Combos, Decans, Fichas, Pestañas, Carrusel, Catálogos PDF, Avisos y notificaciones, Página de contacto, Cobros y envíos) ·
+  **Sistema** (Cuentas, Diagnóstico, Respaldos, Logs). Están todos los accesos de antes (verificado: mismos `navTo`). (2) `#navGruposJs` (al
+  final de `belle.html`): **Historial de stock** = Auditoría + Movimientos y **Historial de ventas** = Historial + Registros históricos, una
+  entrada del menú con pestañas arriba (`.nav-gr`); envuelve `navTo` (las pantallas y sus cargas son las de siempre). (3) El buscador
+  (Ctrl K, `_gsBuscar`) también encuentra **pantallas** (`_gsPantallas`: nombre del menú + `PAGE_TITLES` + palabras de `_GS_ALIAS`, ej.
+  "movimientos", "andreani", "navidad") → `_gsIrPantalla`. (4) "Para hacer hoy" suma clientes con deuda vencida (`_cbzSetBadge`) y productos
+  que se venden sin stock (`_bcSetMenuBadge`, el conteo del Ayudante de compras). Cobranzas ya tenía la deuda por antigüedad (tramos).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
