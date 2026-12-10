@@ -785,6 +785,20 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (celular 4× más lento + 4G); pestaña Árabes con productos 2,6 → 1,8 s; después de mostrarse no se mueve nada. Banco: `scratchpad/aud/aud.js
   <carpeta> <cpu> <3g|4g|wifi> [pre]` (con `W=1` lista cada pedido). **Ojo:** `_chequearVersion` (catalogo-2) recarga sola la página si
   hubo una publicación nueva y el carrito está vacío: con muchas publicaciones seguidas la página "se recarga sola".
+- **Panel admin · auditoría y tanda 1 (2026-12-10, pedido de Ger: "auditá todo belle.html").** Auditoría: 4 MB, 42 pantallas, ~2.300
+  funciones; al entrar dispara ~61 consultas (ventas 9 veces, pedidos 7 —una trae los 2.068 pedidos con todo, ~1,6 MB—, productos 6 con
+  columnas distintas), porque conviven el dashboard viejo y el "V2". Tanda 1 hecha (solo código, sin cambiar cómo funciona nada):
+  `belle.html` 4,05 → 3,64 MB (comprimido 993 → 904 KB). (1) Las fichas de respaldo `FICHAS_MD` (250 KB) pasaron a `js/fichas-md.js`, que
+  se baja solo 6 s después de abrir (`window._fichasMdCargar`); las usan el importador de fichas y `_fpFichaDe`. (2) Fuera **EmailJS**
+  (la librería y `enviarBackupEmail`, que no llamaba nadie). (3) **Google Maps** ya no se baja al entrar: `window._mapsCargar(cb)` lo trae
+  cuando una pantalla lo pide (dirección del cliente `_admDirAbrirModal`, zonas de envío `_cobAbrirMapaZona`, autocompletados `_cobInit*`).
+  (4) El **generador de publicidad de Instagram** (`js/adm-ig.js`) y el **editor de campañas** (`js/adm-campanias.js`) se bajan la primera
+  vez que se abren: en `belle.html` quedó un "stub" (`belleIGAbrir` / `campEditorAbrir` con `._diferido` y `._cargar(cb)`); si se agrega
+  código que use `CE` desde afuera, esperar con `campEditorAbrir._cargar` (como `_campUsarPlantilla`). (5) Fuera el código de
+  **Cotizaciones** (pantalla sin entrada desde el 2026-12-05) y 4 funciones sin uso. (6) La campanita del admin y las cuentas regresivas
+  de Ofertas no corren con la pestaña oculta. Probado: las 42 pantallas abren igual que antes (`scratchpad/aud/adm2.js` contra la versión
+  anterior). **Pendiente para la tanda 2:** una sola carga de datos al entrar + dashboard nuevo; el Ayudante de compras (417 KB, `bc*`)
+  está repartido en 8 tramos del archivo y mezclado con otras pantallas: separarlo con cuidado.
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
