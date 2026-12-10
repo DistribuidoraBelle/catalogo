@@ -788,7 +788,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
 - **Panel admin · auditoría y tanda 1 (2026-12-10, pedido de Ger: "auditá todo belle.html").** Auditoría: 4 MB, 42 pantallas, ~2.300
   funciones; al entrar dispara ~61 consultas (ventas 9 veces, pedidos 7 —una trae los 2.068 pedidos con todo, ~1,6 MB—, productos 6 con
   columnas distintas), porque conviven el dashboard viejo y el "V2". Tanda 1 hecha (solo código, sin cambiar cómo funciona nada):
-  `belle.html` 4,05 → 3,64 MB (comprimido 993 → 904 KB). Las fichas de respaldo `FICHAS_MD` (250 KB) pasaron a `js/fichas-md.js`, que
+  `belle.html` 4,05 → 3,64 MB (comprimido 993 → 904 KB). (0) Base (`docs/sql/2026-12-10-tanda1-base.sql`, aplicado con Ger): el registro del reloj se guarda 7 días (cron `belle-limpiar-registro-reloj`, 05:23 AR; de 311.000 a 25.000 renglones), `oferta_campania_stats` sin permiso para anónimos ni clientes (no la usa ninguna pantalla) y `fn_campanias_mantenimiento` exige ser del equipo si la llama un usuario (el reloj sigue igual). (1) Las fichas de respaldo `FICHAS_MD` (250 KB) pasaron a `js/fichas-md.js`, que
   se baja solo 6 s después de abrir (`window._fichasMdCargar`); las usan el importador de fichas y `_fpFichaDe`. (2) Fuera **EmailJS**
   (la librería y `enviarBackupEmail`, que no llamaba nadie). (3) **Google Maps** ya no se baja al entrar: `window._mapsCargar(cb)` lo trae
   cuando una pantalla lo pide (dirección del cliente `_admDirAbrirModal`, zonas de envío `_cobAbrirMapaZona`, autocompletados `_cobInit*`).
