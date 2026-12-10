@@ -799,6 +799,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   de Ofertas no corren con la pestaña oculta. Probado: las 42 pantallas abren igual que antes (`scratchpad/aud/adm2.js` contra la versión
   anterior). **Pendiente para la tanda 2:** una sola carga de datos al entrar + dashboard nuevo; el Ayudante de compras (417 KB, `bc*`)
   está repartido en 8 tramos del archivo y mezclado con otras pantallas: separarlo con cuidado.
+- **Panel admin · tanda 2, paso 1: menos consultas al entrar (2026-12-10).** Ger pidió que la parte de ARRIBA del dashboard (Dinero,
+  Stock de perfumes, Ventas, Ganancias x10 / x3 / Lista, rendiciones y gastos para aprobar) **se quede**: "mejoralo a lo sumo, pero dejalo".
+  Hecho, sin cambiar ningún número (comparado tablero viejo contra nuevo con una base de prueba: `scratchpad/aud/mock.js` + `cmpdash.js`):
+  (1) `api()` comparte las consultas GET idénticas que salen a la vez (`_apiGetCompartido`: mientras está en viaje y 800 ms después; cada
+  uno recibe su copia; cualquier escritura borra todo) — el cuerpo viejo de `api` quedó en `_apiReal`. (2) El "pulso" (`_dashV2Load`) hace
+  UNA sola cuenta de Reportes para los 62 días y los 6 períodos (`_repResumenRangos` con la clave `r62`; antes eran dos). (3) `loadPedidos`
+  ya no corre al entrar (bajaba los 2.068 pedidos, ~1,6 MB; la pantalla Pedidos los pide al abrirla). (4) El tablero y el pulso usan la
+  lista de productos que ya trae `loadProds` (`window._prodsPromesa` / `_prodsActivos(selectRespaldo)`) en vez de pedir ~700 productos cada uno.
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala

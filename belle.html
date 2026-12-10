@@ -6417,7 +6417,25 @@ function _fetchApi(url, opts, method, intento){
     throw e;
   });
 }
+// 2026-12-10 (tanda 2): si dos partes del panel piden EXACTAMENTE lo mismo a la vez (pasaba mucho al entrar: costos de
+// productos, pagos de cuenta corriente, financiaciones, combos), se hace una sola consulta y cada una recibe su propia copia.
+// Se reusa solo mientras la consulta está en viaje y 800 ms después; cualquier escritura (POST/PATCH/DELETE) lo borra todo.
+var _apiGetVuelo={};
+function _apiGetCompartido(url, traer){
+  var e=_apiGetVuelo[url], ahora=Date.now();
+  if(e && (!e.fin || ahora-e.fin<800)) return e.p.then(function(txt){ return txt==null?null:JSON.parse(txt); });
+  var ent={fin:0}; _apiGetVuelo[url]=ent;
+  var pr=traer();
+  ent.p=pr.then(function(b){ ent.fin=Date.now(); return b==null?null:JSON.stringify(b); }, function(err){ if(_apiGetVuelo[url]===ent) delete _apiGetVuelo[url]; throw err; });
+  ent.p.catch(function(){});
+  return pr;
+}
 function api(method,table,data,filters){
+  if(method==="GET") return _apiGetCompartido(SB_URL+"/rest/v1/"+table+(filters?"?"+filters:""), function(){ return _apiReal(method,table,data,filters); });
+  _apiGetVuelo={};
+  return _apiReal(method,table,data,filters);
+}
+function _apiReal(method,table,data,filters){
   var url=SB_URL+"/rest/v1/"+table+(filters?"?"+filters:"");
   if(_escrituraSinSesion(method)) return _sesionVencida();
   var h={"Content-Type":"application/json","apikey":SB_KEY,"Authorization":"Bearer "+(_authToken||SB_KEY)};
@@ -6940,7 +6958,7 @@ function initApp(){
   initMobMenu();
   loadConfig();loadProds();loadBanner();
   try{ _mlCargar(); }catch(e){}
-  if(curRole==="admin"){loadDashRendicion();loadPedidos();loadSaldoAcumulado();loadDashMetrics();}
+  if(curRole==="admin"){loadDashRendicion();loadSaldoAcumulado();loadDashMetrics();}   // 2026-12-10: loadPedidos ya no va al entrar (1,6 MB): la pantalla Pedidos los pide al abrirla
   if(curRole==="vendedor"){document.querySelectorAll(".admin-only").forEach(function(el){el.style.display="none";});}
   if(curRole==="deposito"){
     // Hide ALL sidebar items and pages first
@@ -7330,7 +7348,9 @@ function irAFichaProd(prodId){
 function loadProds(stState){
   document.getElementById("stTbody").innerHTML="<tr><td colspan='20'><div class='loading'><div class='spin'></div>Cargando...</div></td></tr>";
   // 2026-10-04: Supabase corta en 1000 filas por request (ignora limit=2000) → se pagina con apiGetAll
-  apiGetAll("productos","select=*&activo=is.true&order=empresa,nombre").then(function(data){
+  window._prodsPromesa=apiGetAll("productos","select=*&activo=is.true&order=empresa,nombre");
+  window._prodsPromesa.catch(function(){});
+  window._prodsPromesa.then(function(data){
     if(!Array.isArray(data)){toast("Error cargando productos","terr");return;}
     prods=data;
     try{ window._bcMarcasCat=null; window._bcMarcaCandCache=null; if(typeof _bcResetFindCache==='function')_bcResetFindCache(); }catch(e){}
@@ -7356,6 +7376,12 @@ function loadProds(stState){
   });
 }
 
+// 2026-12-10: los productos activos ya los trae loadProds (select=* activos); el tablero y el pulso usan esa misma lista
+// en vez de pedir otra vez ~700 productos cada uno. Si loadProds no corrió, se piden como antes.
+function _prodsActivos(selectRespaldo){
+  if(window._prodsPromesa) return window._prodsPromesa.then(function(d){ return Array.isArray(d)?d.slice():[]; });
+  return apiGet("productos","select="+selectRespaldo+"&activo=is.true&limit=5000");
+}
 function updateDashStats(){
   var con=0,sin=0;
   prods.forEach(function(p){if((p.stock_actual||0)>0)con++;else sin++;});
@@ -7528,7 +7554,7 @@ function loadDashboard(){
     // [6] Pedidos web SEMANA
     apiGet("pedidos_catalogo","select=id,estado,confirmado_cobro,created_at&created_at=gte."+desde+"T00:00:00&created_at=lte."+hasta+"T23:59:59"),
     // [7] Stock productos (perfumes = cat != perfumero, activo)
-    apiGet("productos","select=id,nombre,empresa,stock_actual,reserva,deposito_m,cat,cat_catalogo,costo_ind,costo_log,costo_ars,gan_usd_may,gan_usd_med,precio_ml,precio_may_ars,precio_med_ars,precio_min_ars&activo=is.true&limit=5000"),
+    _prodsActivos("id,nombre,empresa,stock_actual,reserva,deposito_m,cat,cat_catalogo,costo_ind,costo_log,costo_ars,gan_usd_may,gan_usd_med,precio_ml,precio_may_ars,precio_med_ars,precio_min_ars"),
     // [8] Pedidos proveedor en camino
     apiGet("pedidos_proveedor","select=id,nro_pedido,proveedor,estado,total_usd,nro_guia,fecha_estimada&estado=eq.pendiente&order=fecha_estimada.asc.nullslast"),
     // [9] Todas las ventas (saldo historico) — solo confirmada, igual que panel vendedor
@@ -57546,22 +57572,25 @@ function _dashV2VentasCaja(R){
 function _dashV2Load(){
   var cont=document.getElementById('dashV2'); if(!cont) return;
   var hoy=_v2Hoy(), d60=_v2Fecha(hoy,-62), d30=_v2Fecha(hoy,-30);
+  // 2026-12-10: los 62 días y los 6 períodos (hoy, ayer, semana…) salen de UNA sola cuenta de Reportes (antes eran dos,
+  // cada una con sus ventas, costos, gastos y pagos de cuenta corriente)
+  var pRR=(typeof _repResumenRangos==='function') ? (function(){ var rg={}; ['hoy','ayer','semana','semanaPasada','mes','mesPasado'].forEach(function(k){ rg[k]=_repCalcRango(k); }); rg.r62=_dashV2Rango(62); return _repResumenRangos(rg).catch(function(){ return null; }); })() : null;
   Promise.all([
     // 2026-10-10: misma cuenta que Reportes (_repResumenRango): criterio de caja, costo unificado, gastos aprobados
-    _dashV2Rep(_dashV2Rango(62)).catch(function(){return null;}),
+    pRR ? pRR.then(function(o){ return (o&&o.r62)||null; }) : _dashV2Rep(_dashV2Rango(62)).catch(function(){return null;}),
     apiGetAll('pedidos_catalogo','select=id,nro_orden,estado,confirmado_cobro,created_at,total,asignado_a,campania_id,origen,cliente_id&created_at=gte.'+d30+'T03:00:00').catch(function(){return [];}),
     apiGet('cc_cuotas','select=monto,monto_pagado,fecha_vencimiento,estado,pedido_id&estado=neq.pagada&fecha_vencimiento=lt.'+hoy+'&limit=2000').catch(function(){return [];}),
     apiGet('clientes','select=id,created_at,cuenta_corriente_habilitada,bloqueado,estado&limit=5000').catch(function(){return [];}),
     apiGet('ofertas_campanias','select=id,nombre,activa&activa=is.true').catch(function(){return [];}),
     apiGet('ofertas','select=id,campania_id,fecha_desde,fecha_hasta,activa,tipo&activa=is.true&campania_id=not.is.null').catch(function(){return [];}),
-    apiGet('productos','select=id,nombre,empresa,stock_actual,reserva,en_viaje,costo_ars,costo_ind,costo_log,precio_may_ars,tipo,cat,cat_catalogo,ml&activo=is.true&limit=5000').catch(function(){return [];}),
+    _prodsActivos('id,nombre,empresa,stock_actual,reserva,en_viaje,costo_ars,costo_ind,costo_log,precio_may_ars,tipo,cat,cat_catalogo,ml').catch(function(){return [];}),
     apiGet('vendedores','select=id,nombre,activo').catch(function(){return [];}),
     Promise.resolve([]),   // gastos: vienen con el resumen de Reportes
     apiGet('movimientos_stock','select=producto_id,tipo,cantidad,stock_despues,created_at&created_at=gte.'+_v2Fecha(hoy,-8)+'T03:00:00&limit=5000').catch(function(){return [];}),
     // 2026-10-10: los combos se costean por sus componentes (antes entraban a costo cero)
     apiGet('combos','select=id,combo_items(producto_id,cantidad,es_decan)&limit=1000').catch(function(){return [];}),
     // los números de cabecera (hoy, semana, mes y sus comparaciones) salen EXACTAMENTE del cálculo de Reportes por período
-    _dashV2RepPeriodos().catch(function(){return {};})
+    pRR ? pRR.then(function(o){ var c={}; if(o) for(var k in o){ if(k!=='r62') c[k]=o[k]; } return c; }) : _dashV2RepPeriodos().catch(function(){return {};})
   ]).then(function(r){
     var R62=r[0];
     var D={V:_dashV2VentasCaja(R62),P:r[1]||[],CU:r[2]||[],CL:r[3]||[],CA:r[4]||[],OF:r[5]||[],PR:r[6]||[],VE:r[7]||[],GA:(R62&&R62.raw&&R62.raw.gastos)||[],MV:r[9]||[],CO:r[10]||[],R:r[11]||{},hoy:hoy};
