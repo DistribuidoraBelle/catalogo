@@ -807,6 +807,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   UNA sola cuenta de Reportes para los 62 días y los 6 períodos (`_repResumenRangos` con la clave `r62`; antes eran dos). (3) `loadPedidos`
   ya no corre al entrar (bajaba los 2.068 pedidos, ~1,6 MB; la pantalla Pedidos los pide al abrirla). (4) El tablero y el pulso usan la
   lista de productos que ya trae `loadProds` (`window._prodsPromesa` / `_prodsActivos(selectRespaldo)`) en vez de pedir ~700 productos cada uno.
+- **Panel admin · tanda 2, paso 2: "Para hacer hoy" (2026-12-10).** `js/dash-hoy.js` (archivo aparte) pone arriba de todo del dashboard
+  un bloque con lo que pide acción, ordenado por urgencia: avisos del control de la mañana / de cobros, caja de ayer con diferencia,
+  pedidos web sin tomar (sin vendedor), rendiciones / gastos / comisiones de Marcela para aprobar, transferencias, período abierto de más,
+  pedidos quietos +7 días, cuenta corriente por cobrar, caja de ayer sin contar, pedidos en viaje con la fecha pasada. **No hace cuentas
+  nuevas:** `loadDashboard` le pasa los mismos números que ya calculaba (`_dashHoySet(clave, {n, txt, sub, ic, tono, ir, ord})`); cajas y
+  controles salen de `dashboard_hoy()` (base, solo admin, solo lectura; `docs/sql/2026-12-10-dashboard-hoy.sql`). Tocar un ítem lleva a su
+  pantalla o, si es de este dashboard (rendiciones / gastos), baja hasta esa lista. Se ESCONDEN (clase `dh-oculto`, no se borran) las tarjetas
+  de abajo que repetían lo mismo con otros números: indicadores sueltos (comisiones, transferencias, sin tomar…), "Acciones rápidas" y
+  "Esta semana vs anterior" (daba otro % que el pulso). La parte de arriba quedó igual, con dos arreglos visuales: etiquetas de x10 / x3 / Lista
+  arriba del número (se cortaban) y el precio por decant debajo de las unidades. En el pulso, "Pedidos web N sin tomar" pasó a "pendientes"
+  (cuenta estado pendiente en 30 días; "sin tomar" = sin vendedor, que es lo que muestra el bloque nuevo).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
