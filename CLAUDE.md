@@ -833,9 +833,9 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   lista). En `belle.html`: `_segCanon(seg, comboId)` → `x10` | `x3` | `lista` | `decan` | `combo` | `oferta` | `financiacion` |
   `bonificado` | `especial`, y `_segNombre(k)` para mostrarlo (`_SEG_NOMBRES`, `_SEG_ORDEN`). **Toda pantalla que agrupe o muestre el
   tramo pasa por ahí; nunca comparar el texto crudo.** Los paneles ahora escriben `pm` / `pe` / `pi` (ya no `x1` ni `x10`).
-  **Pendiente de aplicar en la base** (`docs/sql/2026-12-11-segmentos-unificados.sql`: función `_segmento_canon`, respaldo
-  `_segmentos_antes_20261211`, corrige ~1.529 ventas viejas y deja un trigger que normaliza lo que entre): el pedido de confirmación
-  de Supabase no tuvo respuesta; aplicarlo cuando Ger diga.
+  **Aplicado en la base el 2026-12-11** (`docs/sql/2026-12-11-segmentos-unificados.sql`: función `_segmento_canon`, respaldo
+  `_segmentos_antes_20261211` con las 1.529 ventas que cambiaron, y el trigger `trg_ventas_segmento` que normaliza todo lo que
+  entre). En `ventas.segmento` quedan solo `pm` / `pe` / `pi` + decan, combo, especial, financiacion.
 - **Caja diaria · gasto aprobado al otro día (2026-12-11).** Caso real: caja de David del 10/12 con diferencia de −$1.353.325 porque
   dos gastos (envío $253.000 + capital socios $1.100.000) se cargaron el 10 a la noche y Ger los aprobó el 11: la plata ya había
   salido, pero el sistema todavía no la descontaba (solo cuentan los gastos aprobados). Lo cerrado sigue inmutable; lo que se agregó:
@@ -844,15 +844,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   sola** ("Diferencia explicada": gastos de ese día aprobados después) o deja **marcarla como revisada** con una nota
   (`cajaRevAbrir` / `cajaRevGuardar`). Todo sale de la base: `caja_explicaciones(vendedor, desde, hasta)`, `caja_revisar(vendedor,
   fecha, nota)` (solo admin, tabla `caja_revisiones`), `_caja_gastos_pendientes` y el `caja_contar` nuevo (esperado = sistema −
-  gastos pendientes). **Pendiente de aplicar** (`docs/sql/2026-12-11-caja-gastos-pendientes-y-revision.sql`, mismo motivo que arriba);
-  sin eso los paneles se ven como antes (preguntan y, si la función no existe, no muestran nada nuevo).
+  gastos pendientes). **Aplicado el 2026-12-11** (`docs/sql/2026-12-11-caja-gastos-pendientes-y-revision.sql`); verificado:
+  `caja_explicaciones(1)` da el 10/12 como explicado (gastos aprobados después $1.353.000, resto −$325).
 - **Cobro por productos con seña previa (2026-12-11, error encontrado y arreglado).** `ventas.html › _mgConfirmarCobro` (Gestionar →
   "Cobrar seleccionados"): si el pedido tenía plata a cuenta sin productos marcados, creaba ventas por el total pero **no anotaba el
   pago** de lo que faltaba y dejaba el cobrado por encima del total. Ahora, con plata a cuenta, exige cobrar todos los productos que
   quedan, avisa cuánto falta y lo cobra por `_ccCobroLote` (pago + aplicación + ventas en una llamada). Caso que lo destapó:
   **ORD-178452** (pedido 1830, cliente 298, total $325.900, $140.000 a cuenta desde el 2/12): el 11/12 quedó cobrado $465.900 y sin
   el pago de $185.900 → el saldo de David no coincide con su caja por ese monto. Arreglo de datos preparado, **sin aplicar**
-  (`docs/sql/2026-12-11-ord-178452-pago-faltante.sql`): falta que Ger confirme cuánto cobró David ese día.
+  (`docs/sql/2026-12-11-ord-178452-pago-faltante.sql`): David dice que cobró "el pedido completo, $325.900", pero el 2/12 él mismo
+  había cargado $140.000 en efectivo de ese pedido; falta saber si el cliente le dio hoy $325.900 o los $185.900 que faltaban.
 - **Ayudante de compras en archivo aparte y más rápido (2026-12-11).** Todo el Ayudante (~410 KB) vive en **`js/adm-compras.js`**
   (se carga con `defer`, antes de que el panel inicie sesión; `belle.html` bajó a 3,2 MB). Es el mismo código movido. Velocidad: el
   macheo de cada renglón contra el catálogo repetía las mismas cuentas miles de veces; ahora se recuerdan (`_bcNM`,
