@@ -761,7 +761,7 @@ function bcCargarArchivo(input, modo){
     }
     if(window['pdfjs-dist/build/pdf']){doParse();return;}
     var sc=document.createElement('script');
-    sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.src='js/vendor/pdfjs-3.11.174/pdf.min.js';
     sc.onload=function(){setTimeout(doParse,100);};
     document.head.appendChild(sc);
 
@@ -854,7 +854,7 @@ function bcCargarArchivo(input, modo){
     }
     if(window.XLSX){doExcel();return;}
     var sc2=document.createElement('script');
-    sc2.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc2.src='js/vendor/xlsx-0.18.5.full.min.js';
     sc2.onload=function(){setTimeout(doExcel,100);};
     document.head.appendChild(sc2);
   } else {

@@ -893,8 +893,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
 - **Dashboard · stock en tres grupos que suman (2026-12-11).** Ger: "con stock 516, críticos 347 y sin stock 187, si sumo no da".
   "Con stock" incluía a los críticos. Ahora: **Con 4 o más · Con 1 a 3 (críticos) · Sin stock** = productos activos (solo perfumes
   y todos). Se sacó también "⚡ Acciones rápidas" (pedido de Ger).
-- **Incobrables + puntaje de clientes (2026-12-12, pedido de Ger). CÓDIGO SUBIDO · BASE SIN APLICAR** (el pedido de confirmación
-  de Supabase no tuvo respuesta: aplicar `docs/sql/2026-12-12-incobrables-y-scoring.sql` cuando Ger diga y después probar en seco).
+- **Incobrables + puntaje de clientes (2026-12-12, pedido de Ger). APLICADO en la base el 2026-12-11** (`docs/sql/2026-12-12-incobrables-y-scoring.sql`)
+  y probado en seco con el pedido de Acevedo (queda cancelado + fila en `incobrables`, baja de lo apartado, cliente con puntaje 5 y
+  suspendido, candado de pedidos, re-registro con el mismo teléfono suspendido, suspensión de la cuenta en Auth). Primer cálculo:
+  51 clientes con 1 · 342 con 2 · 443 con 3 (433 son "Nuevo", sin compras) · 1 con 4. **Falta que Ger marque ORD-384352** desde Cobranzas.
+  Para probar como admin en seco hay que poner `role = service_role` en los datos de sesión (la llave de dispositivos del admin está
+  prendida: `is_admin()` da falso sin el dispositivo).
   Caso que lo originó: **ORD-384352** (pedido 1333, cliente 835 Cristhian Acevedo, $771.200, nunca pagó y tiene la mercadería).
   - **Pedido incobrable**: por debajo queda `cancelado` (así sale solo de Pedidos, Cobranzas, saldos y estadísticas) + una fila en
     la tabla **`incobrables`** (la lista). La mercadería NO vuelve al stock: `_devolverStockPlan(tx, p, {perdida:true})` da de baja
@@ -919,10 +923,31 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (3) borrar las 8 funciones `*Antes` del admin (39 KB) y las de `ventas.html` cuando Ger lo confirme (respaldo del cobro en un
   paso, estable desde el 5/12); (4) `supabase-js` se baja de un servidor externo y frena la carga; (5) en la base, dos tablas con
   aire (`cron.job_run_details` 67 MB con 25.000 renglones, `net._http_response` 26 MB con 4) → `vacuum full`.
-  **Agujero de seguridad encontrado:** un cliente con sesión puede editar su fila de `clientes` ENTERA (precio mayorista, cuenta
-  corriente, límite, saldo a favor, bloqueo…): la política deja editar la fila propia y nada limita las columnas. Arreglo
-  preparado, **sin aplicar**: `docs/sql/2026-12-12-clientes-candado.sql` (trigger que deja esas columnas como estaban cuando
-  escribe el cliente directo; probarlo en seco antes).
+  El agujero de la ficha del cliente quedó dentro del cambio de seguridad de abajo.
+- **Seguridad "al máximo" (2026-12-12, pedido de Ger). BASE: ARMADA Y SIN APLICAR** (`docs/sql/2026-12-12-seguridad-endurecer.sql`;
+  la prueba en seco se quedó esperando la confirmación de Supabase: **correrla y recién después aplicar**). Lo que se encontró:
+  (1) un cliente —o un anónimo sin cuenta— podía dejar una ficha de cliente con precio mayorista / cuenta corriente / crédito;
+  (2) `crear_pedido_web` insertaba CUALQUIER columna que mandara el navegador (se podía crear un pedido ya "cobrado") y aceptaba
+  renglones negativos; el cliente además podía insertar directo en `pedidos_catalogo`; (3) un vendedor podía cambiar los datos de pago
+  (`config_pago`), apagar la llave de dispositivos (`configuracion.admin_disp_enforcar`), tocar ofertas, lo que se ve en el sitio y sus
+  propios saldos; (4) anónimos con permiso de escritura en casi todas las tablas (lo frenaban solo las políticas) y pudiendo colgarle
+  direcciones a un cliente ajeno; (5) el panel casi no escapa el texto del cliente al dibujarlo (53 usos de `esc(` en 3 MB): la defensa
+  va en la base (`_trg_texto_limpio`: sin `< > " ' \` y con tope de tamaño en todo lo que escribe alguien de afuera). No había ni una
+  fila con HTML metido: nadie lo estaba usando. **Reglas nuevas cuando esté aplicado:** del navegador `crear_pedido_web` solo acepta
+  los 15 campos que manda el catálogo (si el catálogo suma uno, sumarlo a la lista de la función); las tablas de la lista de "solo
+  admin" las leen todos los del equipo pero las escribe solo el admin (los paneles de ventas y de Marcela nunca las escribían);
+  **toda tabla nueva nace sin permisos de escritura para anónimos** (si un anónimo tiene que insertar: `grant insert … to anon` + política).
+  Ya subido (no depende de la base): el registro por mail no intenta crear la ficha sin sesión (fallaba siempre y mostraba "Error al
+  crear la cuenta" aunque la cuenta se creaba; la ficha se arma en el primer ingreso con nombre / apellido / teléfono de la cuenta) y
+  **las librerías externas viven en `js/vendor/` con versión fija** (supabase-js 2.119.2, jsPDF 2.5.1, xlsx 0.18.5, html2canvas 1.4.1,
+  pdf.js 3.11.174; bajadas del registro de npm; antes supabase-js venía de un CDN en "la última 2.x": si alguien comprometía ese
+  paquete, entraba a todas las sesiones). Queda en CDN solo tesseract (baja sus partes de otros servidores) y Google Maps.
+  **Para actualizar una librería: `npm pack <paquete>@<versión>`, copiar el archivo a `js/vendor/` con la versión en el nombre y
+  cambiar la ruta.** Funciones del servidor (revisadas las 13): `foto-b64` y `webp-prueba` están ABIERTAS (sin control, bajan
+  cualquier dirección que se les pase) y `revisar-fotos` tiene la clave escrita en el código; las tres son restos de pruebas sin uso
+  → dejarlas como las otras tres apagadas (responden 410). Pendiente también, del lado de Ger: verificación en dos pasos en GitHub,
+  Supabase y el mail; restringir la clave de Google Maps por dominio; borrar los dispositivos de admin que ya no usa (hay 12).
+  En el repo no hay claves privadas (solo la pública de Supabase y la de Maps, que son públicas por diseño).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala

@@ -318,7 +318,7 @@ function _catCargarClienteData(_try){
         var esOAuth = user.app_metadata && user.app_metadata.provider && user.app_metadata.provider !== 'email';
         if(esOAuth){
           _catAutocrearClienteDesdeOAuth(user);
-        } else if(_try < 6){
+        } else if(_try < 2){
           // Puede ser una condición de carrera: la fila se está creando recién
           // (registro por email). Reintentar antes de rendirse.
           setTimeout(function(){ _catCargarClienteData(_try+1); }, 900);
@@ -343,8 +343,9 @@ function _catAutocrearClienteDesdeOAuth(user){
   // Google manda: full_name, name, given_name, family_name, picture, email
   // Facebook manda: full_name, name, picture
   var nombreCompleto = meta.full_name || meta.name || "";
-  var nombre = meta.given_name || (nombreCompleto.split(" ")[0] || "");
-  var apellido = meta.family_name || (nombreCompleto.split(" ").slice(1).join(" ") || "");
+  // 2026-12-12: el registro por mail guarda nombre / apellido / telefono en la cuenta; se usan acá cuando la ficha se crea al primer ingreso
+  var nombre = meta.nombre || meta.given_name || (nombreCompleto.split(" ")[0] || "");
+  var apellido = meta.apellido || meta.family_name || (nombreCompleto.split(" ").slice(1).join(" ") || "");
   if(!nombre) nombre = (user.email||"").split("@")[0]; // fallback
   if(!apellido) apellido = "—"; // tu BD requiere apellido NOT NULL; lo completará en Perfil
 
@@ -357,6 +358,8 @@ function _catAutocrearClienteDesdeOAuth(user){
     cuenta_corriente_habilitada: false,
     saldo_cc: 0
   };
+  var _telMeta = String(meta.telefono||"").replace(/\D/g,"");
+  if(_telMeta) datos.telefono_principal = _telMeta;
   _dbg("[belle-cat] Autocreando cliente OAuth:",datos);
 
   apiPost("clientes", datos).then(function(rowsCreated){
@@ -809,6 +812,16 @@ function catRegistro(){
         saldo_cc: 0
       };
       if(authUserId) dataCliente.auth_user_id = authUserId;
+
+      // 2026-12-12: sin sesión (falta confirmar el mail) la base no deja crear la ficha (y está bien: un anónimo no crea
+      // clientes). Antes ese intento fallaba y salía "Error al crear la cuenta" aunque la cuenta sí se había creado.
+      // La ficha se arma sola en el primer ingreso, con el nombre y el teléfono que quedaron guardados en la cuenta.
+      if(!(res.data && res.data.session)){
+        _catToast("Cuenta creada. Revisá tu email para confirmarla.","tok");
+        _catDrawerView = "login";
+        catRenderDrawer();
+        return;
+      }
 
       return apiPost("clientes", dataCliente).then(function(rowsCli){
         // Recuperar el cliente recién creado (con su nuevo id)
