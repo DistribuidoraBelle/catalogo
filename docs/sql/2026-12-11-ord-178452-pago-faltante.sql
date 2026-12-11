@@ -1,4 +1,4 @@
--- 2026-12-11 · ORD-178452 (pedido 1830, cliente 298, total $325.900).
+-- 2026-12-11 · ORD-178452 (pedido 1830, cliente 298, total $325.900). APLICADO el 2026-12-11 (pago 161). No volver a correr.
 -- El 02/12 el cliente dejó $140.000 en efectivo (cc_pagos 136), que quedaron aplicados a este pedido. El 11/12 David lo cobró
 -- desde "Gestionar → Cobrar seleccionados": la pantalla creó las ventas por el total pero NO anotó el pago de ese día y dejó
 -- cobrado_total en $465.900. David confirmó (por Ger) que ese día el cliente le dio $325.900 en efectivo, el pedido entero.
