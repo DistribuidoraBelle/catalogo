@@ -893,6 +893,36 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
 - **Dashboard · stock en tres grupos que suman (2026-12-11).** Ger: "con stock 516, críticos 347 y sin stock 187, si sumo no da".
   "Con stock" incluía a los críticos. Ahora: **Con 4 o más · Con 1 a 3 (críticos) · Sin stock** = productos activos (solo perfumes
   y todos). Se sacó también "⚡ Acciones rápidas" (pedido de Ger).
+- **Incobrables + puntaje de clientes (2026-12-12, pedido de Ger). CÓDIGO SUBIDO · BASE SIN APLICAR** (el pedido de confirmación
+  de Supabase no tuvo respuesta: aplicar `docs/sql/2026-12-12-incobrables-y-scoring.sql` cuando Ger diga y después probar en seco).
+  Caso que lo originó: **ORD-384352** (pedido 1333, cliente 835 Cristhian Acevedo, $771.200, nunca pagó y tiene la mercadería).
+  - **Pedido incobrable**: por debajo queda `cancelado` (así sale solo de Pedidos, Cobranzas, saldos y estadísticas) + una fila en
+    la tabla **`incobrables`** (la lista). La mercadería NO vuelve al stock: `_devolverStockPlan(tx, p, {perdida:true})` da de baja
+    lo apartado (`{reserva:-q}`; `{stock_actual:-q}` si el pedido nació sin apartar) y no toca lo ya vendido. El panel arma el lote
+    de cancelar y lo manda a **`pedido_incobrable(p_token, p_lote, p_motivo, p_bloquear)`** (solo admin), que llama adentro a
+    `cobro_atomico` y anota todo en la misma transacción. Lo que el cliente ya había pagado queda como está. Entradas: Cobranzas →
+    cliente → "🚫 Incobrable" en el pedido; Pedidos → ⋯ → "🚫 Incobrable"; lista: Cobranzas → "🚫 Incobrables".
+  - **Puntaje 1 a 5** (1 excelente … 5 incobrable), tabla **`clientes_score`** (solo la ve el equipo: **el cliente nunca ve su
+    puntaje**, por eso no va en `clientes`). `clientes_score_recalcular([cliente])` por reloj `belle-clientes-score` (06:20 AR):
+    5 = marcado incobrable · 4 = debe con más de 30 días de atraso · 3 = atrasado, paga tarde (más de 10 días en promedio),
+    cancela mucho o nuevo sin compras · 2 = paga al día · 1 = paga al día + 3 compras o más + está en el 25 % que más compró en
+    6 meses (mínimo $200.000). Deuda y atraso se cuentan como en Cobranzas (pedido sin fecha = 15 días). Panel admin:
+    `js/adm-incobrables.js` (`_scoreChip`, `_scoreVer`, `_incobrablePedido`, `_incobrablesVer`, `_incobrableCliente`). Panel de
+    ventas: `_scoreChipV` (tarjetas de pedidos, Gestionar / cobrar, ficha, buscador).
+  - **Cliente incobrable** (`cliente_incobrable(cliente, sí/no, motivo)`, solo admin): puntaje 5, `bloqueado`, usuario de Auth
+    suspendido (`_cliente_acceso`: `auth.users.banned_until` + cierra sesiones), candado `trg_pedido_incobrable` (nadie le puede
+    cargar un pedido), `trg_cliente_incobrable` (si se registra de nuevo con el mismo mail o teléfono queda suspendido y avisa) y
+    el catálogo cierra la sesión (`mi_acceso()` → `_catChequearAcceso`). El texto que ve el cliente es neutro ("cuenta suspendida").
+- **Auditoría del panel admin · segunda vuelta (2026-12-12).** `belle.html` 3,16 MB (778 KB comprimido), 43 consultas al entrar
+  (ventas 7 veces, pedidos 5, productos / gastos / combos / configuración 3). Pendiente de decidir con Ger: (1) Reportes (280 KB de
+  código, se usa en una sola pantalla) a un archivo aparte que se baje al abrirla; (2) juntar las consultas repetidas del arranque;
+  (3) borrar las 8 funciones `*Antes` del admin (39 KB) y las de `ventas.html` cuando Ger lo confirme (respaldo del cobro en un
+  paso, estable desde el 5/12); (4) `supabase-js` se baja de un servidor externo y frena la carga; (5) en la base, dos tablas con
+  aire (`cron.job_run_details` 67 MB con 25.000 renglones, `net._http_response` 26 MB con 4) → `vacuum full`.
+  **Agujero de seguridad encontrado:** un cliente con sesión puede editar su fila de `clientes` ENTERA (precio mayorista, cuenta
+  corriente, límite, saldo a favor, bloqueo…): la política deja editar la fila propia y nada limita las columnas. Arreglo
+  preparado, **sin aplicar**: `docs/sql/2026-12-12-clientes-candado.sql` (trigger que deja esas columnas como estaban cuando
+  escribe el cliente directo; probarlo en seco antes).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
