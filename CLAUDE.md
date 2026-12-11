@@ -929,8 +929,8 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   insertar un pedido directo; un pedido "trucho" queda pendiente, sin cobrar y con el envío sumado por la base; negativo y cuenta
   corriente sin habilitar, rechazados; el anónimo no crea fichas ni toca clientes ajenos y sigue pudiendo leer el catálogo y dejar
   "avisame cuando haya stock"; el vendedor no escribe datos de pago / llave / ofertas / saldos y sigue leyendo todo y trabajando con
-  pedidos y clientes; el admin escribe todo). **Las tres funciones del servidor abiertas NO se tocaron: Ger pidió que se le explique
-  antes.** Lo que se encontró:
+  pedidos y clientes; el admin escribe todo). **Las tres funciones del servidor abiertas (`foto-b64`, `webp-prueba`, `revisar-fotos`) se APAGARON el 2026-12-11
+  con el visto bueno de Ger** (contestan 410 y piden sesión; su código quedó en `docs/funciones-apagadas/`, con la clave quitada). Lo que se encontró:
   (1) un cliente —o un anónimo sin cuenta— podía dejar una ficha de cliente con precio mayorista / cuenta corriente / crédito;
   (2) `crear_pedido_web` insertaba CUALQUIER columna que mandara el navegador (se podía crear un pedido ya "cobrado") y aceptaba
   renglones negativos; el cliente además podía insertar directo en `pedidos_catalogo`; (3) un vendedor podía cambiar los datos de pago
