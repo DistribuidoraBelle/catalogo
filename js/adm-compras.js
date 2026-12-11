@@ -188,14 +188,46 @@ function _bcLevenshtein(a, b){
 }
 
 // ¿Las palabras son lo suficientemente parecidas? (helper, no usado por bcSim ya)
+// 2026-12-11 (velocidad): misma respuesta que antes, con menos trabajo. (1) la distancia entre dos palabras nunca es
+// menor que la diferencia de largo: si esa diferencia ya supera la tolerancia, no hace falta calcular nada; (2) la
+// distancia se calcula con corte (_bcLevHasta): apenas se sabe que va a superar la tolerancia, se deja de contar.
 function _bcWordsCercanas(a, b){
   if(a===b) return true;
-  if(Math.abs(a.length-b.length)>3) return false;
-  var maxLen = Math.max(a.length, b.length);
+  var la=a.length, lb=b.length, d=la>lb?la-lb:lb-la;
+  if(d>3) return false;
+  var maxLen = la>lb?la:lb;
   if(maxLen<=3) return false;
-  var dist = _bcLevenshtein(a, b);
   var tol = maxLen<=5 ? 1 : Math.floor(maxLen/4);
-  return dist <= tol;
+  if(d>tol) return false;
+  // las mismas dos palabras se comparan miles de veces (el vocabulario de perfumes es chico): se recuerda la respuesta
+  var m=_bcWCMem[a]; if(!m){ m=_bcWCMem[a]=Object.create(null); }
+  var r=m[b];
+  if(r===undefined){
+    if(++_bcWCN>250000){ _bcWCMem=Object.create(null); _bcWCN=1; m=_bcWCMem[a]=Object.create(null); }
+    r=m[b]=(_bcLevHasta(a, b, tol) <= tol);
+  }
+  return r;
+}
+var _bcWCMem=Object.create(null), _bcWCN=0;
+// Distancia de edición con tope: devuelve la distancia exacta si es <= tope, o tope+1 si la supera.
+var _bcLevV0=[], _bcLevV1=[];
+function _bcLevHasta(a, b, tope){
+  var la=a.length, lb=b.length;
+  if(!la) return lb; if(!lb) return la;
+  var v0=_bcLevV0, v1=_bcLevV1, i, j, t;
+  for(j=0;j<=lb;j++) v0[j]=j;
+  for(i=0;i<la;i++){
+    v1[0]=i+1;
+    var min=v1[0], ca=a.charCodeAt(i);
+    for(j=0;j<lb;j++){
+      var x=v1[j]+1, y=v0[j+1]+1, z=v0[j]+(ca===b.charCodeAt(j)?0:1);
+      if(y<x) x=y; if(z<x) x=z;
+      v1[j+1]=x; if(x<min) min=x;
+    }
+    if(min>tope) return tope+1;      // lo mínimo de cada fila no baja nunca: ya no puede entrar en el tope
+    t=v0; v0=v1; v1=t;
+  }
+  return v0[lb];
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -6313,12 +6345,21 @@ function bcWarmMatchCache(){
 // ═══════════════════════════════════════════════════════════════════════
 
 // Normalización para matching: pega apóstrofes (Bade'e→Badee), saca tildes y símbolos.
+// 2026-12-11 (velocidad): el macheo llamaba a esta función unas 8 veces por cada par renglón × producto, siempre con
+// los mismos textos (marcas y nombres del catálogo). Es una cuenta pura (mismo texto → mismo resultado), así que se
+// recuerda. Tope de 40.000 textos: si se pasa, se vacía y sigue.
+var _bcNMMem=Object.create(null), _bcNMMemN=0;
 function _bcNM(s){
-  return String(s||'').toLowerCase()
+  s=String(s||'');
+  var c=_bcNMMem[s]; if(c!==undefined) return c;
+  c=s.toLowerCase()
     .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     .replace(/['’`´ʼ]/g,'')          // apóstrofes pegados
     .replace(/[^a-z0-9]+/g,' ')
     .replace(/\s+/g,' ').trim();
+  if(++_bcNMMemN>40000){ _bcNMMem=Object.create(null); _bcNMMemN=1; }
+  _bcNMMem[s]=c;
+  return c;
 }
 // Género (diferenciador de SKU si ambos lo declaran y difieren)
 var _BC_GENERO = {her:'F',him:'M',his:'M',men:'M',man:'M',woman:'F',women:'F',homme:'M',femme:'F',
@@ -6352,13 +6393,52 @@ function _bcModelo(nombreNorm, marcas){
   return {toks:Object.keys(set), gen:gen};
 }
 
+// 2026-12-11 (velocidad): _bcModelo es una cuenta pura y el macheo la pedía dos veces por cada par renglón × producto,
+// casi siempre con los mismos datos. Se recuerda el resultado (que nadie modifica: _bcMatchScore solo lo lee):
+//  · lado proveedor: el renglón que se está macheando, contra cada marca del catálogo (se vacía al cambiar de renglón);
+//  · lado catálogo: cada producto, por marca del proveedor (tope 60.000 resultados; si se pasa, se vacía y sigue).
+var _bcMPK=null, _bcMPMem=null;
+function _bcModProv(provN, provMarca, catMarca){
+  var k=provN+'\u0001'+(provMarca||'');
+  if(_bcMPK!==k || !_bcMPMem){ _bcMPK=k; _bcMPMem=Object.create(null); }
+  var c=catMarca||'', r=_bcMPMem[c];
+  if(r===undefined){ r=_bcMPMem[c]=_bcModelo(provN, [provMarca, catMarca]); }
+  return r;
+}
+var _bcMCatN=0;
+function _bcModCat(ci, catMarca, provMarca){
+  var pm=provMarca||'', r=ci.mod[pm];
+  if(r===undefined){
+    if(++_bcMCatN>60000){ _bcCIMem=Object.create(null); _bcMCatN=1; }   // las fichas se rehacen solas al pedirlas
+    r=ci.mod[pm]=_bcModelo(_bcNM(ci.full), [catMarca, provMarca]);
+  }
+  return r;
+}
+// Ficha de macheo de un producto del catálogo: lo que antes se rearmaba en CADA comparación (texto completo, marca
+// normalizada, volumen). Se guarda por id y se rehace sola si al producto le cambian la marca, el nombre o los ml.
+var _bcCIMem=Object.create(null);
+function _bcCatInfo(p){
+  var c=_bcCIMem[p.id];
+  if(c && c.p===p && c.e===p.empresa && c.n===p.nombre && c.ml===p.ml) return c;
+  var txt=(p.empresa||'')+' '+(p.nombre||'');
+  var full=txt+(p.ml?(' '+p.ml+'ml'):'');
+  c={p:p, e:p.empresa, n:p.nombre, ml:p.ml, txt:txt, full:full, b:_bcNM(p.empresa||''), vol:_bcExtraerVolumen(full), mod:Object.create(null)};
+  if(p.id!=null) _bcCIMem[p.id]=c;
+  return c;
+}
+
 // ¿La marca del proveedor es una marca CONOCIDA del catálogo? (para bloquear con confianza)
+// 2026-12-11 (velocidad): se recuerda la respuesta por marca; se vacía sola cuando cambia la lista de marcas del catálogo.
+var _bcMCRef=null, _bcMCMem=null;
 function _bcMarcaConocida(m){
   if(!m) return false;
   var arr=(typeof _bcMarcasCatalogo==='function')?_bcMarcasCatalogo():[];
-  var mk=_bcNM(m);
-  for(var i=0;i<arr.length;i++){ if(arr[i].k===mk) return true; }
-  return false;
+  if(_bcMCRef!==arr || !_bcMCMem){ _bcMCRef=arr; _bcMCMem=Object.create(null); }
+  var r=_bcMCMem[m]; if(r!==undefined) return r;
+  var mk=_bcNM(m); r=false;
+  for(var i=0;i<arr.length;i++){ if(arr[i].k===mk){ r=true; break; } }
+  _bcMCMem[m]=r;
+  return r;
 }
 
 // Score 0..1 entre una línea de proveedor (cruda) y un producto del catálogo.
@@ -6372,19 +6452,20 @@ function _bcAliasMarca(nombre){
   return null;
 }
 function _bcMatchScore(provRaw, provMarca, p){
+  var ci=_bcCatInfo(p);                    // marca, nombre completo y volumen del producto (se calculan una vez)
   var catMarca=p.empresa||'';
   var provN=_bcNM(provRaw);
   // 1) Marca: si ambas son conocidas y difieren → productos de marcas distintas
-  var a=_bcNM(provMarca||''), b=_bcNM(catMarca);
+  var a=_bcNM(provMarca||''), b=ci.b;
   if(a && b && a!==b && a.indexOf(b)<0 && b.indexOf(a)<0 && _bcMarcaConocida(provMarca)) return 0;
   // 2) Volumen: si ambos lo declaran y difieren → SKU distinto
   var volP=_bcExtraerVolumen(provRaw);
-  var catFull=(p.empresa||'')+' '+(p.nombre||'')+(p.ml?(' '+p.ml+'ml'):'');
-  var volC=_bcExtraerVolumen(catFull);
+  var catFull=ci.full;
+  var volC=ci.vol;
   if(volP!=null && volC!=null && volP!==volC) return 0;
   // 3) Modelo (tokens distintivos) — saco ambas marcas para no contaminar
-  var mp=_bcModelo(provN, [provMarca, catMarca]);
-  var mc=_bcModelo(_bcNM(catFull), [catMarca, provMarca]);
+  var mp=_bcModProv(provN, provMarca, catMarca);
+  var mc=_bcModCat(ci, catMarca, provMarca);
   if(!mp.toks.length || !mc.toks.length) return 0;
   // 4) Género: si ambos lo declaran y difieren → distinto (Her ≠ Him)
   if(mp.gen && mc.gen && mp.gen!==mc.gen && mp.gen!=='X' && mc.gen!=='X') return 0;
@@ -6511,9 +6592,10 @@ function bcFindInProds(item){
     var _pMarcaN=_bcNM(provMarca||'');
     var _pw=bcWords(provRaw), _fzDiff=99;
     prods.forEach(function(p){
-      var _cMarcaN=_bcNM(p.empresa||'');
+      var _ci=_bcCatInfo(p);
+      var _cMarcaN=_ci.b;
       if(_pMarcaN && _cMarcaN && _pMarcaN!==_cMarcaN && _pMarcaN.indexOf(_cMarcaN)<0 && _cMarcaN.indexOf(_pMarcaN)<0 && _bcMarcaConocida(provMarca)) return;
-      var _catTxt=(p.empresa||'')+' '+(p.nombre||'');
+      var _catTxt=_ci.txt;
       var _s=bcSim(provRaw, _catTxt);
       if(_s<0.70) return;
       // 🐛 FIX 2026-09-15: palabra distintiva del catálogo que el proveedor no nombra (o al revés) → otro producto

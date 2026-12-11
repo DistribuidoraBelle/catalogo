@@ -807,17 +807,10 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   UNA sola cuenta de Reportes para los 62 días y los 6 períodos (`_repResumenRangos` con la clave `r62`; antes eran dos). (3) `loadPedidos`
   ya no corre al entrar (bajaba los 2.068 pedidos, ~1,6 MB; la pantalla Pedidos los pide al abrirla). (4) El tablero y el pulso usan la
   lista de productos que ya trae `loadProds` (`window._prodsPromesa` / `_prodsActivos(selectRespaldo)`) en vez de pedir ~700 productos cada uno.
-- **Panel admin · tanda 2, paso 2: "Para hacer hoy" (2026-12-10).** `js/dash-hoy.js` (archivo aparte) pone arriba de todo del dashboard
-  un bloque con lo que pide acción, ordenado por urgencia: avisos del control de la mañana / de cobros, caja de ayer con diferencia,
-  pedidos web sin tomar (sin vendedor), rendiciones / gastos / comisiones de Marcela para aprobar, transferencias, período abierto de más,
-  pedidos quietos +7 días, cuenta corriente por cobrar, caja de ayer sin contar, pedidos en viaje con la fecha pasada. **No hace cuentas
-  nuevas:** `loadDashboard` le pasa los mismos números que ya calculaba (`_dashHoySet(clave, {n, txt, sub, ic, tono, ir, ord})`); cajas y
-  controles salen de `dashboard_hoy()` (base, solo admin, solo lectura; `docs/sql/2026-12-10-dashboard-hoy.sql`). Tocar un ítem lleva a su
-  pantalla o, si es de este dashboard (rendiciones / gastos), baja hasta esa lista. Se ESCONDEN (clase `dh-oculto`, no se borran) las tarjetas
-  de abajo que repetían lo mismo con otros números: indicadores sueltos (comisiones, transferencias, sin tomar…), "Acciones rápidas" y
-  "Esta semana vs anterior" (daba otro % que el pulso). La parte de arriba quedó igual, con dos arreglos visuales: etiquetas de x10 / x3 / Lista
-  arriba del número (se cortaban) y el precio por decant debajo de las unidades. En el pulso, "Pedidos web N sin tomar" pasó a "pendientes"
-  (cuenta estado pendiente en 30 días; "sin tomar" = sin vendedor, que es lo que muestra el bloque nuevo).
+- **Panel admin · "Para hacer hoy": SE SACÓ (2026-12-11).** El 2026-12-10 se había puesto arriba del dashboard un bloque de avisos
+  (`js/dash-hoy.js`); a Ger no le gustó ("cuando tocás no muestra nada interesante, te lleva a la pestaña y listo"). Se borró el
+  archivo y todas sus llamadas. La función de la base `dashboard_hoy()` quedó instalada, sin uso. **No volver a poner un bloque de
+  alertas que solo lleve a otra pantalla.**
 - **Panel admin · tanda 3 (2026-12-10): menú, pantallas juntas y buscador.** (1) Menú en 5 secciones: **Hoy** (Dashboard, Chats, Pedidos,
   Caja diaria) · **Ventas y plata** (Vendedores, Historial de ventas, Cobranzas, Clientes, Reportes, Períodos) · **Stock y compras** (Stock y
   precios, Ayudante de compras, Pedidos en viaje, Historial de stock, Reclamos, Depósito Marcela + las dos de Marcela) · **Tienda online**
@@ -828,6 +821,47 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (Ctrl K, `_gsBuscar`) también encuentra **pantallas** (`_gsPantallas`: nombre del menú + `PAGE_TITLES` + palabras de `_GS_ALIAS`, ej.
   "movimientos", "andreani", "navidad") → `_gsIrPantalla`. (4) "Para hacer hoy" suma clientes con deuda vencida (`_cbzSetBadge`) y productos
   que se venden sin stock (`_bcSetMenuBadge`, el conteo del Ayudante de compras). Cobranzas ya tenía la deuda por antigüedad (tramos).
+- **Dashboard simple (2026-12-11, pedido de Ger: "quiero un dashboard más simple").** Orden: tira de arriba (Dinero / Stock de
+  perfumes / Ventas / Ganancias x10 · x3 · Lista) → Rendiciones y Gastos para aprobar → **Pedidos en viaje con las guías** (Ger: "eso me
+  servía") → indicadores sueltos → Más vendidos · Marcas · Tramo de precio → Acciones rápidas. **Borrado por pedido de Ger, no
+  reponer:** la tira "Vendido hoy / Esta semana / Este mes / Pedidos web / CC vencida", "Ventas últimos 30 días" + Canal + Por
+  vendedor, Salud del stock + Se agotan pronto + Campaña vigente + Clientes, Resumen vendedores + Período activo, "Esta semana vs
+  anterior". `_dashV2Render` dibuja solo los tres recuadros que quedaron y `_dashV2Load` ya no pide lo que no se muestra.
+- **Tramos de precio con UN solo nombre (2026-12-11, Ger: "si es lo mismo precio lista o precio x1, que se llame precio lista").**
+  Son tres: **x10**, **x3** y **Lista**. En `ventas.segmento` conviven por historia `pm` / `x10` / `mayorista`, `pe` / `x3` /
+  `mediano` y `pi` / `x1` / `minorista` / `Precio lista` / `Precio unico` (este último lo escribe el catálogo web cuando el tramo es
+  lista). En `belle.html`: `_segCanon(seg, comboId)` → `x10` | `x3` | `lista` | `decan` | `combo` | `oferta` | `financiacion` |
+  `bonificado` | `especial`, y `_segNombre(k)` para mostrarlo (`_SEG_NOMBRES`, `_SEG_ORDEN`). **Toda pantalla que agrupe o muestre el
+  tramo pasa por ahí; nunca comparar el texto crudo.** Los paneles ahora escriben `pm` / `pe` / `pi` (ya no `x1` ni `x10`).
+  **Pendiente de aplicar en la base** (`docs/sql/2026-12-11-segmentos-unificados.sql`: función `_segmento_canon`, respaldo
+  `_segmentos_antes_20261211`, corrige ~1.529 ventas viejas y deja un trigger que normaliza lo que entre): el pedido de confirmación
+  de Supabase no tuvo respuesta; aplicarlo cuando Ger diga.
+- **Caja diaria · gasto aprobado al otro día (2026-12-11).** Caso real: caja de David del 10/12 con diferencia de −$1.353.325 porque
+  dos gastos (envío $253.000 + capital socios $1.100.000) se cargaron el 10 a la noche y Ger los aprobó el 11: la plata ya había
+  salido, pero el sistema todavía no la descontaba (solo cuentan los gastos aprobados). Lo cerrado sigue inmutable; lo que se agregó:
+  (1) **Mi caja** (`ventas.html`) descuenta de "tenés que tener" los gastos que esperan aprobación y lo dice; (2) el panel
+  (`js/caja-admin.js`) muestra "Gastos esperando tu aprobación" en el día abierto y, en un día cerrado con diferencia, **la explica
+  sola** ("Diferencia explicada": gastos de ese día aprobados después) o deja **marcarla como revisada** con una nota
+  (`cajaRevAbrir` / `cajaRevGuardar`). Todo sale de la base: `caja_explicaciones(vendedor, desde, hasta)`, `caja_revisar(vendedor,
+  fecha, nota)` (solo admin, tabla `caja_revisiones`), `_caja_gastos_pendientes` y el `caja_contar` nuevo (esperado = sistema −
+  gastos pendientes). **Pendiente de aplicar** (`docs/sql/2026-12-11-caja-gastos-pendientes-y-revision.sql`, mismo motivo que arriba);
+  sin eso los paneles se ven como antes (preguntan y, si la función no existe, no muestran nada nuevo).
+- **Cobro por productos con seña previa (2026-12-11, error encontrado y arreglado).** `ventas.html › _mgConfirmarCobro` (Gestionar →
+  "Cobrar seleccionados"): si el pedido tenía plata a cuenta sin productos marcados, creaba ventas por el total pero **no anotaba el
+  pago** de lo que faltaba y dejaba el cobrado por encima del total. Ahora, con plata a cuenta, exige cobrar todos los productos que
+  quedan, avisa cuánto falta y lo cobra por `_ccCobroLote` (pago + aplicación + ventas en una llamada). Caso que lo destapó:
+  **ORD-178452** (pedido 1830, cliente 298, total $325.900, $140.000 a cuenta desde el 2/12): el 11/12 quedó cobrado $465.900 y sin
+  el pago de $185.900 → el saldo de David no coincide con su caja por ese monto. Arreglo de datos preparado, **sin aplicar**
+  (`docs/sql/2026-12-11-ord-178452-pago-faltante.sql`): falta que Ger confirme cuánto cobró David ese día.
+- **Ayudante de compras en archivo aparte y más rápido (2026-12-11).** Todo el Ayudante (~410 KB) vive en **`js/adm-compras.js`**
+  (se carga con `defer`, antes de que el panel inicie sesión; `belle.html` bajó a 3,2 MB). Es el mismo código movido. Velocidad: el
+  macheo de cada renglón contra el catálogo repetía las mismas cuentas miles de veces; ahora se recuerdan (`_bcNM`,
+  `_bcMarcaConocida`, `_bcModProv` / `_bcModCat`, `_bcCatInfo` = ficha de macheo de cada producto, `_bcWordsCercanas` con
+  `_bcLevHasta`). **Son memorias de cuentas puras: no cambian ningún resultado.** Medido con 3 listas (1.720 renglones) y 700
+  productos: cargar una lista 1,7 s → 0,3 s; macheo completo 3,3 s → 0,4 s. **Cómo se prueba cualquier cambio del macheo:**
+  `scratchpad/aud/bceq.js <carpeta> <salida.json>` vuelca el producto macheado de CADA renglón y el texto de cada vista; el archivo
+  tiene que salir idéntico (`cmp`) al de la versión anterior (`git archive <commit> belle.html js | tar -x -C <carpeta>`). El banco usa
+  `mockg.js` (catálogo y listas inventadas). Si se toca `_bcModelo`, `_bcNM` o la ficha del producto, ojo con las memorias.
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
