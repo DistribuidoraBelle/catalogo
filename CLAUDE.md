@@ -948,6 +948,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   → dejarlas como las otras tres apagadas (responden 410). Pendiente también, del lado de Ger: verificación en dos pasos en GitHub,
   Supabase y el mail; restringir la clave de Google Maps por dominio; borrar los dispositivos de admin que ya no usa (hay 12).
   En el repo no hay claves privadas (solo la pública de Supabase y la de Maps, que son públicas por diseño).
+- **Lo que Ger pidió sumar (2026-12-12) y cómo va:** (1) **Crédito según el puntaje — hecho en el panel de ventas**
+  (`ventas.html › _scoreCreditoP`, envuelve `confirmarReservarPed` y `_vcContinuarPedido` al cargar la página): antes de dejar un
+  pedido SIN COBRAR, puntaje 4 o 5 = no se puede (cartel y corta), 3 = aviso y decide el vendedor (al "Nuevo" solo se le recuerda
+  cobrar al entregar), 1 y 2 = sigue de largo; cobrar al toque no pasa por ahí. Es un control del panel, no de la base (falta
+  decidir con Ger qué es "más margen" para los 1: hoy no hay tope de crédito salvo `limite_credito` en clientes con cuenta
+  corriente). (2) Cobranza automática por WhatsApp: **por ahora NO**. (3) **Clientes dormidos: YA EXISTÍA** en el panel de ventas
+  (Mis clientes → "😴 Dormidos" y "🧊 Enfriados"; en la app, botón Dormidos; bloque `CLIENTES DORMIDOS`, funciones `_cd*`: mira el
+  ritmo de cada cliente, WhatsApp con mensaje armado, marca de contactado, agenda y campaña). Se le cambió el mensaje al pedido de
+  Ger: perfumes nuevos + link al catálogo + "estoy a disposición" (`_cdMensaje`). (4) **Incobrables en Reportes (renglón en
+  rentabilidad, a costo, con estadísticas): PENDIENTE.** (5) **Pestaña "Flujo proyectado" en Reportes: PENDIENTE** — solo lo que va
+  a ENTRAR por cobranzas (Ger: los pedidos en viaje ya están pagos, no van como salida). (6) **Pestaña "Rotación de stock" en
+  Ofertas y campañas: PENDIENTE** — las condiciones para armar campañas que muevan lo que no rota (generalizar lo de Navidad:
+  `navidad_plan` / `_navidad_candidatos` / `navidad_rotar`).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
