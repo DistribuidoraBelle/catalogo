@@ -924,8 +924,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   paso, estable desde el 5/12); (4) `supabase-js` se baja de un servidor externo y frena la carga; (5) en la base, dos tablas con
   aire (`cron.job_run_details` 67 MB con 25.000 renglones, `net._http_response` 26 MB con 4) → `vacuum full`.
   El agujero de la ficha del cliente quedó dentro del cambio de seguridad de abajo.
-- **Seguridad "al máximo" (2026-12-12, pedido de Ger). BASE: ARMADA Y SIN APLICAR** (`docs/sql/2026-12-12-seguridad-endurecer.sql`;
-  la prueba en seco se quedó esperando la confirmación de Supabase: **correrla y recién después aplicar**). Lo que se encontró:
+- **Seguridad "al máximo" (2026-12-12, pedido de Ger). BASE: APLICADA el 2026-12-11** (`docs/sql/2026-12-12-seguridad-endurecer.sql`),
+  después de probarla en seco como anónimo, cliente, vendedor y admin (el cliente no puede cambiarse precio / crédito / bloqueo ni
+  insertar un pedido directo; un pedido "trucho" queda pendiente, sin cobrar y con el envío sumado por la base; negativo y cuenta
+  corriente sin habilitar, rechazados; el anónimo no crea fichas ni toca clientes ajenos y sigue pudiendo leer el catálogo y dejar
+  "avisame cuando haya stock"; el vendedor no escribe datos de pago / llave / ofertas / saldos y sigue leyendo todo y trabajando con
+  pedidos y clientes; el admin escribe todo). **Las tres funciones del servidor abiertas NO se tocaron: Ger pidió que se le explique
+  antes.** Lo que se encontró:
   (1) un cliente —o un anónimo sin cuenta— podía dejar una ficha de cliente con precio mayorista / cuenta corriente / crédito;
   (2) `crear_pedido_web` insertaba CUALQUIER columna que mandara el navegador (se podía crear un pedido ya "cobrado") y aceptaba
   renglones negativos; el cliente además podía insertar directo en `pedidos_catalogo`; (3) un vendedor podía cambiar los datos de pago
@@ -933,7 +938,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   propios saldos; (4) anónimos con permiso de escritura en casi todas las tablas (lo frenaban solo las políticas) y pudiendo colgarle
   direcciones a un cliente ajeno; (5) el panel casi no escapa el texto del cliente al dibujarlo (53 usos de `esc(` en 3 MB): la defensa
   va en la base (`_trg_texto_limpio`: sin `< > " ' \` y con tope de tamaño en todo lo que escribe alguien de afuera). No había ni una
-  fila con HTML metido: nadie lo estaba usando. **Reglas nuevas cuando esté aplicado:** del navegador `crear_pedido_web` solo acepta
+  fila con HTML metido: nadie lo estaba usando. **Reglas nuevas (ya rigen):** del navegador `crear_pedido_web` solo acepta
   los 15 campos que manda el catálogo (si el catálogo suma uno, sumarlo a la lista de la función); las tablas de la lista de "solo
   admin" las leen todos los del equipo pero las escribe solo el admin (los paneles de ventas y de Marcela nunca las escribían);
   **toda tabla nueva nace sin permisos de escritura para anónimos** (si un anónimo tiene que insertar: `grant insert … to anon` + política).

@@ -12,7 +12,7 @@
 --      Los vendedores siguen leyendo todo eso; sus paneles nunca lo escribían.
 --   6) Permisos sobrantes: anónimos sin permiso de escritura salvo "avisame cuando haya stock" y el registro de actividad;
 --      nadie de afuera con TRUNCATE / REFERENCES / TRIGGER. Vale también para las tablas que se creen de acá en más.
--- Re-ejecutable. Probado en seco (DO … raise exception) como anónimo, cliente, vendedor y admin antes de aplicar.
+-- Re-ejecutable. Probado en seco (DO … raise exception) como anónimo, cliente, vendedor y admin. APLICADO el 2026-12-11.
 
 -- ── 1) candado de la ficha del cliente ─────────────────────────────────────────────────────────────────
 create or replace function public._trg_clientes_candado() returns trigger
