@@ -961,9 +961,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   corriente). (2) Cobranza automática por WhatsApp: **por ahora NO**. (3) **Clientes dormidos: YA EXISTÍA** en el panel de ventas
   (Mis clientes → "😴 Dormidos" y "🧊 Enfriados"; en la app, botón Dormidos; bloque `CLIENTES DORMIDOS`, funciones `_cd*`: mira el
   ritmo de cada cliente, WhatsApp con mensaje armado, marca de contactado, agenda y campaña). Se le cambió el mensaje al pedido de
-  Ger: perfumes nuevos + link al catálogo + "estoy a disposición" (`_cdMensaje`). (4) **Incobrables en Reportes (renglón en
-  rentabilidad, a costo, con estadísticas): PENDIENTE.** (5) **Pestaña "Flujo proyectado" en Reportes: PENDIENTE** — solo lo que va
-  a ENTRAR por cobranzas (Ger: los pedidos en viaje ya están pagos, no van como salida). (6) **Pestaña "Rotación de stock" en
+  Ger: perfumes nuevos + link al catálogo + "estoy a disposición" (`_cdMensaje`). (4) **Incobrables en Reportes — HECHO** (Rentabilidad): debajo de "= Ganancia NETA" van
+  "(−) Incobrables … a costo" y "= Resultado después de incobrables" (la neta de siempre NO cambia, así coincide con Resumen y
+  Financiero) + un bloque con lo del período y el acumulado, dejado de cobrar, % sobre lo cobrado y la lista. Ganchos en
+  `_repCargarRentabilidad` (consulta `incobrables`, `inc`), cuentas y dibujo en `js/adm-incobrables.js` (`_repIncobrables` /
+  `_repIncobrablesHTML`; costo = `costoUnit` de `_repCostoFactory` sobre los productos del pedido, en proporción a lo no pagado).
+  (5) **Pestaña "💵 Flujo proyectado" en Reportes — HECHA** (`js/reportes-flujo.js`, `_repCargarFlujo`): solo lo que va a ENTRAR
+  (Ger: los pedidos en viaje ya están pagos). **No hace su cuenta de la deuda: llama a `_cbzCargar()` y usa `window._cbz.items`**
+  (misma plata que Cobranzas; un pedido sin fecha se espera a los 15 días; si el cliente prometió fecha, manda la promesa).
+  Atrasado + esta semana + 5 semanas + "más adelante", detalle al tocar cada semana, quién lo cobra, y un "estimado realista" según
+  el puntaje (1 y 2 entero, 3 al 80 %, 4 al 30 %, 5 nada: es un supuesto, está aclarado en pantalla). El selector de período no
+  aplica. **Banco de pruebas del admin:** ahora que supabase-js es local, los guiones con base de mentira tienen que cortar
+  `**/js/vendor/supabase-*` (si no, la página vuelve a la pantalla de ingreso) — `scratchpad/aud/flujo.js` y `rent.js`.
+  (6) **Pestaña "Rotación de stock" en
   Ofertas y campañas: PENDIENTE** — las condiciones para armar campañas que muevan lo que no rota (generalizar lo de Navidad:
   `navidad_plan` / `_navidad_candidatos` / `navidad_rotar`).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**

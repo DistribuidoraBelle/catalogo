@@ -224,3 +224,82 @@
     else if(_n>600) clearInterval(_iv);
   }, 1000);
 })();
+
+
+// ══════════════════════════════════════════════════════════════════════════════════════════════════
+// 🚫 INCOBRABLES EN REPORTES › RENTABILIDAD (2026-12-12, pedido de Ger: "un renglón en la rentabilidad, a costo, con
+// estadísticas"). No cambia la ganancia neta de siempre: va en un renglón aparte, debajo, con su resultado.
+// El costo sale de la misma cuenta que usa Reportes (costoUnit de _repCostoFactory). Si el cliente había pagado una
+// parte, se pierde solo la parte que no pagó (en proporción).
+// ══════════════════════════════════════════════════════════════════════════════════════════════════
+function _repIncCostoItems(items, costoUnit){
+  var c = 0, arr = items;
+  try{ if(typeof arr === 'string') arr = JSON.parse(arr); if(typeof arr === 'string') arr = JSON.parse(arr); }catch(e){ arr = []; }
+  if(!Array.isArray(arr)) return 0;
+  arr.forEach(function(it){
+    if(!it) return;
+    var q = (parseInt(it.qty,10) || parseInt(it.cantidad,10) || 1) * (it.isDecan ? 1 : (parseInt(it.cajaCant,10) || 1));
+    var esCombo = !!(it.isCombo || it.combo_id || it.comboId);
+    var v = { producto_id: it.producto_id, producto_nombre: it.nombre || it.producto_nombre || '',
+              segmento: it.isDecan ? 'decan' : (esCombo ? 'combo' : ''), combo_id: it.combo_id || it.comboId || null };
+    try{ c += (costoUnit(v) || 0) * q; }catch(e){}
+  });
+  return c;
+}
+function _repIncobrables(lista, rango, costoUnit){
+  var d = (rango && rango.desde) ? rango.desde.getTime() : -Infinity, hh = (rango && rango.hasta) ? rango.hasta.getTime() : Infinity;
+  var o = { n:0, monto:0, costo:0, filas:[], nTot:0, montoTot:0, costoTot:0, clientes:{}, sinCosto:0 };
+  (lista || []).forEach(function(x){
+    var total = parseFloat(x.total) || 0, monto = parseFloat(x.monto) || 0;
+    var cItems = costoUnit ? _repIncCostoItems(x.items, costoUnit) : 0;
+    var parte = total > 0 ? Math.min(1, Math.max(0, monto / total)) : 1;
+    var costo = cItems * parte;
+    if(!(cItems > 0)) o.sinCosto++;
+    o.nTot++; o.montoTot += monto; o.costoTot += costo;
+    var t = new Date(x.created_at).getTime();
+    var enPer = (t >= d && t < hh);
+    if(enPer){ o.n++; o.monto += monto; o.costo += costo; }
+    var k = x.cliente_id != null ? x.cliente_id : (x.cliente_nombre || '?');
+    if(!o.clientes[k]) o.clientes[k] = { nombre: x.cliente_nombre || ('Cliente #' + k), n:0, monto:0 };
+    o.clientes[k].n++; o.clientes[k].monto += monto;
+    o.filas.push({ nro: x.nro_orden || ('#' + x.pedido_id), cliente: x.cliente_nombre || '—', fecha: x.created_at, monto: monto, costo: costo, motivo: x.motivo || '', enPer: enPer });
+  });
+  return o;
+}
+function _repIncobrablesHTML(inc, m){
+  if(!inc || !inc.nTot) return '';
+  var e = (typeof esc === 'function') ? esc : function(t){ return String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  var fact = (m && m.fact) || 0;
+  var pct = fact > 0 ? (inc.monto / fact * 100) : 0;
+  function caja(tit, val, sub, rojo){
+    return "<div style='flex:1;min-width:150px;background:var(--sur2);border:1px solid var(--bd);border-radius:9px;padding:.6rem .75rem'>"+
+      "<div style='font-size:.62rem;color:var(--tx3);text-transform:uppercase;font-weight:700;letter-spacing:.04em'>"+tit+"</div>"+
+      "<div style='font-size:1.05rem;font-weight:800;color:"+(rojo?"var(--red)":"var(--tx)")+";line-height:1.25'>"+val+"</div>"+
+      (sub ? "<div style='font-size:.66rem;color:var(--tx3)'>"+sub+"</div>" : "")+"</div>";
+  }
+  var h = "<div style='background:var(--sur);border:1px solid var(--bd);border-radius:10px;padding:1rem;margin-bottom:1rem'>";
+  h += "<div style='font-size:.85rem;font-weight:700;margin-bottom:.2rem'>🚫 Incobrables</div>";
+  h += "<div style='font-size:.7rem;color:var(--tx3);margin-bottom:.7rem'>Mercadería que se llevó un cliente y no se pudo cobrar. La pérdida real es el <b>costo</b> de esa mercadería; lo que se dejó de cobrar es el precio al que se había vendido.</div>";
+  h += "<div style='display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.8rem'>";
+  h += caja("En este período", inc.n ? fmt(inc.costo) : "$0", inc.n ? (inc.n+" pedido"+(inc.n===1?"":"s")+" · a costo") : "ninguno", inc.n > 0);
+  h += caja("Dejado de cobrar (período)", fmt(inc.monto), fact > 0 && inc.n ? (pct.toFixed(1).replace('.',',')+" % de lo cobrado") : "", inc.n > 0);
+  h += caja("Acumulado histórico", fmt(inc.costoTot), inc.nTot+" pedido"+(inc.nTot===1?"":"s")+" · a costo", true);
+  h += caja("Dejado de cobrar (histórico)", fmt(inc.montoTot), Object.keys(inc.clientes).length+" cliente"+(Object.keys(inc.clientes).length===1?"":"s"), true);
+  h += "</div>";
+  h += "<div style='overflow-x:auto'><table style='width:100%;font-size:.76rem;border-collapse:collapse'>";
+  h += "<thead><tr style='border-bottom:1px solid var(--bd);text-align:left;color:var(--tx3);font-size:.66rem;text-transform:uppercase'>";
+  h += "<th style='padding:.45rem'>Fecha</th><th>Pedido</th><th>Cliente</th><th style='text-align:right'>No cobrado</th><th style='text-align:right'>Costo perdido</th><th style='padding-left:.7rem'>Motivo</th></tr></thead><tbody>";
+  inc.filas.slice(0, 30).forEach(function(f){
+    var fe = ''; try{ fe = new Date(f.fecha).toLocaleDateString('es-AR', {day:'2-digit', month:'2-digit', year:'2-digit'}); }catch(_e){}
+    h += "<tr style='border-bottom:1px solid var(--bd)"+(f.enPer?"":";opacity:.62")+"'>";
+    h += "<td style='padding:.45rem;white-space:nowrap'>"+fe+"</td><td style='white-space:nowrap'>"+e(f.nro)+"</td><td>"+e(f.cliente)+"</td>";
+    h += "<td style='text-align:right;font-weight:600'>"+fmt(f.monto)+"</td><td style='text-align:right;font-weight:700;color:var(--red)'>"+(f.costo>0?fmt(f.costo):"—")+"</td>";
+    h += "<td style='padding-left:.7rem;color:var(--tx3);max-width:320px'>"+e(f.motivo)+"</td></tr>";
+  });
+  h += "</tbody></table></div>";
+  if(inc.filas.length > 30) h += "<div style='font-size:.68rem;color:var(--tx3);margin-top:.4rem'>Se muestran los últimos 30 de "+inc.filas.length+".</div>";
+  if(inc.sinCosto > 0) h += "<div style='font-size:.68rem;color:var(--tx3);margin-top:.4rem'>⚠️ "+inc.sinCosto+" sin costo cargado en alguno de sus productos: la pérdida real es un poco mayor.</div>";
+  h += "<div style='font-size:.68rem;color:var(--tx3);margin-top:.5rem'>Los que no son de este período van atenuados. La lista completa está en Cobranzas → 🚫 Incobrables.</div>";
+  h += "</div>";
+  return h;
+}
