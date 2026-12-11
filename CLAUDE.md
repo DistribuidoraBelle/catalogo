@@ -846,6 +846,8 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   fecha, nota)` (solo admin, tabla `caja_revisiones`), `_caja_gastos_pendientes` y el `caja_contar` nuevo (esperado = sistema −
   gastos pendientes). **Aplicado el 2026-12-11** (`docs/sql/2026-12-11-caja-gastos-pendientes-y-revision.sql`); verificado:
   `caja_explicaciones(1)` da el 10/12 como explicado (gastos aprobados después $1.353.000, resto −$325).
+  La tarjeta **"Tu día"** de la app del vendedor (`_appTuDia`) muestra el mismo número que Mi caja: descuenta los gastos por aprobar
+  y lo dice debajo ("− $3.400 por aprobar"); con saldo a favor o si la función no contesta, queda el número del sistema.
 - **Cobro por productos con seña previa (2026-12-11, error encontrado y arreglado).** `ventas.html › _mgConfirmarCobro` (Gestionar →
   "Cobrar seleccionados"): si el pedido tenía plata a cuenta sin productos marcados, creaba ventas por el total pero **no anotaba el
   pago** de lo que faltaba y dejaba el cobrado por encima del total. Ahora, con plata a cuenta, exige cobrar todos los productos que
