@@ -852,8 +852,11 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   quedan, avisa cuánto falta y lo cobra por `_ccCobroLote` (pago + aplicación + ventas en una llamada). Caso que lo destapó:
   **ORD-178452** (pedido 1830, cliente 298, total $325.900, $140.000 a cuenta desde el 2/12): el 11/12 quedó cobrado $465.900 y sin
   el pago de $185.900 → el saldo de David no coincide con su caja por ese monto. Arreglo de datos preparado, **sin aplicar**
-  (`docs/sql/2026-12-11-ord-178452-pago-faltante.sql`): David dice que cobró "el pedido completo, $325.900", pero el 2/12 él mismo
-  había cargado $140.000 en efectivo de ese pedido; falta saber si el cliente le dio hoy $325.900 o los $185.900 que faltaban.
+  (`docs/sql/2026-12-11-ord-178452-pago-faltante.sql`). David confirmó que el 11/12 el cliente le dio **$325.900 en efectivo** (el
+  pedido entero). Corrección armada y probada en seco (saldo $317.225 = control, coincide): se anota el pago de $325.900 del 11/12
+  sobre ese pedido y los $140.000 del 2/12 pasan a cuenta del pedido reservado más viejo del cliente, **ORD-371559** (1890, $205.000,
+  queda con cobro parcial). **Mirar en la base si quedó aplicada** (`select public._saldo_vendedor_calc(1)` → `coincide`) antes de
+  volver a correrla: el archivo no se puede ejecutar dos veces (tiene sus propias guardas).
 - **Ayudante de compras en archivo aparte y más rápido (2026-12-11).** Todo el Ayudante (~410 KB) vive en **`js/adm-compras.js`**
   (se carga con `defer`, antes de que el panel inicie sesión; `belle.html` bajó a 3,2 MB). Es el mismo código movido. Velocidad: el
   macheo de cada renglón contra el catálogo repetía las mismas cuentas miles de veces; ahora se recuerdan (`_bcNM`,
