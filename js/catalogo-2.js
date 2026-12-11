@@ -393,7 +393,27 @@ function _catAutocrearClienteDesdeOAuth(user){
 }
 
 // Pasos finales después de tener _catCliente cargado (existía o se acaba de crear)
+// 2026-12-12 · cuenta suspendida: la base dice si esta cuenta ya no puede usarse (mi_acceso). Si es así se cierra la sesión
+// y se avisa con un mensaje neutro. (Además la base no deja iniciar sesión ni cargarle pedidos: esto es solo para quien
+// tenía la sesión abierta.) Si la función no existe o no contesta, no pasa nada.
+function _catChequearAcceso(){
+  try{
+    if(!_catSession || typeof apiPost!=='function') return;
+    apiPost('rpc/mi_acceso',{}).then(function(r){
+      if(Array.isArray(r)) r=r[0];
+      if(!r || r.anulado!==true) return;
+      var fin=function(){
+        _catCliente=null; _catSession=null; _catFavs=[]; _catNotifs=[]; _catNotifLoaded=false; _catDrawerView="login";
+        try{ cart={}; cstate={}; decanState={}; if(typeof saveCart==='function') saveCart(); if(typeof updateCartCount==='function') updateCartCount(); }catch(e){}
+        try{ if(typeof _catRenderBell==='function') _catRenderBell(); if(typeof catActualizarBoton==='function') catActualizarBoton(); if(typeof _slRefrescar==='function') _slRefrescar(); }catch(e){}
+        _catToast("Tu cuenta está suspendida. Comunicate con Distribuidora Belle.","terr",9000);
+      };
+      if(_sbAuth) _sbAuth.auth.signOut().then(fin, fin); else fin();
+    }).catch(function(){});
+  }catch(e){}
+}
 function _catFinalizarCargaCliente(){
+  _catChequearAcceso();
   if(typeof catActualizarBoton === 'function') catActualizarBoton();
   // precios de Internacionales: si ya se dibujaron como para alguien sin sesión, se redibujan con los x3 / x10
   if(window._slVisto && typeof _slRefrescar === 'function'){ window._slVisto=false; _slRefrescar(); }
@@ -718,6 +738,7 @@ function catLogin(){
       var msg = res.error.message || "Error al iniciar sesión";
       if(/invalid login credentials/i.test(msg)) msg = "Email o contraseña incorrectos";
       else if(/email not confirmed/i.test(msg)) msg = "Confirmá tu email primero (revisá tu bandeja de entrada)";
+      else if(/banned/i.test(msg)) msg = "Tu cuenta está suspendida. Comunicate con Distribuidora Belle.";
       _catToast(msg, "terr");
       return;
     }

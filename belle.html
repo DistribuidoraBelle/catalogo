@@ -1990,6 +1990,7 @@ html[data-theme="light"] #hdVentasContainer>div{background:linear-gradient(180de
 <link rel="stylesheet" href="belle-chat.css">
 <script src="belle-chat.js"></script>
 <script src="js/caja-admin.js?v=26121101" defer></script>
+<script src="js/adm-incobrables.js?v=26121201" defer></script>
 <script src="js/adm-compras.js?v=26121102" defer onerror="(function(t){ if(window._admComprasReintento) return; window._admComprasReintento=1; var s=document.createElement('script'); s.src=t.src+'&r=1'; document.head.appendChild(s); })(this)"></script>
 <script src="js/reportes-pro.js?v=26120502" defer></script>
 </head>
@@ -11515,6 +11516,7 @@ function renderPedidos(){
         (estReal!=='cancelado'&&estReal!=='cobrado'?"<button class='ok' onclick='_adminMarcarCobrado("+p.id+")'>✓ Marcar cobrado</button>":'')+
         (estReal==='cobrado'?"<button class='warn' onclick='_adminRevertirCobro("+p.id+")'>↶ Anular cobro</button>":'')+
         (estReal==='cancelado'?"<button class='ok' onclick='_adminReactivarPedido("+p.id+")'>↻ Reactivar</button>":"<button class='bad' onclick='_adminCancelarPedido("+p.id+")'>✗ Cancelar</button>")+
+        ((estReal!=='cancelado'&&estReal!=='cobrado')?"<button class='bad' onclick=\"if(typeof _incobrablePedido==='function')_incobrablePedido("+p.id+")\">🚫 Incobrable (no pagó)</button>":"")+
         "<button class='bad' onclick='_adminEliminarPedido("+p.id+")'>🗑 Eliminar</button>"+
       "</div></span>";
     var _falta=(totMto-cobMto)>0&&estReal!=='cancelado';
@@ -11732,6 +11734,7 @@ function _adminAbrirDetallePedidoUI(p,items,cli,logs,movs,pagos){
   h+="<hr>";
   if(estReal==='cobrado') h+="<button class='warn' onclick='_adminRevertirCobro("+p.id+")'>↶ Anular cobro</button>";
   if(estReal!=='cancelado') h+="<button class='bad' onclick='_adminCancelarPedido("+p.id+")'>✗ Cancelar (devuelve stock)</button>";
+  if(estReal!=='cancelado'&&estReal!=='cobrado') h+="<button class='bad' onclick=\"if(typeof _incobrablePedido==='function')_incobrablePedido("+p.id+")\">🚫 Incobrable (no pagó, no vuelve el stock)</button>";
   h+="<button class='bad' onclick='_adminEliminarPedido("+p.id+")'>🗑 Eliminar definitivo</button>";
   h+="</div></span>";
   h+="<button class='btn btn-g xb' onclick='var _m=document.getElementById(\"_moDetallePed\");if(_m)_m.remove()'>&#x2715;</button>";
@@ -12827,6 +12830,9 @@ function _devolverStockPlan(tx, p, opts){
   opts=opts||{};
   var id=p.id, nroOrden=p.nro_orden||('WEB-'+id), prefijo=opts.prefijo||'Cancelación';
   var devolverStock=opts.devolverStock!==false;
+  // 2026-12-12 · opts.perdida (pedido incobrable): la mercadería la tiene el cliente y NO vuelve. Lo que estaba apartado se da de
+  // baja (o sale del disponible si el pedido nació sin apartar) y lo que ya se había vendido y cobrado no se toca.
+  var perdida=!!opts.perdida, _sinRes=(typeof _pedSinReserva==='function')&&_pedSinReserva(p);
   var _idxCob=_pedParseItemsCobrados(p);
   var estabaCobrado=(p.estado==='cobrado'||p.estado==='cobrado_parcial'||p.confirmado_cobro||(parseFloat(p.cobrado_total)||0)>0);
   var fuera={ estabaCobrado:!!estabaCobrado, nroOrden:nroOrden };
@@ -12845,7 +12851,8 @@ function _devolverStockPlan(tx, p, opts){
           if(!Array.isArray(ci)) return;
           ci.filter(function(c){return c.producto_id;}).forEach(function(c){
             var q=(parseInt(c.cantidad)||1)*qty;
-            var d=_itVendido ? _dV(p.vendedor_id,-q,{stock_actual:+q}) : {stock_actual:+q,reserva:-q};
+            var d=perdida ? (_itVendido ? null : (_sinRes?{stock_actual:-q}:{reserva:-q})) : (_itVendido ? _dV(p.vendedor_id,-q,{stock_actual:+q}) : {stock_actual:+q,reserva:-q});
+            if(!d) return;
             d.pid=parseInt(c.producto_id,10); d.motivo=prefijo+' combo '+nroOrden;
             tx.ajustes.push(d);
           });
@@ -12853,7 +12860,8 @@ function _devolverStockPlan(tx, p, opts){
         return;
       }
       if(!_esProductoNumerico(it.producto_id)) return;
-      var d=_itVendido ? _dV(p.vendedor_id,-qty,{stock_actual:+qty}) : {stock_actual:+qty,reserva:-qty};
+      var d=perdida ? (_itVendido ? null : (_sinRes?{stock_actual:-qty}:{reserva:-qty})) : (_itVendido ? _dV(p.vendedor_id,-qty,{stock_actual:+qty}) : {stock_actual:+qty,reserva:-qty});
+      if(!d) return;
       d.pid=parseInt(it.producto_id,10); d.motivo=prefijo+' pedido '+nroOrden;
       tx.ajustes.push(d);
     });
@@ -16959,6 +16967,7 @@ function _cbzMoraFin(cuota, f){
 
 function _cbzCargar(){
   var cont=document.getElementById("cbzBody"); if(!cont)return;
+  try{ if(typeof _scoreCargar==='function') _scoreCargar().then(function(){ if(window._cbz && document.getElementById('cbzBody')) _cbzRender(); }); }catch(_eS){}
   cont.innerHTML="<div class='loading'><div class='spin'></div>Juntando toda la plata a cobrar...</div>";
   Promise.all([
     apiGetAll("pedidos_catalogo","select=id,nro_orden,cliente_id,cliente_nombre,cliente_tel,telefono,total,total_con_envio,cobrado_total,estado,es_cc,vendedor_id,created_at,cc_fecha_vencimiento&limit=8000").catch(function(){return [];}),
@@ -17154,7 +17163,7 @@ function _cbzRender(){
 
   var h="";
   h+="<div class='cz-hd'><div><div class='t'>💰 Cobranzas</div><div class='s'>Toda la plata que nos deben, junta: pedidos sin cobrar, cuotas de cuenta corriente y cuotas de financiación con su mora. Un pedido que ya tiene cuotas no se cuenta dos veces.</div></div>";
-  h+="<div style='display:flex;gap:.4rem;align-items:center'><button class='btn btn-a' onclick='_cbzExport()' style='font-size:.74rem'>⬇ Exportar Excel</button>";
+  h+="<div style='display:flex;gap:.4rem;align-items:center'><button class='btn btn-g' onclick=\"if(typeof _incobrablesVer==='function')_incobrablesVer()\" style='font-size:.74rem;color:var(--red);border-color:var(--red)'>🚫 Incobrables</button><button class='btn btn-a' onclick='_cbzExport()' style='font-size:.74rem'>⬇ Exportar Excel</button>";
   h+="<span class='pd-mas'><button type='button' class='btn btn-g' onclick='_pedMasToggle(event,this)' style='font-size:.74rem'>⋯ Herramientas</button><div class='pd-mas-menu' onclick='event.stopPropagation()' style='min-width:300px'>";
   h+="<button onclick='_cbzCargar()'>↻ Volver a calcular</button><hr>";
   h+="<div style='padding:.4rem .6rem;font-size:.7rem;color:var(--tx3)'>Un pedido sin fecha de pago vence a los <input type='number' min='0' max='180' value='"+_cbzPlazoDef()+"' onchange='_cbzSetPlazoDef(this.value)' onclick='event.stopPropagation()' style='width:56px;padding:.2rem .4rem;background:var(--sur2);border:1px solid var(--bd);border-radius:6px;color:var(--tx);font-size:.76rem'> días de cargado</div>";
@@ -17227,7 +17236,7 @@ function _cbzRender(){
   lista.forEach(function(g){
     var tr=_CBZ_TRAMOS[_cbzTramo(g.maxAtraso)];
     h+="<tr class='cz-r' style='border-bottom:1px solid var(--bd);font-size:.78rem' onclick='if(!event.target.closest(\"button,a,.pd-mas\"))_cbzFicha(\""+g.key+"\")'>";
-    h+="<td style='padding:.5rem'><div style='font-weight:700;display:flex;align-items:center;gap:.35rem'>"+(g.bloq?"<span title='Cliente bloqueado'>🚫</span>":"")+_admEsc(g.cliente)+"</div>";
+    h+="<td style='padding:.5rem'><div style='font-weight:700;display:flex;align-items:center;gap:.35rem'>"+(g.bloq?"<span title='Cliente bloqueado'>🚫</span>":"")+_admEsc(g.cliente)+((g.cid&&typeof _scoreChip==='function')?_scoreChip(g.cid,true):"")+"</div>";
     h+="<div style='font-size:.66rem;color:var(--tx3)'>"+_admEsc(g.tel||'sin teléfono')+(g.ultCom?(" · último contacto "+new Date(g.ultCom).toLocaleDateString('es-AR')):"")+"</div></td>";
     h+="<td style='padding:.5rem;color:var(--tx3);font-size:.72rem'>"+_admEsc(_cbzVendNombre(g.vend))+"</td>";
     h+="<td style='padding:.5rem;font-size:.7rem'>"+_cbzPromesaChip(g)+"</td>";
@@ -17292,7 +17301,7 @@ function _cbzFicha(key){
   mo.onclick=function(e){ if(e.target===mo)mo.remove(); };
   var h="<div style='background:var(--sur);border:1px solid var(--bd);border-radius:14px;max-width:820px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden' onclick='event.stopPropagation()'>";
   h+="<div style='padding:1rem 1.1rem;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem'>";
-  h+="<div><div style='font-size:1.05rem;font-weight:700'>"+_admEsc(g.cliente)+"</div>";
+  h+="<div><div style='font-size:1.05rem;font-weight:700'>"+_admEsc(g.cliente)+" "+((g.cid&&typeof _scoreChip==='function')?_scoreChip(g.cid):"")+"</div>";
   h+="<div style='font-size:.72rem;color:var(--tx3);margin-top:.15rem'>"+_admEsc(g.tel||'sin teléfono')+" · "+_admEsc(_cbzVendNombre(g.vend))+"</div></div>";
   h+="<button class='btn btn-g' onclick=\"document.getElementById('_cbzModal').remove()\" style='font-size:1rem;padding:.2rem .6rem'>&times;</button>";
   h+="</div>";
@@ -17329,6 +17338,7 @@ function _cbzFicha(key){
     h+="<button class='btn btn-g' onclick='_cbzPlazo(\""+g.key+"\","+_idx+")' style='font-size:.65rem;padding:.22rem .5rem'>📅 "+(it.vence?'Correr fecha':'Poner fecha de pago')+"</button>";
     if(it.mora>0) h+="<button class='btn btn-g' onclick='_cbzSacarMora(\""+g.key+"\","+_idx+")' style='font-size:.65rem;padding:.22rem .5rem'>🕊 Sacar mora</button>";
     h+="<button class='btn btn-g' onclick='_cbzGestion(\""+g.key+"\","+_idx+")' style='font-size:.65rem;padding:.22rem .5rem'>📝 Anotar</button>";
+    if(it.pedidoId && typeof _incobrablePedido==='function') h+="<button class='btn btn-g' onclick='_incobrablePedido("+it.pedidoId+")' title='No se le pudo cobrar: el pedido sale de pedidos y cobranzas y pasa a la lista de incobrables' style='font-size:.65rem;padding:.22rem .5rem;color:var(--red);border-color:var(--red);margin-left:auto'>🚫 Incobrable</button>";
     h+="</div>";
     h+="</div>";
   });
@@ -23391,7 +23401,7 @@ function renderClientes(clientes){
           "<hr><button class='bad' onclick='_eliminarClienteAdmin("+c.id+")'>🗑 Eliminar cliente</button>"+
         "</div></span>";
       html+="<div class='cl-row"+(c.precio_mayorista?' vip':'')+"' style='--ec:"+estColor[est]+"' onclick='if(!event.target.closest(\"button,a,.pd-mas\"))verClienteFicha("+c.id+")'>"+
-        "<div class='cl-c cl-nom'><b>"+_admEsc(nombre)+" <span style='font-size:.62rem;font-weight:500;color:var(--tx3)'>#"+c.id+"</span></b><div class='cl-tags'>"+(c.cuenta_corriente_habilitada?"<i class='cc'>💳 CC</i>":"")+(c.precio_mayorista?"<i class='vip'>⭐ VIP</i>":"")+(c.bloqueado?"<i class='bloq'>🚫 Bloqueado</i>":"")+(alta?"<i>alta "+alta+"</i>":"")+"</div></div>"+
+        "<div class='cl-c cl-nom'><b>"+_admEsc(nombre)+" <span style='font-size:.62rem;font-weight:500;color:var(--tx3)'>#"+c.id+"</span></b><div class='cl-tags'>"+((typeof _scoreChip==='function')?_scoreChip(c.id):"")+(c.cuenta_corriente_habilitada?"<i class='cc'>💳 CC</i>":"")+(c.precio_mayorista?"<i class='vip'>⭐ VIP</i>":"")+(c.bloqueado?"<i class='bloq'>🚫 Bloqueado</i>":"")+(alta?"<i>alta "+alta+"</i>":"")+"</div></div>"+
         "<div class='cl-c cl-tel'>"+(tel?"<b><a href='https://wa.me/549"+tel.replace(/\D/g,"")+"' target='_blank' onclick='event.stopPropagation()'>📱 "+_admEsc(tel)+"</a></b>":"<b style='color:var(--tx3);font-weight:500'>sin teléfono</b>")+(c.email?"<small>✉️ "+_admEsc(c.email)+"</small>":"")+"</div>"+
         "<div class='cl-c cl-vend'><b style='color:"+(c.vendedor_asignado_id?'var(--tx)':'var(--yel)')+"'>👤 "+_admEsc(vendNom)+"</b></div>"+
         "<div class='cl-c cl-ult'><b>"+ultima+"</b>"+(hace!==null?"<small>"+(hace===0?'hoy':'hace '+hace+' d')+"</small>":"<small>nunca compró</small>")+"</div>"+
