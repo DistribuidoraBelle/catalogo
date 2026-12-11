@@ -8758,6 +8758,34 @@ function _mgConfirmarCobro(){
   seleccionados=seleccionados.filter(function(s){ return _yaCob.indexOf(s.idx)<0; });
   if(!seleccionados.length){toast('Seleccioná al menos un producto (los ✓ ya están cobrados)','twarn');return;}
 
+  // 🐛 FIX 2026-12-11 (ORD-178452): si el pedido ya tiene plata "a cuenta" (pagos por monto, no atados a productos), cobrar por
+  // producto sumaba el pedido ENTERO otra vez (quedó cobrado $465.900 sobre $325.900) y la plata nueva no quedaba anotada como
+  // pago → la caja diaria daba de menos. Ahora se cobra SOLO lo que falta, como pago (la misma cuenta que el cobro por monto).
+  var _sumYa=0; _yaCob.forEach(function(ix){ var t=items[ix]; if(t) _sumYa+=(parseFloat(t.total)||((parseFloat(t.precio)||0)*(parseInt(t.qty)||1))); });
+  var _aCuenta=Math.max(0, cobradoYa-_sumYa);
+  if(_aCuenta>0.5){
+    var _falta=Math.max(0, totalPed-cobradoYa);
+    var _todos=document.querySelectorAll('._mgCb:not(:disabled)').length===seleccionados.length;
+    if(_falta<1){ toast('Este pedido ya tiene pagado todo ('+fmt(cobradoYa)+'). Avisale a Ger para cerrarlo.','twarn',6000); return; }
+    if(!_todos){ toast('Este pedido ya tiene '+fmt(_aCuenta)+' pagados a cuenta. Para terminar de cobrarlo seleccioná todos los productos: se cobra solo lo que falta ('+fmt(_falta)+').','twarn',8000); return; }
+    return new Promise(function(resolve){
+      bellConfirm('Este pedido ya tiene '+fmt(cobradoYa)+' pagados a cuenta.\n\nSe cobra lo que falta: '+fmt(_falta)+' ('+forma+') y el pedido queda saldado.', function(){
+        var _nro=rec.nro_orden||('#'+id);
+        resolve(_ccCobroLote({ pedidoId:id, clienteId:rec.cliente_id||null, monto:_falta, forma:forma, idxs:null, totalPed:totalPed, cobradoHasta:cobradoYa, sufijoLog:'',
+          nota:function(){ return 'Cobro final pedido '+_nro; } }).then(function(R){
+          toastInfo({titulo:'💵 Cobro registrado — '+_nro, lineas:['Monto: '+fmt(_falta)+' ('+forma+')','Ya había a cuenta: '+fmt(cobradoYa),'✅ Pedido saldado']}, "tok");
+          _logAct('cobro_gestion', { pedido_id:id, nro_orden:_nro, monto:_falta, es_saldado:true, forma_pago:forma, cobrado_total_antes:cobradoYa, cobrado_total_despues:(R&&R.nuevoCobrado)||totalPed,
+            total_pedido:totalPed, cliente_id:rec.cliente_id||null, es_cc:!!rec.es_cc, items_seleccionados:seleccionados.length, atomico:true, con_a_cuenta:true });
+          var _moG=document.getElementById('_moGestionar'); if(_moG) _moG.remove();
+          loadPedidosWeb(); loadDineroData(); renderCat();
+        }).catch(function(e){
+          toast('No se guardó nada del cobro: '+(_txMsg(e)||'probá de nuevo'),'terr',7000);
+          _logAct('cobro_gestion', { pedido_id:id, nro_orden:_nro, monto:_falta, con_a_cuenta:true }, { exito:false, error_msg:e&&e.message||String(e) });
+        }));
+      }, function(){ resolve(); });
+    });
+  }
+
   var tx=_txNuevo(id);
   var montoCobrar=seleccionados.reduce(function(s,x){return s+x.total;},0);
   var idxs=seleccionados.map(function(x){return x.idx;});
@@ -27463,11 +27491,12 @@ function pintar(){
   var D=S.d||{};
   if(D.sin_caja){ el.innerHTML="<div class='mc'><div class='mc-card'><div class='mc-h'>Todavía no tenés caja diaria</div><p class='mc-p' style='margin:0'>La caja diaria está activa solo para quienes cobran. Si te corresponde, avisale a Ger.</p></div></div>"; return; }
   var sis=num(D.cierra), fav=sis<0, tol=num(D.tolerancia)||1000, conteos=D.conteos||[], ult=conteos[0]||null;
+  var pend=fav?0:pendGastos(), enMano=Math.max(0,sis-pend);
   var h="<div class='mc'>";
   // ── cuánto tiene que tener ──
   h+="<div class='mc-card'><div class='mc-k'>"+(fav?"El negocio te debe":"Hoy tenés que tener")+" · "+esc(fechaLarga(D.hoy))+"</div>"+
-     "<div class='mc-big"+(fav?" fav":"")+"'>"+plata(Math.abs(sis))+"</div>"+
-     "<div class='mc-sub'>"+(fav?"Pusiste plata tuya: el saldo está a tu favor. De la plata del negocio no tenés que tener nada.":"Efectivo en mano + lo que te transfirieron a tu cuenta.")+"</div>";
+     "<div class='mc-big"+(fav?" fav":"")+"'>"+plata(fav?Math.abs(sis):enMano)+"</div>"+
+     "<div class='mc-sub'>"+(fav?"Pusiste plata tuya: el saldo está a tu favor. De la plata del negocio no tenés que tener nada.":"Efectivo en mano + lo que te transfirieron a tu cuenta."+(pend>0?" Ya están descontados "+plata(pend)+" de gastos tuyos que esperan aprobación.":""))+"</div>";
   if(ult){
     var cambio=sis-num(ult.sistema);
     h+="<div><span class='mc-chip "+(ult.dentro?"ok":"mal")+"'>"+(ult.dentro?"✔ Cerraste la caja a las "+hora(ult.ts)+" y coincide":"⚠ Cerraste la caja a las "+hora(ult.ts)+": "+(num(ult.diferencia)<0?"faltan ":"sobran ")+plata(Math.abs(num(ult.diferencia))))+"</span></div>";
@@ -27481,7 +27510,8 @@ function pintar(){
   if(num(D.gastos)) h+="<div class='mc-l'><span>− Gastos aprobados</span><b>−"+plata(D.gastos)+"</b></div>";
   if(num(D.entregado)) h+="<div class='mc-l'><span>− Entregaste a la empresa</span><b>−"+plata(D.entregado)+"</b></div>";
   if(num(D.ajustes)) h+="<div class='mc-l'><span>± Correcciones de días anteriores</span><b>"+plata(D.ajustes)+"</b></div>";
-  h+="<div class='mc-l tot'><span>= "+(fav?"Saldo a tu favor":"Tenés que tener")+"</span><b>"+plata(Math.abs(sis))+"</b></div></div></div>";
+  if(pend>0) h+="<div class='mc-l'><span>= Según el sistema</span><b>"+plata(sis)+"</b></div><div class='mc-l'><span>− Gastos tuyos esperando aprobación<small>"+((S.x.pendientes.n||0))+" gasto"+(S.x.pendientes.n===1?"":"s")+" · esa plata ya salió de tu mano</small></span><b>−"+plata(pend)+"</b></div>";
+  h+="<div class='mc-l tot'><span>= "+(fav?"Saldo a tu favor":"Tenés que tener")+"</span><b>"+plata(fav?Math.abs(sis):enMano)+"</b></div></div></div>";
 
   // ── contar ──
   h+="<div class='mc-card'><div class='mc-h'>Cierre de caja</div><p class='mc-p'>Para cerrar tu caja de hoy, contá el efectivo que tenés y fijate cuánto hay en tu cuenta de la plata del negocio. Se compara el <b>total</b> contra el sistema (se aceptan hasta "+plata(tol)+" de diferencia). A las 00:00 el día se cierra solo: si no contaste, se da por bueno lo que dice el sistema y se le avisa a Ger.</p>";
@@ -27510,7 +27540,7 @@ function pintar(){
   var dias=(D.dias||[]).slice().sort(function(a,b){ return a.fecha<b.fecha?1:-1; }).slice(0,7);
   if(dias.length){
     h+="<div class='mc-card'><div class='mc-h' style='margin-bottom:.4rem'>Días anteriores</div>";
-    dias.forEach(function(d){ var e=estadoDia(d.estado); h+="<button class='mc-d mc-dbtn' onclick='cajaVendDia(\""+esc(String(d.fecha).slice(0,10))+"\")'><span>"+esc(fechaLarga(d.fecha))+"<br><span class='e'>cerró con "+plata(d.cierra)+"</span></span><span class='mc-chip "+e[0]+"' style='margin:0'>"+e[1]+"</span></button>"; });
+    dias.forEach(function(d){ var e=estadoDe(d); h+="<button class='mc-d mc-dbtn' onclick='cajaVendDia(\""+esc(String(d.fecha).slice(0,10))+"\")'><span>"+esc(fechaLarga(d.fecha))+"<br><span class='e'>cerró con "+plata(d.cierra)+"</span></span><span class='mc-chip "+e[0]+"' style='margin:0'>"+e[1]+"</span></button>"; });
     h+="<button class='mc-btn sec' onclick='cajaVendMes()'>📅 Ver el mes completo</button></div>";
   } else h+="<div class='mc-card'><button class='mc-btn sec' style='margin-top:0' onclick='cajaVendMes()'>📅 Ver el mes</button></div>";
   h+="</div>";
@@ -27601,7 +27631,7 @@ function pintarMes(){
   var T={ef:0,tr:0,env:0,gas:0,ent:0,n:0,ok:0,dif:0,sin:0,sumDif:0,pri:null,ult:null};
   (M.dias||[]).forEach(function(d){ var f=String(d.fecha).slice(0,10); if(f.slice(0,7)!==mes.slice(0,7)) return;
     T.ef+=num(d.entro_efectivo); T.tr+=num(d.entro_transferencia); T.env+=num(d.enviado); T.gas+=num(d.gastos); T.ent+=num(d.entregado); T.n++;
-    if(d.estado==='conteo_ok') T.ok++; else if(d.estado==='con_diferencia'){ T.dif++; T.sumDif+=num(d.diferencia); } else if(d.estado==='sin_conteo') T.sin++;
+    if(d.estado==='conteo_ok'||resuelta(d)) T.ok++; else if(d.estado==='con_diferencia'){ T.dif++; T.sumDif+=num(d.diferencia); } else if(d.estado==='sin_conteo') T.sin++;
     if(!T.pri) T.pri=d; T.ult=d; });
   h+="<div class='mc-card'><div class='mc-h'>El mes en números</div>";
   if(!T.n) h+="<div class='mc-sub'>Todavía no hay días cerrados en este mes.</div>";
@@ -27623,10 +27653,10 @@ function pintarMes(){
     for(var k=0;k<7;k++){
       var d=porF[f], dn=fO(f).getDate(), fuera=f.slice(0,7)!==mes.slice(0,7);
       if(d){
-        var e=EST[d.estado]||['var(--tx3)',d.estado], neto=num(d.cierra)-num(d.abre);
+        var rs=resuelta(d), e=rs?['var(--green,#4fc38a)',rs==='rev'?'Revisada':'Diferencia explicada']:(EST[d.estado]||['var(--tx3)',d.estado]), neto=num(d.cierra)-num(d.abre);
         W.n++; W.ent+=num(d.entro_efectivo)+num(d.entro_transferencia)+num(d.enviado); W.sal+=num(d.gastos)+num(d.entregado); W.aj+=num(d.ajustes);
         if(W.abre===null) W.abre=num(d.abre); W.cierra=num(d.cierra);
-        if(d.estado==='conteo_ok') W.ok++; else if(d.estado==='con_diferencia') W.dif++; else if(d.estado==='sin_conteo') W.sin++;
+        if(d.estado==='conteo_ok'||rs) W.ok++; else if(d.estado==='con_diferencia') W.dif++; else if(d.estado==='sin_conteo') W.sin++;
         h+="<button class='mc-c"+(fuera?' fuera':'')+"' onclick='cajaVendDia(\""+f+"\")' title='"+esc(fechaLarga(f)+' · '+e[1]+' · cerró con '+plata(d.cierra))+"'>"+
            "<span class='d'><span>"+dn+"</span><i class='mc-dot' style='background:"+e[0]+"'></i></span>"+
            "<span class='v'>"+corto(d.cierra)+"</span>"+
@@ -27655,7 +27685,7 @@ function pintarMes(){
 }
 function pintarDia(){
   var el=hostEl(), D=S.dd; if(!el||!D) return; css(); cssMes();
-  var e=estadoDia(D.estado), fav=num(D.cierra)<0, co=(D.conteos||[])[0]||null;
+  var e=estadoDe(D), fav=num(D.cierra)<0, co=(D.conteos||[])[0]||null, X=expDe(D.fecha);
   var volver=S.M?"<button class='mc-pill on' onclick='cajaVendMes()'>← Volver al mes</button>":"<button class='mc-pill on' onclick='cajaVendHoy()'>← Volver a hoy</button>";
   var h="<div class='mc'><div class='mc-card'><div class='mc-k'>Tu caja del "+esc(fechaLarga(D.fecha))+"</div>"+
     "<div class='mc-big"+(fav?" fav":"")+"'>"+plata(Math.abs(num(D.cierra)))+"</div><div class='mc-sub'>"+(fav?"Cerró con saldo a tu favor.":"Con eso cerró el día.")+"</div>"+
@@ -27673,7 +27703,10 @@ function pintarDia(){
       "<div class='mc-l'><span>Efectivo que contaste</span><b>"+plata(co.efectivo)+"</b></div><div class='mc-l'><span>En tu cuenta</span><b>"+plata(co.cuenta)+"</b></div>"+
       "<div class='mc-l tot'><span>Total contado"+(co.ts?"<small>a las "+esc(hora(co.ts))+"</small>":"")+"</span><b>"+plata(num(co.efectivo)+num(co.cuenta))+"</b></div>"+
       (co.diferencia!=null&&Math.abs(num(co.diferencia))>=1?"<div class='mc-sub'>Diferencia con el sistema: <b style='color:"+(co.dentro?"var(--tx)":"var(--red,#ef6b7b)")+"'>"+signo(co.diferencia)+"</b></div>":"")+
-      (co.nota?"<div class='mc-sub'>📝 "+esc(co.nota)+"</div>":"")+"</div>";
+      (co.nota?"<div class='mc-sub'>📝 "+esc(co.nota)+"</div>":"")+
+      (X&&num(X.gastos_despues)>0?"<div class='mc-res ok'>"+plata(X.gastos_despues)+" de esa diferencia eran gastos que habías cargado antes de contar y se aprobaron después: ya están descontados en la caja del día siguiente."+(Math.abs(num(X.resto))<=(num(D.tolerancia)||1000)?" La diferencia quedó explicada.":" Quedan "+signo(X.resto)+" sin explicar.")+"</div>":"")+
+      (X&&num(X.gastos_sin_aprobar)>0?"<div class='mc-res'>"+plata(X.gastos_sin_aprobar)+" son gastos tuyos que todavía esperan aprobación.</div>":"")+
+      (X&&X.revision?"<div class='mc-res ok'>✔ Ger la revisó: "+esc(X.revision.nota)+"</div>":"")+"</div>";
   } else if(D.estado==='sin_conteo') h+="<div class='mc-card'><div class='mc-sub' style='margin:0'>Ese día no contaste la caja: cerró sola con lo que decía el sistema.</div></div>";
   var movs=D.movimientos||[];
   h+="<div class='mc-card'><details class='mc-det'"+(movs.length&&movs.length<=8?" open":"")+"><summary>Movimientos ("+movs.length+")</summary>";
@@ -27691,28 +27724,43 @@ window.cajaVendCargar=function(hostId){
     if(Array.isArray(d)) d=d[0];
     if(!d || typeof d!=='object' || (d.cierra==null && !d.sin_caja)) throw new Error('respuesta vacía');
     S.d=d; if(S.vista==='hoy') pintar();
+    traerExp();
   }).catch(function(e){
     try{ console.warn('[mi caja]', e); }catch(_){}
     var el2=document.getElementById(S.host); if(!el2) return;
     el2.innerHTML="<div class='mc'><div class='mc-card' style='text-align:center;padding:1.6rem 1rem'><div class='mc-h'>No se pudo cargar tu caja</div><p class='mc-p'>Revisá la conexión y probá de nuevo.</p><button class='mc-btn sec' onclick='cajaVendCargar()'>Reintentar</button></div></div>";
   });
 };
+// 2026-12-11: gastos que esperan aprobación (esa plata ya salió de tu mano → se descuenta de lo que tenés que tener) y por qué un
+// día anterior dio diferencia. Lo calcula la base (caja_explicaciones); si no contesta, la caja se ve como siempre.
+function traerExp(){
+  apiPost('rpc/caja_explicaciones',{p_vendedor:(typeof VENDEDOR_ID!=='undefined'?VENDEDOR_ID:null), p_desde:null, p_hasta:null}).then(function(o){
+    if(Array.isArray(o)) o=o[0];
+    if(!o || typeof o!=='object' || o.code || !o.dias) return;
+    var f=JSON.stringify(o); if(f===S.xf) return; S.xf=f; S.x=o;
+    if(S.vista==='hoy') pintar(); else if(S.vista==='mes') pintarMes(); else if(S.vista==='dia') pintarDia();
+  }).catch(function(e){ try{ console.warn('[mi caja] explicaciones', e&&e.message||e); }catch(_){} });
+}
+function pendGastos(){ return (S.x && S.x.pendientes) ? num(S.x.pendientes.total) : 0; }
+function expDe(f){ return (S.x && S.x.dias && S.x.dias[String(f).slice(0,10)]) || null; }
+function resuelta(d){ if(!d || d.estado!=='con_diferencia') return null; var x=expDe(d.fecha); if(!x) return null; return x.revision?'rev':(x.explicada?'exp':null); }
+function estadoDe(d){ var r=resuelta(d); if(r==='rev') return ['ok','✔ Revisada']; if(r==='exp') return ['ok','✔ Diferencia explicada']; return estadoDia(d.estado); }
 window.cajaVendAbrirConteo=function(){ S.abierto=true; pintar(); var i=document.getElementById('mcEf'); if(i){ try{ i.focus(); }catch(e){} } };
 window.cajaVendTeclea=function(inp){
   var n=soloNum(inp.value); inp.value=inp.value===''?'':'$'+n.toLocaleString('es-AR'); inp.setAttribute('data-ok','1');
   var a=document.getElementById('mcEf'), b=document.getElementById('mcCu'), r=document.getElementById('mcRes'), w=document.getElementById('mcNotaW'); if(!a||!b||!r) return;
-  var D=S.d||{}, tol=num(D.tolerancia)||1000, esp=Math.max(0,num(D.cierra)), tot=soloNum(a.value)+soloNum(b.value), dif=tot-esp;
+  var D=S.d||{}, tol=num(D.tolerancia)||1000, esp=Math.max(0,num(D.cierra)-pendGastos()), tot=soloNum(a.value)+soloNum(b.value), dif=tot-esp;
   if(a.value===''||b.value===''){ r.className='mc-res'; r.innerHTML="Cargá los dos importes (poné 0 si no tenés nada)."; if(w) w.style.display='none'; return; }
   var ok=Math.abs(dif)<=tol;
   r.className='mc-res '+(ok?'ok':'mal');
-  r.innerHTML="Contaste <b>"+plata(tot)+"</b> · el sistema dice <b>"+plata(esp)+"</b><br>"+(Math.abs(dif)<1?"✔ Coincide justo.":(ok?"✔ Coincide (diferencia de "+plata(Math.abs(dif))+", dentro de lo aceptado).":"⚠ "+(dif<0?"Faltan ":"Sobran ")+"<b>"+plata(Math.abs(dif))+"</b>. Revisá si falta cargar un gasto o un cobro; si igual no cierra, contá qué pasó."));
+  r.innerHTML="Contaste <b>"+plata(tot)+"</b> · tenés que tener <b>"+plata(esp)+"</b>"+(pendGastos()>0?" <small>(ya descontados "+plata(pendGastos())+" de gastos por aprobar)</small>":"")+"<br>"+(Math.abs(dif)<1?"✔ Coincide justo.":(ok?"✔ Coincide (diferencia de "+plata(Math.abs(dif))+", dentro de lo aceptado).":"⚠ "+(dif<0?"Faltan ":"Sobran ")+"<b>"+plata(Math.abs(dif))+"</b>. Revisá si falta cargar un gasto o un cobro; si igual no cierra, contá qué pasó."));
   if(w) w.style.display=ok?'none':'block';
 };
 window.cajaVendGuardar=function(){
   if(S.enviando) return;
   var a=document.getElementById('mcEf'), b=document.getElementById('mcCu'), n=document.getElementById('mcNota'), btn=document.getElementById('mcBtn'); if(!a||!b) return;
   if(a.value===''||b.value===''){ toast('Cargá los dos importes (poné 0 si no tenés nada)','twarn',3200); return; }
-  var D=S.d||{}, tol=num(D.tolerancia)||1000, ef=soloNum(a.value), cu=soloNum(b.value), dif=(ef+cu)-Math.max(0,num(D.cierra)), nota=n?String(n.value||'').trim():'';
+  var D=S.d||{}, tol=num(D.tolerancia)||1000, ef=soloNum(a.value), cu=soloNum(b.value), dif=(ef+cu)-Math.max(0,num(D.cierra)-pendGastos()), nota=n?String(n.value||'').trim():'';
   if(Math.abs(dif)>tol && nota.length<3){ var w=document.getElementById('mcNotaW'); if(w) w.style.display='block'; toast('Contá qué pasó con la diferencia','twarn',3200); if(n){ try{ n.focus(); }catch(e){} } return; }
   S.enviando=true; if(btn){ btn.disabled=true; btn.textContent='Guardando…'; }
   apiPost('rpc/caja_contar',{p_efectivo:ef, p_cuenta:cu, p_nota:nota||null, p_vendedor:(typeof VENDEDOR_ID!=='undefined'?VENDEDOR_ID:null)}).then(function(r){

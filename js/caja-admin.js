@@ -90,13 +90,45 @@
       }
       ST.data=o;
       if(o.vendedor) ST.vid=o.vendedor.id;
-      pintar();
+      pintar(); traerExp();
     }).catch(function(e){
       box.style.opacity='';
       console.error('[caja]', e);
       box.innerHTML="<div style='color:var(--red);padding:1.5rem;text-align:center'>No se pudo cargar la caja<br><small style='color:var(--tx3)'>"+esc(e && e.message || e)+"</small><br><br><button class='btn btn-g' onclick='cajaCargar()'>Reintentar</button></div>";
     });
   }
+
+  // ── 2026-12-11: por qué un día dio diferencia y si ya está resuelto ──
+  // caja_explicaciones (base): cuánto de la diferencia eran gastos cargados antes de contar que se aprobaron después (o siguen
+  // esperando), y la revisión del admin si la hay. Si la función no está o falla, la caja se ve como siempre.
+  function traerExp(desde, hasta){
+    var vid=ST.vid, turno=(ST.expSeq=(ST.expSeq||0)+1);
+    Promise.resolve().then(function(){ return apiPost('rpc/caja_explicaciones',{ p_vendedor: vid||null, p_desde: desde||null, p_hasta: hasta||null }); }).then(function(o){
+      if(turno!==ST.expSeq || !o || typeof o!=='object' || Array.isArray(o) || o.code || !o.dias) return;
+      var firma=JSON.stringify(o); if(firma===ST.expFirma && ST.expVid===vid) return;
+      ST.expFirma=firma; ST.expVid=vid; ST.exp=o.dias||{}; ST.pend=o.pendientes||null; ST.expAdmin=!!o.es_admin;
+      pintar();
+    }).catch(function(e){ console.warn('[caja] explicaciones', e && e.message || e); });
+  }
+  function expDe(f){ return (ST.exp && ST.expVid===ST.vid && ST.exp[String(f).slice(0,10)]) || null; }
+  // null = sin novedad · 'rev' = la revisó el admin · 'exp' = la diferencia se explica sola
+  function resuelta(f){ var x=expDe(f); if(!x) return null; if(x.revision) return 'rev'; if(x.explicada) return 'exp'; return null; }
+  function estDe(d){
+    var e=EST[d.estado]||['var(--tx3)',d.estado];
+    if(d.estado==='con_diferencia'){ var r=resuelta(d.fecha); if(r==='rev') return ['var(--blue)','Revisada']; if(r==='exp') return ['var(--green)','Diferencia explicada']; }
+    return e;
+  }
+  window.cajaRevAbrir=function(si){ ST.revAbierta=!!si; pintar(); if(si){ var t=document.getElementById('cjRevNota'); if(t){ try{ t.focus(); }catch(e){} } } };
+  window.cajaRevGuardar=function(){
+    var t=document.getElementById('cjRevNota'), b=document.getElementById('cjRevBtn'), nota=t?String(t.value||'').trim():'';
+    if(nota.length<3){ toast('Escribí qué pasó con esa diferencia','twarn'); if(t){ try{ t.focus(); }catch(e){} } return; }
+    if(ST.revEnviando) return; ST.revEnviando=true; if(b){ b.disabled=true; b.textContent='Guardando…'; }
+    apiPost('rpc/caja_revisar',{ p_vendedor: ST.vid, p_fecha: String(ST.data.fecha).slice(0,10), p_nota: nota }).then(function(r){
+      ST.revEnviando=false; if(Array.isArray(r)) r=r[0];
+      if(!r || !r.ok) throw new Error((r && r.message) || 'no se guardó');
+      ST.revAbierta=false; ST.expFirma=null; toast('✔ Día marcado como revisado','tok'); pintar(); traerExp();
+    }).catch(function(e){ ST.revEnviando=false; if(b){ b.disabled=false; b.textContent='Guardar revisión'; } toast('No se pudo guardar: '+(e && e.message || e),'terr'); });
+  };
 
   function delta(a,b,ayer){
     a=num(a); b=num(b); if(!b) return '';
@@ -144,7 +176,7 @@
       box.style.opacity='';
       if(!o || typeof o!=='object' || Array.isArray(o) || o.code || (o.message && !o.vendedor && !o.sin_caja)) throw new Error((o && o.message) || 'respuesta vacía');
       ST.mesData=o; if(o.vendedor) ST.vid=o.vendedor.id; ST.mes=String(o.mes||'').slice(0,10)||ST.mes;
-      pintarMes();
+      pintarMes(); traerExp(mover(ST.mes,-7), mover(ST.mes,38));
     }).catch(function(e){
       box.style.opacity=''; console.error('[caja mes]', e);
       box.innerHTML="<div style='color:var(--red);padding:1.5rem;text-align:center'>No se pudo cargar el mes<br><small style='color:var(--tx3)'>"+esc(e && e.message || e)+"</small><br><br><button class='btn btn-g' onclick='cajaMes()'>Reintentar</button> <button class='btn btn-g' onclick='cajaDia()'>Volver al día</button></div>";
@@ -169,7 +201,7 @@
     var T={ef:0,tr:0,env:0,gas:0,ent:0,aj:0,n:0,ok:0,dif:0,sin:0,rec:0,sumDif:0,pri:null,ult:null};
     (M.dias||[]).forEach(function(d){ var f=String(d.fecha).slice(0,10); if(f.slice(0,7)!==mes.slice(0,7)) return;
       T.ef+=num(d.entro_efectivo); T.tr+=num(d.entro_transferencia); T.env+=num(d.enviado); T.gas+=num(d.gastos); T.ent+=num(d.entregado); T.aj+=num(d.ajustes); T.n++;
-      if(d.estado==='conteo_ok') T.ok++; else if(d.estado==='con_diferencia'){ T.dif++; T.sumDif+=num(d.diferencia); } else if(d.estado==='sin_conteo') T.sin++; else T.rec++;
+      if(d.estado==='conteo_ok') T.ok++; else if(d.estado==='con_diferencia'){ if(resuelta(d.fecha)) T.ok++; else { T.dif++; T.sumDif+=num(d.diferencia); } } else if(d.estado==='sin_conteo') T.sin++; else T.rec++;
       if(!T.pri) T.pri=d; T.ult=d; });
     h+="<div class='cj-b'><h3>El mes en números <span class='cj-tag'>"+T.n+" día"+(T.n===1?'':'s')+" cerrado"+(T.n===1?'':'s')+"</span></h3>";
     if(!T.n) h+="<div class='cj-nota'>Todavía no hay días cerrados en este mes.</div>";
@@ -192,10 +224,10 @@
       for(var k=0;k<7;k++){
         var d=porF[f], dia=fObj(f), fuera=f.slice(0,7)!==mes.slice(0,7), esHoy=(f===hoy);
         if(d){
-          var e=EST[d.estado]||['var(--tx3)',d.estado], neto=num(d.cierra)-num(d.abre);
+          var e=estDe(d), rs=(d.estado==='con_diferencia')?resuelta(d.fecha):null, neto=num(d.cierra)-num(d.abre);
           S.n++; S.ef+=num(d.entro_efectivo); S.tr+=num(d.entro_transferencia); S.env+=num(d.enviado); S.gas+=num(d.gastos); S.ent+=num(d.entregado); S.aj+=num(d.ajustes);
           if(S.abre===null) S.abre=num(d.abre); S.cierra=num(d.cierra);
-          if(d.estado==='conteo_ok') S.ok++; else if(d.estado==='con_diferencia'){ S.dif++; S.sumDif+=num(d.diferencia); } else if(d.estado==='sin_conteo') S.sin++;
+          if(d.estado==='conteo_ok') S.ok++; else if(d.estado==='con_diferencia'){ if(rs){ S.res=(S.res||0)+1; } else { S.dif++; S.sumDif+=num(d.diferencia); } } else if(d.estado==='sin_conteo') S.sin++;
           h+="<button class='cj-c"+(fuera?' fuera':'')+"' onclick='cajaDia(\""+f+"\")' title='"+esc(fLarga(f)+' · '+e[1]+' · abrió '+plata(d.abre)+', cerró '+plata(d.cierra)+(d.diferencia!=null?' · diferencia del conteo '+signo(d.diferencia):''))+"'>"
             +"<span class='d'><span>"+dia.getDate()+"</span><i class='cj-dot' style='background:"+e[0]+"'></i></span>"
             +"<span class='v n'>"+corto(d.cierra)+"</span>"
@@ -214,7 +246,7 @@
           +(S.aj?"<span>± correcciones <b class='n'>"+signo(S.aj)+"</b></span>":"")
           +"<span>= cerró <b class='n'>"+plata(S.cierra)+"</b></span>"
           +(Math.abs((S.abre+entro-salio+S.aj)-S.cierra)>=1?"<span style='color:var(--red)'>⚠ la suma no cierra por "+signo((S.abre+entro-salio+S.aj)-S.cierra)+"</span>":"<span style='color:var(--green)'>✔ la suma de "+S.n+" caja"+(S.n===1?'':'s')+" cierra</span>")
-          +"<span style='margin-left:auto'>"+(S.ok?S.ok+" contada"+(S.ok===1?'':'s'):"")+(S.dif?(S.ok?' · ':'')+"<b style='color:var(--red)'>"+S.dif+" con diferencia ("+signo(S.sumDif)+")</b>":"")+(S.sin?((S.ok||S.dif)?' · ':'')+S.sin+" sin contar":"")+"</span></div>";
+          +"<span style='margin-left:auto'>"+(S.ok?S.ok+" contada"+(S.ok===1?'':'s'):"")+(S.dif?(S.ok?' · ':'')+"<b style='color:var(--red)'>"+S.dif+" con diferencia ("+signo(S.sumDif)+")</b>":"")+(S.res?((S.ok||S.dif)?' · ':'')+S.res+" con diferencia ya resuelta":"")+(S.sin?((S.ok||S.dif||S.res)?' · ':'')+S.sin+" sin contar":"")+"</span></div>";
       }
     }
     h+="</div><div class='cj-ley'>";
@@ -241,7 +273,7 @@
     var prev=idx>0?dias[idx-1]:null;
 
     // ── arriba: quién, qué día ──
-    h+="<div class='cj-top'><p>Una caja por día: cada una abre con lo que cerró la anterior. Un día cerrado no se modifica; si después se corrige algo, aparece como corrección en el día siguiente. <b style='color:var(--tx2)'>Por ahora es solo para mirar</b>: no cambia nada del sistema.</p><div class='cj-ctl'>";
+    h+="<div class='cj-top'><p>Una caja por día: cada una abre con lo que cerró la anterior. Un día cerrado no se modifica; si después se corrige algo, aparece como corrección en el día siguiente. Si un conteo dio diferencia, abajo ves por qué (por ejemplo, gastos que aprobaste después) y podés dejarlo <b style='color:var(--tx2)'>marcado como revisado</b>.</p><div class='cj-ctl'>";
     (D.vendedores||[]).forEach(function(v){
       h+="<button class='cj-chip"+(v.id===D.vendedor.id?' on':'')+"' onclick='cajaCargar("+v.id+",null)'>👤 "+esc(v.nombre)+"</button>";
     });
@@ -255,11 +287,11 @@
     var lun=lunesDe(D.fecha), dom=mover(lun,6), sCob=0, sVen=0, sUni=0, sN=0;
     h+="<div class='cj-dias' id='cjDias'>";
     dias.slice(-21).forEach(function(x){
-      var f=String(x.fecha).slice(0,10), e=EST[x.estado]||['var(--tx3)',x.estado];
+      var f=String(x.fecha).slice(0,10), e=estDe(x);
       if(f>=lun && f<=dom){ sCob+=num(x.entro); sVen+=num(x.vendido); sUni+=num(x.unidades); sN++; }
       h+="<button class='cj-dia"+(f===String(D.fecha).slice(0,10)?' sel':'')+"' onclick='cajaCargar(undefined,"+(x.abierta?'null':'"'+f+'"')+")'>"
         +"<div class='f'>"+esc(fCorta(f))+"</div><div class='c n'>"+plata(x.cierra)+"</div>"
-        +"<div class='e'><i class='cj-dot' style='background:"+e[0]+"'></i>"+esc(e[1])+(x.estado==='con_diferencia'&&x.diferencia!=null?' '+signo(x.diferencia):'')+"</div>"
+        +"<div class='e'><i class='cj-dot' style='background:"+e[0]+"'></i>"+esc(e[1])+(x.estado==='con_diferencia'&&x.diferencia!=null&&!resuelta(x.fecha)?' '+signo(x.diferencia):'')+"</div>"
         +"<div class='m n'>Entró "+plata(x.entro)+" · salió "+plata(x.salio)+"</div></button>";
     });
     h+="<div class='cj-dia sem'><div class='f'>Semana del "+esc(fCorta(lun).split(' ')[1])+" ("+sN+(sN===1?' día':' días')+")</div><div class='c n'>"+plata(sCob)+"</div><div class='e'>cobrado en total</div><div class='m n'>Vendido "+plata(sVen)+" · "+sUni+" u.</div></div>";
@@ -294,6 +326,22 @@
       h+="<div class='cj-l'><span>Efectivo que contó</span><b class='n'>"+plata(D.conteo.efectivo)+"</b></div><div class='cj-l'><span>En su cuenta</span><b class='n'>"+plata(D.conteo.cuenta)+"</b></div>"
         +"<div class='cj-l tot'><span>Diferencia contra el sistema</span><span class='n' style='color:"+(Math.abs(num(D.conteo.diferencia))<=tol?'var(--green)':'var(--red)')+"'>"+signo(D.conteo.diferencia)+"</span></div>"
         +(D.conteo.nota?"<div class='cj-nota' style='margin-top:.6rem'>📝 "+esc(D.conteo.nota)+"</div>":'');
+      // 2026-12-11: por qué dio diferencia y si ya está resuelta
+      var X=expDe(D.fecha), fuera=Math.abs(num(D.conteo.diferencia))>tol;
+      if(X && fuera){
+        var gd=num(X.gastos_despues), gs=num(X.gastos_sin_aprobar);
+        if(gd>0) h+="<div class='cj-ok' style='margin-top:.6rem;background:var(--gdim);border-color:var(--green);color:var(--tx)'><b>"+plata(gd)+"</b> de esa diferencia eran gastos que "+esc(nom)+" había cargado antes de contar y se aprobaron después: ya están descontados en la caja del día siguiente.</div>";
+        if(gs>0) h+="<div class='cj-nota' style='margin-top:.6rem'><b>"+plata(gs)+"</b> son gastos cargados antes de contar que <b>todavía esperan tu aprobación</b> (Dashboard → Gastos pendientes).</div>";
+        if(gd>0||gs>0) h+="<div class='cj-l tot'><span>Diferencia que queda sin explicar</span><span class='n' style='color:"+(Math.abs(num(X.resto))<=tol?'var(--green)':'var(--red)')+"'>"+signo(X.resto)+(Math.abs(num(X.resto))<=tol?' ✔':'')+"</span></div>";
+      }
+      if(X && X.revision){
+        h+="<div class='cj-ok' style='margin-top:.6rem;background:var(--gdim);border-color:var(--green);color:var(--tx)'><b>✔ Revisada</b>"+(X.revision.at?" el "+esc(new Date(X.revision.at).toLocaleDateString('es-AR',{day:'numeric',month:'numeric',timeZone:'America/Argentina/Buenos_Aires'})):'')+": "+esc(X.revision.nota)+"</div>";
+      } else if(fuera && ST.expAdmin && !(X && X.explicada)){
+        if(ST.revAbierta) h+="<div style='margin-top:.7rem'><textarea id='cjRevNota' maxlength='400' placeholder='Qué pasó con esta diferencia (queda guardado junto al día)' style='width:100%;box-sizing:border-box;min-height:64px;background:var(--sur2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);font:inherit;font-size:.8rem;padding:.55rem .65rem;resize:vertical'></textarea>"
+          +"<div style='display:flex;gap:.4rem;margin-top:.45rem'><button id='cjRevBtn' class='btn btn-a' style='font-size:.74rem' onclick='cajaRevGuardar()'>Guardar revisión</button><button class='btn btn-g' style='font-size:.74rem' onclick='cajaRevAbrir(false)'>Cancelar</button></div></div>";
+        else h+="<button class='btn btn-g' style='font-size:.74rem;margin-top:.7rem' onclick='cajaRevAbrir(true)'>✔ Marcar como revisada</button>"
+          +"<div class='cj-nota' style='margin-top:.45rem'>El día cerrado no se modifica: la revisión queda anotada al lado, con tu nota, y deja de figurar como pendiente.</div>";
+      }
     } else if(D.abierta && cts.length){
       var u=cts[0], cambio=num(D.cierra)-num(u.sistema);
       h+="<div class='cj-l'><span>Efectivo que contó<small>a las "+esc(horaAR(u.ts))+(u.por_admin?' · lo cargó el admin':'')+"</small></span><b class='n'>"+plata(u.efectivo)+"</b></div><div class='cj-l'><span>En su cuenta</span><b class='n'>"+plata(u.cuenta)+"</b></div>"
@@ -302,6 +350,7 @@
         +(Math.abs(cambio)>=1?"<div class='cj-nota' style='margin-top:.6rem'>Después del conteo hubo movimientos por "+signo(cambio)+". Si vuelve a contar, vale el último.</div>":'')
         +(cts.length>1?"<div class='cj-nota' style='margin-top:.6rem'>Contó "+cts.length+" veces hoy: "+cts.map(function(c){ return esc(horaAR(c.ts))+' '+signo(c.diferencia); }).join(' · ')+"</div>":'');
     } else {
+      if(D.abierta && ST.pend && ST.expVid===ST.vid && num(ST.pend.total)>0) h+="<div class='cj-l'><span>Gastos esperando tu aprobación<small>"+ST.pend.n+" gasto"+(ST.pend.n===1?'':'s')+" · esa plata ya salió de su mano: al contar se descuenta</small></span><b class='n' style='color:var(--yel)'>"+plata(ST.pend.total)+"</b></div>";
       h+="<div class='cj-nota'>"+(D.abierta?'Todavía no contó la caja de hoy. La cuenta desde su app (Mi caja). Si no lo hace, a las 00:00 el día se cierra solo dando por bueno el sistema y te llega un aviso.'
           :(D.estado==='reconstruida'?'Día armado con los movimientos que ya estaban en el sistema (es anterior a la caja diaria).':'No contó: el día se cerró solo a las 00:00, dando por bueno lo que dice el sistema.'))
         +" Se compara el total (efectivo + cuenta) y se aceptan hasta "+plata(tol)+" de diferencia.</div>";
