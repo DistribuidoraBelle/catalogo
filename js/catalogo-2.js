@@ -1769,9 +1769,12 @@ function _catCatPdfNotasList(ficha){
   return out;
 }
 function _catCatPdfConc(p,ficha){
-  if(ficha && ficha.concentracion && String(ficha.concentracion).trim()) return String(ficha.concentracion).trim();
+  var _cn=(typeof _concNombre==='function')?_concNombre:function(x){return x;};
+  var _cd=(typeof _concDe==='function')?_concDe(p.nombre):'';
+  if(_cd) return _cn(_cd);                       // lo cargado en el producto (después de la barra) manda
+  if(ficha && ficha.concentracion && String(ficha.concentracion).trim()) return _cn(String(ficha.concentracion).trim());
   var m=String(p.nombre||'').match(/(Extrait de Parfum|Eau de Parfum|Parfum Intense|Extrait|Elixir|EDP|EDT|EDC|Parfum|Cologne)/i);
-  return m?m[1]:'';
+  return m?_cn(m[1]):'';
 }
 function _catCatPastels(){ return [
  {bg:'#faf6ee',ac:'#9a7338'},{bg:'#eef6ec',ac:'#4e7d52'},{bg:'#e8f4ef',ac:'#3f8a72'},

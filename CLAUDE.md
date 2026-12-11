@@ -823,7 +823,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   que se venden sin stock (`_bcSetMenuBadge`, el conteo del Ayudante de compras). Cobranzas ya tenía la deuda por antigüedad (tramos).
 - **Dashboard simple (2026-12-11, pedido de Ger: "quiero un dashboard más simple").** Orden: tira de arriba (Dinero / Stock de
   perfumes / Ventas / Ganancias x10 · x3 · Lista) → Rendiciones y Gastos para aprobar → **Pedidos en viaje con las guías** (Ger: "eso me
-  servía") → indicadores sueltos → Más vendidos · Marcas · Tramo de precio → Acciones rápidas. **Borrado por pedido de Ger, no
+  servía") → indicadores sueltos → Más vendidos · Marcas · Tramo de precio. **Borrado por pedido de Ger, no
   reponer:** la tira "Vendido hoy / Esta semana / Este mes / Pedidos web / CC vencida", "Ventas últimos 30 días" + Canal + Por
   vendedor, Salud del stock + Se agotan pronto + Campaña vigente + Clientes, Resumen vendedores + Período activo, "Esta semana vs
   anterior". `_dashV2Render` dibuja solo los tres recuadros que quedaron y `_dashV2Load` ya no pide lo que no se muestra.
@@ -868,6 +868,31 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `scratchpad/aud/bceq.js <carpeta> <salida.json>` vuelca el producto macheado de CADA renglón y el texto de cada vista; el archivo
   tiene que salir idéntico (`cmp`) al de la versión anterior (`git archive <commit> belle.html js | tar -x -C <carpeta>`). El banco usa
   `mockg.js` (catálogo y listas inventadas). Si se toca `_bcModelo`, `_bcNM` o la ficha del producto, ojo con las memorias.
+- **Concentraciones (2026-12-11, pedido de Ger).** En el nombre del producto se sigue guardando la sigla después de la barra
+  (`MARCA - Nombre | EDP`); **al cliente se le muestra el nombre completo** ("Eau de Parfum", "Eau de Toilette", "Eau de Cologne",
+  "Eau de Parfum Intense"…). `js/catalogo-1.js`: `_concNombre(c)` (sigla → nombre; lo que no es sigla queda como está escrito) y
+  `_concDe(nombre)` (la concentración CARGADA = primer tramo después de la barra que no sea el tamaño). `parseProductTags` usa lo
+  cargado y recién si el nombre no trae barra busca la palabra en el nombre: antes buscaba siempre en todo el nombre y
+  "YSL - Y Eau De Parfum | EDP" salía como "PARFUM". Pasan por `_concNombre`: tarjetas, destacados, las dos fichas, comparador,
+  tarjeta para compartir, catálogo PDF, campañas (`catalogo-3 › _mPartes`) y la postal de Navidad. Los nombres crudos del carrito
+  y del pedido no cambian. **Editor de producto (`belle.html`):** el desplegable se arma con `_fpConcArmar()` = las de siempre
+  (`_FP_CONC_BASE`) + las que ya usa algún producto (una cargada a mano, ej. "Parfum Intense", queda en la lista para los
+  próximos) + "➕ Agregar una nueva…" (el recuadro de texto). No hace falta tabla de configuración.
+- **Logos de marcas (2026-12-11, Fichas → Marcas).** (1) **"Normalizar tamaños" no hacía nada**: quedó de cuando los logos se
+  guardaban adentro de la fila; hoy son archivos (bucket `marcas`, `logo_tipo='url'`) y con una URL no podía leer la imagen.
+  Rehecho: `_marcasNormalizar(src)` baja el logo (`fetch` con CORS), recorta el aire transparente, deja 4 % de margen, achica solo
+  si pasa de 1000 px y lo vuelve a subir (`_marcasSubirBlob`); los que ya están bien no se tocan; avisa los que tienen fondo.
+  Subir uno o varios logos también pasa por ahí (`_marcasArchivoAUrl`; "Subir varios" guardaba el PNG adentro de la fila).
+  Probado con los 64 logos reales: 8 necesitaban arreglo (los de 1600 × 1600 con mucho aire: Bvlgari, Armani, YSL, Givenchy,
+  Ralph Lauren, Orientica, Arabiyat Prestige, Elizabeth Arden). **Ger tiene que tocar el botón** para que se apliquen; después
+  conviene rehacer sus fotos chicas (`docs/herramientas/fotos-mini.py`), mientras tanto el catálogo usa el archivo nuevo.
+  (2) **Tamaño según la forma** (`js/nuevoJs.js › logoMedir`, lo que decide el alto del logo en las tarjetas): los horizontales
+  (proporción 1,4 o más) quedan EXACTAMENTE como estaban; de ahí para abajo crecen cuanto más verticales (cuadrado 50 → 64 px,
+  vertical hasta 78 px; en la tarjeta grande ×1,3). La grilla del panel usa la misma regla (`_marcasPrevTam`) para que se vea acá
+  cómo queda. En la tira de marcas del pie los cuadrados y verticales también van más altos (`.belle-mlogo.bmf-<marca>`).
+- **Dashboard · stock en tres grupos que suman (2026-12-11).** Ger: "con stock 516, críticos 347 y sin stock 187, si sumo no da".
+  "Con stock" incluía a los críticos. Ahora: **Con 4 o más · Con 1 a 3 (críticos) · Sin stock** = productos activos (solo perfumes
+  y todos). Se sacó también "⚡ Acciones rápidas" (pedido de Ger).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala

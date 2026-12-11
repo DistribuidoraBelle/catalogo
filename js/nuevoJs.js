@@ -427,7 +427,13 @@
       // alto según la proporción: cuadrado ≈ 50 px, ancho ≈ 24 px (tope de ancho 170 px)
       // 7/11: curva más suave para que los logos anchos (Armani, Versace) no queden tan bajos.
       // Cuadrados siguen en 50; A≈1.8 pasa de ~37 a ~43; los muy anchos quedan limitados por el ancho (170).
-      var h=Math.max(24,Math.min(50,50*Math.pow(1/A,0.25))), w=h*A; if(w>170){ w=170; h=w/A; }
+      // 11/12 (pedido de Ger): los logos cuadrados y verticales (Lattafa, Asdaaf, Afnan, Armaf…) quedaban chicos al lado de
+      // los horizontales: tenían tope de 50 px de alto. Ahora, de proporción 1,4 para abajo, crecen a medida que el logo es
+      // más vertical (cuadrado ≈ 64 px, vertical hasta 78 px). Los horizontales (1,4 o más) quedan EXACTAMENTE como estaban.
+      var h, w;
+      if(A>=1.4) h=Math.max(24,Math.min(50,50*Math.pow(1/A,0.25)));
+      else h=Math.min(78,45.97*(1.4/A));
+      w=h*A; if(w>170){ w=170; h=w/A; }
       c.listo=true; c.v={lw:w.toFixed(1),lh:h.toFixed(1),sx:(iw/cw).toFixed(4),sy:(ih/ch).toFixed(4),ox:(x0/cw).toFixed(4),oy:(y0/ch).toFixed(4)};
       c.cbs.forEach(function(f){ f(c); }); c.cbs=[]; };
     img.onerror=function(){ c.listo=true; c.v=null; c.cbs.forEach(function(f){ f(c); }); c.cbs=[]; };

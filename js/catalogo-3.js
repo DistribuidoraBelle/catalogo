@@ -52,7 +52,7 @@ function _mPartes(nombre){
   var s=String(nombre||''); var marca='', resto=s;
   var i=s.indexOf(' - '); if(i>0){ marca=s.slice(0,i).trim(); resto=s.slice(i+3); }
   var tr=resto.split('|').map(function(x){return x.trim();}).filter(Boolean);
-  return {marca:marca, nombre:tr[0]||resto, chips:tr.slice(1)};
+  return {marca:marca, nombre:tr[0]||resto, chips:tr.slice(1).map(function(c){ return (typeof _concNombre==='function')?_concNombre(c):c; })};
 }
 function _madreTextos(camp){
   var t={}; for(var k in MADRE_TEXTOS_DEF) t[k]=MADRE_TEXTOS_DEF[k];

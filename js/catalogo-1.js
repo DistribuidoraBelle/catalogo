@@ -2521,7 +2521,7 @@ function _gtProdMarca(p){
 }
 function _gtProdSubArr(p){
   var partes=String(p.nombre||"").split("|").map(function(x){return x.trim();});
-  var out=partes.slice(1).filter(Boolean);
+  var out=partes.slice(1).filter(Boolean).map(_concNombre);
   if(p.ml && !out.join(" ").match(/\bml\b/i)) out.push(p.ml+" ml");
   return out;
 }
@@ -2727,7 +2727,7 @@ function _gtFichaData(p){
     nombre: _gtProdNombre(p),
     ml: parseInt(p.ml,10)||0,
     inicial: (_gtProdNombre(p)||"?").trim().charAt(0).toUpperCase(),
-    conc: f.concentracion || (_gtProdSubArr(p)[0]||"Eau de Parfum"),
+    conc: _concNombre(f.concentracion) || (_gtProdSubArr(p)[0]||"Eau de Parfum"),
     genero: f.genero || "",
     anno: f.anno || f["año"] || "",
     familia: familia,
@@ -6186,12 +6186,31 @@ function escHtml(str){
   return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
+// ── Concentración (2026-12-11, pedido de Ger) ──
+// En el nombre del producto va la sigla después de la barra ("YSL - Y Eau De Parfum | EDP"); al cliente se le muestra el
+// nombre completo ("Eau de Parfum"). Lo que no es sigla (Elixir, Parfum, Mist, o una cargada a mano como "Parfum Intense")
+// se muestra como está escrito.
+function _concNombre(c){
+  c=String(c==null?'':c).replace(/\s+/g,' ').trim(); if(!c) return '';
+  c=c.replace(/\bE\.?D\.?P\b\.?/gi,'Eau de Parfum').replace(/\bE\.?D\.?T\b\.?/gi,'Eau de Toilette').replace(/\bE\.?D\.?C\b\.?/gi,'Eau de Cologne');
+  return c.replace(/ De /g,' de ');
+}
+// La concentración CARGADA en el producto: el primer tramo después de la barra que no sea el tamaño ("| EDP | 100ml").
+function _concDe(nombre){
+  var pa=String(nombre||'').split('|');
+  for(var i=1;i<pa.length;i++){ var x=pa[i].trim(); if(x && !/^\d+\s*(ml|g|gr|oz)\b/i.test(x)) return x; }
+  return '';
+}
+try{ window._concNombre=_concNombre; window._concDe=_concDe; }catch(e){}
 function parseProductTags(nombre){
+  nombre=String(nombre||'');
   var tipos=/\b(EDP|EDT|EDC|Extract|Extrait|Elixir|Parfum|Cologne)\b/i;
   var mls=/(\d+)\s*ml/i;
-  var tipo=(nombre.match(tipos)||[])[0]||'';
+  // Primero lo cargado después de la barra; si el nombre no trae barra, se busca la palabra en el nombre (como antes).
+  // (Antes se buscaba siempre en todo el nombre: "Y Eau De Parfum | EDP" salía como "PARFUM".)
+  var tipo=_concDe(nombre) || (nombre.indexOf('|')<0 ? ((nombre.match(tipos)||[])[0]||'') : '');
   var ml=(nombre.match(mls)||[])[0]||'';
-  return{tipo:tipo.toUpperCase(),ml:ml};
+  return{tipo:_concNombre(tipo),ml:ml};
 }
 
 function _mkKey(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');}
@@ -11952,7 +11971,7 @@ function renderFichaModal(prod, f){
     mm=String(mm||'').trim();
     if(mm && nombreCorto.toUpperCase().indexOf(mm.toUpperCase()+' - ')===0) nombreCorto=nombreCorto.slice(mm.length+3);
   });
-  var badgesHtml=partes.slice(1).filter(function(p){return p&&p.length<20;}).map(function(p){return'<span class="fb-badge">'+p+'</span>';}).join('');
+  var badgesHtml=partes.slice(1).filter(function(p){return p&&p.length<24;}).map(function(p){return'<span class="fb-badge">'+_concNombre(p)+'</span>';}).join('');
   
   var html='<div class="fb-header">';
   html+='<span class="fb-corner tl"></span><span class="fb-corner tr"></span><span class="fb-corner bl"></span><span class="fb-corner br"></span>';
@@ -12403,7 +12422,7 @@ function fichaExportarJPG(){
     mm=String(mm||'').trim();
     if(mm && nombreCorto.toUpperCase().indexOf(mm.toUpperCase()+' - ')===0) nombreCorto=nombreCorto.slice(mm.length+3);
   });
-  var badges=brArr.slice(1).filter(function(x){return x&&x.length<20;});
+  var badges=brArr.slice(1).filter(function(x){return x&&x.length<24;}).map(_concNombre);
   if(prod.ml&&!/\d+\s*ml/i.test(nombreCorto)&&badges.join(' ').toLowerCase().indexOf('ml')<0)badges.push(prod.ml+' ML');
   if(f&&f.genero)badges.push(f.genero);
   badges=badges.slice(0,4);
@@ -12841,8 +12860,9 @@ function compRenderGraficos(){
     var marca=nombre.split(' - ')[0].trim();
     var perfume=nombre.split(' - ').slice(1).join(' - ').trim()||nombre;
     var conc='';
-    if(f&&f.concentracion&&f.concentracion.trim())conc=f.concentracion.trim();
-    else{var m=(p.nombre||'').match(/\b(EDP|EDT|EDC|EXP|Extrait|Parfum|Cologne)\b/i);if(m)conc=m[0];}
+    if(_concDe(p.nombre))conc=_concNombre(_concDe(p.nombre));
+    else if(f&&f.concentracion&&f.concentracion.trim())conc=_concNombre(f.concentracion.trim());
+    else{var m=(p.nombre||'').match(/\b(EDP|EDT|EDC|EXP|Extrait|Parfum|Cologne)\b/i);if(m)conc=_concNombre(m[0]);}
     html+='<div style="border-radius:14px;overflow:hidden;border:2px solid '+coloresBd[i]+';background:'+coloresBg[i]+';position:relative">'
       +'<div style="height:4px;background:'+colores[i]+'"></div>'
       +'<div style="padding:.8rem">'

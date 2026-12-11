@@ -30,7 +30,7 @@
   function nombre(p){ var nm = p.nombre || '', br = ''; try { br = (window.getBrand && getBrand(p.nombre)) || ''; } catch (e) {}
     if (!br) { var i = nm.indexOf(' - '); if (i > 0) br = nm.slice(0, i); }
     if (br && nm.indexOf(br + ' - ') === 0) nm = nm.slice((br + ' - ').length);
-    var partes = nm.split('|'), chips = []; for (var k = 1; k < partes.length; k++) { var c = partes[k].replace(/^\s+|\s+$/g, ''); if (c) chips.push(c); }
+    var partes = nm.split('|'), chips = []; for (var k = 1; k < partes.length; k++) { var c = partes[k].replace(/^\s+|\s+$/g, ''); if (c) chips.push(window._concNombre ? window._concNombre(c) : c); }
     return { marca: br, nombre: partes[0].replace(/\s{2,}/g, ' ').replace(/^\s+|\s+$/g, ''), chips: chips }; }
   function pct(antes, ahora){ return (antes > ahora && antes > 0) ? Math.round((antes - ahora) / antes * 100) : 0; }
   function movil(){ return (window.innerWidth || 1200) <= 820; }
