@@ -1020,10 +1020,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
 - **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) rehacer la pestaña **Servicios** del catálogo:
   todos los beneficios de Belle, bien didáctico y completo, para conseguir clientes; (b) **Academia Belle** ultra completa ("que
   entres y parezca que estás entrando a un museo, a una academia": mucha información de perfumes, notas, combinaciones, olores,
-  ejercicios y VARIOS quiz); (c) las **estadísticas de la campaña de Navidad** andan mal ("entro y no se ven, o se ve cualquier
-  dato"): revisar `_campStatsCargar` contra `navidad_rotacion` (los productos cambian todos los días); (d) que el vendedor pueda
+  ejercicios y VARIOS quiz); (c) que el vendedor pueda
   **unificar órdenes de un mismo cliente** en una sola (`UNI-605544`): solo del mismo cliente, se crea una orden nueva que aclara de
   cuáles viene, el cliente la ve unificada en su panel y David también; tiene que ser atómico en el servidor. Hecho ese mismo día:
+  **estadísticas de campañas que cambian de productos solas** (Navidad, rotación): `_campStatsCargar` contaba solo con los
+  productos de HOY (`ofertas_campania_productos`) sobre todo el período → para Navidad daba 1 pedido / $54.000 cuando eran 21
+  pedidos / 23 unidades / $1.315.500. Ahora, si la campaña es `navidad` o `rotacion`, trae `navidad_rotacion` /
+  `rotacion_historial` (producto, desde, hasta) y cada venta cuenta solo si el producto estaba en oferta en ese momento (`C.hist`,
+  `enOferta`); el período arranca en la primera publicación. Verificado contra SQL, no con la sesión de Ger en el panel. Y
   los **incobrables / suspendidos ya no aparecen en Dormidos ni Enfriados** (`ventas.html › _cdCargar`, mapa `_noIr`); Ger ya marcó a
   Acevedo (cliente 835: puntaje 5, bloqueado, ORD-384352 cancelado y en `incobrables`).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
