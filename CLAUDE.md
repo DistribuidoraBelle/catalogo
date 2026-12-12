@@ -1074,7 +1074,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   y sin sesión deja afuera los internacionales (`_soloLista`). "Venta sugerida" = precio de lista. El catálogo con tu marca se
   habilita por cliente (`puede_crear_catalogos`): quien lo tiene va a "Mis catálogos" (`_catForzarTab`), el resto lo pide por WhatsApp.
   Los números de la portada (+700 perfumes, +65 marcas) se cuentan del catálogo cargado, redondeados para abajo.
-  **Preguntas que NO se pusieron porque falta el dato de Ger:** cuánto tarda en llegar un pedido y qué pasa si algo llega dañado.
+  **Condiciones que confirmó Ger (2026-12-12) y hay que respetar en cualquier texto para clientes:** "pagás al recibir" vale SOLO
+  para las entregas en mano; **los envíos por correo se pagan antes de despachar** · entrega en la ciudad de Córdoba **en el día o a
+  más tardar al día siguiente**, o retiro por el local en el día · por Andreani, **entre 3 y 5 días hábiles** según el lugar ·
+  sin mínimo de compra, efectivo o transferencia y cuotas a coordinar con el vendedor: bien así · el catálogo con tu marca **se lo
+  tiene que pedir al vendedor** para que se lo habilite · **NO decir nada de cambios por producto dañado** (en la práctica se
+  cambia, pero publicarlo invita a que rompan lo que no les gustó y pidan cambio; Ger lo pidió expreso: ni en preguntas frecuentes
+  ni en ningún lado) · el ejemplo que abre la calculadora deja unos **$20.000 por unidad** (`META` en `servicios.js`: "ni tan poco
+  ni irreal").
   Bancos de prueba (efímeros): `scratchpad/sa/sv.js <pc|cel> [oscuro]` (`ROTO=1` prueba el respaldo) y `sv2.js` (con sesión, mayorista
   y botón atrás). Maquetas del concepto: `docs/maquetas/servicios-academia/`.
 - **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) pestaña **Servicios**: **HECHA** (punto de arriba); (b) **Academia Belle** ultra completa ("que

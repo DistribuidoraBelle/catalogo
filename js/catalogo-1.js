@@ -3905,7 +3905,7 @@ function _acLec(dir){
 // 2026-12-12: la pantalla nueva de Servicios vive aparte (servicios/servicios.js + .css, objeto SV2) y se baja la
 // primera vez que se abre. Si no carga, queda la pantalla anterior (_svRender). SV2 se redibuja en cada apertura
 // (toma la sesión y los precios del momento).
-var _SV2_V="26121201", _sv2Estado=0;   // 0 sin pedir · 1 bajando · 2 lista · 3 falló
+var _SV2_V="26121202", _sv2Estado=0;   // 0 sin pedir · 1 bajando · 2 lista · 3 falló
 function _sv2Cargar(cb){
   if(_sv2Estado===2 || _sv2Estado===3){ cb(); return; }
   if(_sv2Estado===1){ (window._sv2Cola=window._sv2Cola||[]).push(cb); return; }
