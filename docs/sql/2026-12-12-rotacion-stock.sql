@@ -12,13 +12,15 @@ create table if not exists public.rotacion_config (
   frecuencia       text    not null default 'semanal' check (frecuencia in ('diaria', 'semanal', 'mensual')),
   dia_semana       int     not null default 1 check (dia_semana between 1 and 7),        -- semanal: qué día cambia (1 = lunes)
   titulo_manual    text,                                                                  -- vacío = título automático
-  tema             text    not null default 'cupon',     -- cupon · etiqueta · sticker · toldo · pase (rotacion/rotacion.css)
+  tema             text    not null default 'cupon',     -- uno de los 25 de rotacion/temas.js
   rebaja_min_pct   numeric not null default 20 check (rebaja_min_pct between 0 and 90),
   min_stock        int     not null default 2 check (min_stock between 1 and 99),
   marcas_excluidas text[]  not null default array['TUBBEES', 'SWISS ARABIAN'],
+  ajustes          jsonb   not null default '{}'::jsonb,   -- por tema: {"<tema>": {"c": colores, "z": tamaños, "ver": qué se muestra, "formas": [...]}} (lo edita el panel)
   updated_at       timestamptz not null default now()
 );
 insert into public.rotacion_config (id) values (1) on conflict (id) do nothing;
+alter table public.rotacion_config add column if not exists ajustes jsonb not null default '{}'::jsonb;
 
 create table if not exists public.rotacion_plan (
   cat          text primary key,
@@ -180,7 +182,8 @@ begin
      set activa = cfg.activa, nombre = v_tit, updated_at = now(),
          plantilla_textos = coalesce(plantilla_textos, '{}'::jsonb) || jsonb_build_object('rot', jsonb_build_object(
            'titulo', v_tit, 'tema', cfg.tema, 'frecuencia', cfg.frecuencia,
-           'cambia', _rotacion_proximo(cfg.frecuencia, cfg.dia_semana)))
+           'cambia', _rotacion_proximo(cfg.frecuencia, cfg.dia_semana),
+           'aj', coalesce(cfg.ajustes -> cfg.tema, '{}'::jsonb)))
    where slug = 'rotacion';
   -- lo que dice el carrito y el panel de ventas al aplicar el precio: "OFERTA DEL DÍA", "OFERTA DE LA SEMANA"…
   update ofertas set etiqueta = left(regexp_replace(upper(v_tit), '^OFERTAS ', 'OFERTA '), 40)
@@ -394,6 +397,9 @@ begin
     tema           = case when coalesce(p ->> 'tema', '') ~ '^[a-z0-9]{1,20}$' then p ->> 'tema' else tema end,
     rebaja_min_pct = coalesce(nullif(p ->> 'rebaja_min_pct', '')::numeric, rebaja_min_pct),
     min_stock      = coalesce(nullif(p ->> 'min_stock', '')::int, min_stock),
+    -- ajustes de los temas: solo colores #rrggbb, números, sí / no y nombres de forma (nada que pueda ser código)
+    ajustes        = case when jsonb_typeof(p -> 'ajustes') = 'object' and length((p -> 'ajustes')::text) < 40000
+                               and (p -> 'ajustes')::text ~ '^[]A-Za-z0-9_#:,.{}" [-]*$' then p -> 'ajustes' else ajustes end,
     marcas_excluidas = case when jsonb_typeof(p -> 'marcas_excluidas') = 'array'
                             then coalesce((select array_agg(upper(btrim(m))) from jsonb_array_elements_text(p -> 'marcas_excluidas') m where btrim(m) <> ''), '{}')
                             else marcas_excluidas end,

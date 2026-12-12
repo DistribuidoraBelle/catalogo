@@ -991,23 +991,41 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   sello del descuento sobre la foto, "Precio oferta", "Antes $…" y "Ahorrás $…", y una tira arriba de la lista (`#rtTira`) con el
   título y la cuenta regresiva (solo si la lista empieza con las ofertas; va arriba de `#xmTira`, no se pelean el lugar). Solo se
   viste si al cliente le corre la oferta (un precio VIP que la descarta queda sin vestir) y nunca una tarjeta que ya vistió Navidad.
-  **Temas** (`TEMAS` en `rotacion.js`, estilos por tema en `rotacion.css`, miniaturas del panel en `rotacion/temas/<tema>.webp`):
-  `cupon` (rojo, troquelado: **el que le gustó a Ger**), `etiqueta` (colgante, amarillo), `sticker` (calcomanía, fucsia), `toldo`
-  (vidriera con toldo, verde), `pase` (pase de abordar, azul). Probar otro sin cambiarlo: `?rtema=sticker`. **Ger rechazó
-  "Dorado" (estuche negro y oro), "Neón" (oscuro con luces) y "Diario" (tapa de diario): "horribles". Lección: para tarjetas de
-  oferta quiere color pleno, plano, con forma de objeto (cupón, etiqueta…) y contorno de tinta, como el resto del sitio; nada
-  oscuro, "de lujo" ni monocromo.** Falta que elija tema, diga cuándo prenderla (sugerido: 26/12, al terminar Navidad) y cada
-  cuánto. Banco de pruebas (efímero): `scratchpad/rot/rot.js <pc|cel> <tema> <nav on|off> <claro|oscuro> [frecuencia]` (catálogo real
-  + la rotación prendida solo en las respuestas; `TEST=1` mide quietud, carrito y apagado) y `scratchpad/aud/rotadm.js` (panel).
-  Para agregar un tema: sumarlo a `TEMAS` / `FUENTES`, sus reglas en `rotacion.css`, la miniatura y la lista `TEMAS` del panel.
-  **20 opciones más EN PRUEBA (2026-12-12, Ger: "hacé unos 21 temas más, que queden 25… comerciales, lindas, atractivas, vas por buen
-  camino… mandame la imagen y las que apruebo seguimos, antes que construyas todo al vicio").** Se le mandaron en imagen, numeradas
-  de la 6 a la 25, solo en PC: 6 Cartel de súper · 7 Cómic · 8 Almanaque · 9 Mensaje de chat · 10 Notificación · 11 Frasco de
-  perfume · 12 Foto instantánea · 13 Bolsa de compras · 14 Caramelo · 15 Marquesina · 16 Sol · 17 Rayo · 18 Banderines · 19 Globos ·
-  20 Estampilla · 21 Premio · 22 Geométrico · 23 Retro · 24 Liquidación · 25 Cuaderno. **No están en el sitio**: el CSS de prueba
-  se arma con `docs/herramientas/rotacion-temas/gen.py` y las capturas con `conc.js` (leer el `LEEME.md` de esa carpeta).
-  **Falta que Ger diga cuáles aprueba**; recién ahí se pasan a `rotacion.css` (con celular y modo oscuro), a `TEMAS` y al panel.
-  **Regla de trabajo que pidió: primero la imagen, después construir.**
+  **Temas: son 25 y Ger los aprobó TODOS (2026-12-12: "AMÉ TODAS… armá el sistema, y que a todas se les pueda editar colores,
+  tamaños de las cosas, desde ahí").** 1 Cupón · 2 Etiqueta · 3 Calcomanía · 4 Vidriera · 5 Pase · 6 Cartel de súper · 7 Cómic ·
+  8 Almanaque · 9 Mensaje de chat · 10 Notificación · 11 Frasco de perfume · 12 Foto instantánea · 13 Bolsa de compras ·
+  14 Caramelo · 15 Marquesina · 16 Sol · 17 Rayo · 18 Banderines · 19 Globos · 20 Estampilla · 21 Premio · 22 Geométrico ·
+  23 Retro · 24 Liquidación · 25 Cuaderno. Antes había rechazado "Dorado" (negro y oro), "Neón" (oscuro) y "Diario" (monocromo):
+  **para tarjetas de oferta quiere color pleno, plano, con forma de objeto y contorno de tinta; nada oscuro, "de lujo" ni monocromo.**
+  **Cómo están hechos:** se ARMAN con `docs/herramientas/rotacion-temas/gen.py` (leer su `LEEME.md`; **no editar a mano
+  `rotacion/rotacion.css`, `rotacion/t/*.css` ni `rotacion/temas.js`**): `rotacion.css` = lo común (6 KB), `rotacion/t/<tema>.css` =
+  un archivo por tema (~7 KB, el catálogo baja solo el elegido), `rotacion/temas.js` = datos (`window.RT_TEMAS`: nombres, colores
+  editables de cada tema, dibujos que cambian con el color, las 10 formas del frasco) que usan el catálogo y el panel. Cada color
+  editable es una variable (`--c1`… `--k`), los tamaños `--zn` nombre / `--zp` precio / `--zs` sello / `--zc` cinta.
+  **Ajustes por tema (panel → Rotación de stock → "🎛 Ajustar «tema»"):** colores, tamaños (60 a 160 %), qué se muestra (tira,
+  cinta, sello, "Ahorrás") y, en el Frasco, **una o varias formas** (clásico, redondo, hombros, facetado, ánfora, árabe, barril,
+  atomizador, escalonado, trapecio; con varias, cada producto sale con una distinta). Cada tema recuerda los suyos. Se guardan en
+  `rotacion_config.ajustes` (`{"<tema>": {"c":{…}, "z":{…}, "ver":{…}, "formas":[…]}}`; la base solo acepta colores, números y
+  nombres simples) y `_rotacion_sync()` manda los del tema elegido en `plantilla_textos.rot.aj`. En el catálogo los aplica
+  `RT_TEMAS.css()` (hoja `#rtAj`) y `html[data-rtno]`; `RT_TEMAS.limpiar()` descarta todo lo que no sea un color `#rrggbb`, un
+  tamaño o una forma conocida. **Vista previa en vivo del panel:** un marco con `index.html?rtprevia=1` (el catálogo de verdad, sin
+  Navidad, con 8 productos y precios DE EJEMPLO en memoria; no se puede pedir desde ahí) al que el panel le manda
+  `RT.previa({tema, aj, titulo, frecuencia})` en cada cambio; botones 📱 / 🖥. Miniaturas del selector: `rotacion/temas/<tema>.webp`.
+  **La caja del precio de la oferta se busca como `.popt[style*="grid-column"]`, no `.popt.lit`**: el catálogo le saca `lit` cuando el
+  cliente sube la cantidad (el tema se perdía ahí; a Navidad le pasa lo mismo con su `.popt.lit[style*="grid-column"]`: revisar).
+  Probar otro tema sin cambiarlo: `?rtema=sticker`. Falta que Ger diga cuándo prenderla (sugerido: 26/12, al terminar Navidad) y
+  cada cuánto. Bancos de prueba: `docs/herramientas/rotacion-temas/conc.js` (los 25, PC y celular) y `prev.js` (vista previa);
+  efímeros en el scratchpad: `rot/rot.js` (`TEST=1`: quietud, carrito, apagado) y `aud/rotadm.js` (panel con base de mentira).
+  **Regla de trabajo que pidió Ger: primero la imagen, después construir.**
+- **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) rehacer la pestaña **Servicios** del catálogo:
+  todos los beneficios de Belle, bien didáctico y completo, para conseguir clientes; (b) **Academia Belle** ultra completa ("que
+  entres y parezca que estás entrando a un museo, a una academia": mucha información de perfumes, notas, combinaciones, olores,
+  ejercicios y VARIOS quiz); (c) las **estadísticas de la campaña de Navidad** andan mal ("entro y no se ven, o se ve cualquier
+  dato"): revisar `_campStatsCargar` contra `navidad_rotacion` (los productos cambian todos los días); (d) que el vendedor pueda
+  **unificar órdenes de un mismo cliente** en una sola (`UNI-605544`): solo del mismo cliente, se crea una orden nueva que aclara de
+  cuáles viene, el cliente la ve unificada en su panel y David también; tiene que ser atómico en el servidor. Hecho ese mismo día:
+  los **incobrables / suspendidos ya no aparecen en Dormidos ni Enfriados** (`ventas.html › _cdCargar`, mapa `_noIr`); Ger ya marcó a
+  Acevedo (cliente 835: puntaje 5, bloqueado, ORD-384352 cancelado y en `incobrables`).
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
