@@ -298,3 +298,8 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
 
 ## Fotos de ocasiones según el público (2026-12-06)
 - En perfumes de MUJER las fotos de "ideal para" (día a día, oficina, eventos, noche, salidas) tienen que mostrar MUJERES; en los de hombre, hombres. Citas / verano pueden ser parejas. Ger lo marcó en la serie JPG partes 4 y 5 (salían hombres en oficina y día a día).
+
+## IDEAS PENDIENTES (para más adelante, NO hacer todavía)
+- **2026-12-12 · Video "Cómo empezar a vender perfumes"** (idea de Ger): informativo pero indirectamente publicidad para que compren en Belle.
+  Recomendar arrancar con **los 10 perfumes más vendidos** (mencionarlos, sacar el top 10 real de las ventas), explicar cómo hacer
+  (cómo arrancar, a quién venderle, cómo generar ingresos) y cerrar llevando a distribuidorabelle.com.
