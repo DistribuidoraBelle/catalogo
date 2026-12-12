@@ -472,7 +472,7 @@ function totales(ventas, gastos, cj, rg, cf){
   var fact=0, costo=0, unid=0;
   cj.todo.forEach(function(v){
     var cu=v._extra?0:(cf.costoUnit(v)||0);
-    fact+=cj.fact(v); costo+=cj.costo(v,cu); unid+=(v._extra||String(v.segmento||"").toLowerCase()==="financiacion")?0:(parseInt(v.cantidad)||0);   // una cuota no es una unidad
+    fact+=cj.fact(v); costo+=cj.costo(v,cu); unid+=(v._extra||String(v.segmento||"").toLowerCase()==="financiacion"||String(v.segmento||"").toLowerCase()==="envio")?0:(parseInt(v.cantidad)||0);   // una cuota o el cobro de un envío no es una unidad
   });
   var gasto=(gastos||[]).reduce(function(s,g){ return s+num(g.monto); },0);
   var ap=_repAparte(rg, cf.costoUnit);
@@ -581,7 +581,7 @@ RP.resumen=function(){
     // productos (por lo vendido, línea completa) y marcas
     var porProd={}, porMarca={};
     vAct.forEach(function(v){
-      var seg=String(v.segmento||"").toLowerCase(); if(seg==="financiacion") return;
+      var seg=String(v.segmento||"").toLowerCase(); if(seg==="financiacion"||seg==="envio") return;
       var t=num(v.total), c=(cf.costoUnit(v)||0)*(parseInt(v.cantidad)||0), k=v.producto_id||v.producto_nombre; if(!k) return;
       var o=porProd[k]||(porProd[k]={n:v.producto_nombre||("ID "+k), fact:0, gan:0, unid:0}); o.fact+=t; o.gan+=t-c; o.unid+=parseInt(v.cantidad)||0;
       var p=cf.producto(v), m=(p&&p.empresa) ? String(p.empresa).trim() : ""; if(!m){ var pn=String(v.producto_nombre||""); m=pn.indexOf(" - ")>0 ? pn.split(" - ")[0].trim() : "Sin marca"; }

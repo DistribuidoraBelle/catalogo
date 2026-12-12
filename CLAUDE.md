@@ -1052,9 +1052,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (`_envChip`, `_envAppLinea`). El admin lo ve en el detalle del pedido y lo cambia desde ⋯ (`belle.html › _adminEnvioPaga`). Cada
   cambio queda en el historial del pedido. El disparador `trg_pedido_total_con_envio` saca el envío de `total_con_envio` cuando lo
   asume la empresa (así Cobranzas, puntaje e incobrables no lo cuentan como deuda) y `pedidos_unificar` lo respeta.
-  **Ojo, sin resolver:** los cobros del sistema siguen registrando solo los productos (`total`). La plata del envío que cobra el
-  vendedor NO entra en el cobro ni en la caja diaria: si la cobra en efectivo, el conteo de la caja le va a dar esa diferencia.
-  Falta que Ger diga si esa plata tiene que entrar a la caja (habría que sumarla al cobro) o si va aparte.
+  **La plata del envío entra al saldo y a la caja del vendedor (Ger, 2026-12-12: "sí obvio, se suma a la plata encima del
+  vendedor").** ⚠ **A MEDIO HACER: la parte de la base NO está aplicada.** `docs/sql/2026-12-12-envio-cobrado-venta.sql` (leer su
+  cabecera): cuando un pedido con envío a cargo del cliente queda `cobrado`, un disparador diferido anota una venta
+  `segmento = 'envio'`, `nro_orden = 'ENV-<nro del pedido>'`, a nombre del vendedor al que se le acreditaron las ventas del pedido;
+  al ser una venta confirmada entra sola en `_saldo_vendedor_calc`, la caja diaria y el cierre, sin tocar el total del pedido ni
+  los cobros. Se saca sola si se anula el cobro, si el envío pasa a "lo asume la empresa" o si se elimina el pedido. **La prueba
+  en seco quedó sin correr** (Supabase pidió la confirmación de Ger y no llegó): hay que correrla (está descrita en el archivo) y
+  recién después aplicar. Lo que SÍ está subido: Reportes ya conoce el tramo `envio` (`belle.html` y `js/reportes-pro.js`: ingreso
+  sin costo de mercadería, no cuenta como unidad, `_segCanon` → "Envíos cobrados"); sin la base aplicada no cambia nada.
+  Falta también: decirle al vendedor en el cartel de Gestionar que el envío se suma solo a su caja al cobrar el pedido.
 - **Tarjeta de Navidad al subir la cantidad (2026-12-12, arreglado):** el catálogo le saca la clase `lit` a la caja del precio cuando el
   cliente sube la cantidad y la tarjeta perdía "Precio de Navidad", el precio grande y el recuadro crema. En `navidad.css` la caja se
   busca como `.popt[style*="grid-column"]` (igual que la rotación). Prueba: `scratchpad/nav/cant.js`.
