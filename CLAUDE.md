@@ -1097,7 +1097,34 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   ni irreal").
   Bancos de prueba (efímeros): `scratchpad/sa/sv.js <pc|cel> [oscuro]` (`ROTO=1` prueba el respaldo) y `sv2.js` (con sesión, mayorista
   y botón atrás). Maquetas del concepto: `docs/maquetas/servicios-academia/`.
-- **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) pestaña **Servicios**: **HECHA** (punto de arriba); (b) **Academia Belle** ultra completa ("que
+- **Academia Belle nueva · "El museo y escuela del perfume" (2026-12-12, Ger aprobó el concepto en imagen: "me encantó todo";
+  la fachada la rechazó una vez —"parece una IGLESIA"— y aprobó la segunda).** Vive aparte, en **`academia/`**:
+  `academia.js` (motor, objeto `AC2`) + `academia.css` (prefijo `ac2-`, siempre en claro) + **`datos/`** (el contenido:
+  `salas-1.js` salas 1–6, `salas-2.js` 7–12, `salas-3.js` 13–18, `extras.js` gimnasio / glosario / mitos / preguntas de clientes /
+  "adiviná la nota"; el formato y las **reglas de escritura** están en `datos/LEEME.md` y se comprueban con
+  `node academia/datos/validar.js academia/datos/*.js`, que tiene que terminar en `OK`). Lo trae `abrirAcademia()` de
+  `js/catalogo-1.js` la primera vez (`_ac2Cargar`, versión `_AC2_V`); **si no carga, queda la Academia anterior** (`_acRender` y sus
+  6 salas, que siguen en `catalogo-1.js`). Qué tiene: entrada con la fachada (SVG dentro de `academia.js`, `FACHADA`) · **pasaporte**
+  con un sello por sala y nivel (Visitante → Aprendiz → Conocedor → Experto → Nariz de oro → Maestro perfumista) · plano con
+  **5 alas y 18 salas** (lista `SALAS` del motor: id, ala, color, título, bajada) · cada sala = 9 a 12 piezas + **"Olelo en el
+  catálogo"** (perfumes reales con stock cuyas `notas` tienen las de la sala, uno por marca, sin precios; tocar abre la ficha) +
+  ejercicio con pasos para tildar + **examen** (5 preguntas al azar de 6, con 4 bien se sella) + dato para contarle a un cliente ·
+  **Gimnasio de la nariz** (30 ejercicios) · **Sala de exámenes** (contrarreloj de 60 s, adiviná la nota, verdadero o falso y el
+  **examen final**: 20 preguntas, se aprueba con 16, se abre con 12 salas selladas) · **Biblioteca** (glosario con buscador, mitos,
+  preguntas de clientes) · **diploma** con el nombre del cliente (lienzo → descargar o compartir). Cuatro salas enganchan las
+  experiencias interactivas de la Academia vieja (`extra` en `SALAS`: pirámide → "Cómo huele con las horas", notas → enciclopedia
+  con fotos, familias, concentraciones): se abren adentro y "← Todas las salas" (`_acIr("hub")`) vuelve a la sala nueva.
+  **Reglas:** sin sesión se ve la entrada y **la Sala 1 (abierta para todos)**; el resto pide cuenta (como la Academia vieja).
+  **El avance se guarda en el aparato** (`localStorage belle_ac2_<id del cliente>`), no en la base: si cambia de teléfono, empieza
+  de cero (pasarlo a la base queda pendiente si Ger lo pide). Cada vista se anota en la pila de ventanas del catálogo
+  (`ac2v1`, `ac2v2`…): **el atrás del celular vuelve un paso** y recién en la entrada cierra la Academia. El contenido NO afirma nada
+  de cómo trabaja Belle (envíos, pagos, cambios), no nombra pares "X se parece a Y" y evita las palabras prohibidas: **si se agrega
+  o corrige contenido, respetar `datos/LEEME.md` y pasar el validador.** Los íconos son dibujos del motor (`IC`), no emojis.
+  **Fachada: lo que la hacía iglesia y no hay que repetir** = cruz o "+" en el frontón, portón en arco, ventanas en arco, edificio
+  angosto y alto. Maquetas: `docs/maquetas/servicios-academia/`. Bancos de prueba (efímeros): `scratchpad/aca/t.js <pc|cel> [anon]`
+  (`SALA=<id>`: recorre una sala, rinde mal y bien, prueba el atrás y las tres salas especiales) y `v.js` (salas viejas enganchadas,
+  abrir un perfume, `ROTO=1` = respaldo).
+- **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) pestaña **Servicios**: **HECHA** (punto de arriba); (b) **Academia Belle**: **HECHA** (punto de arriba; pedido original: "que
   entres y parezca que estás entrando a un museo, a una academia": mucha información de perfumes, notas, combinaciones, olores,
   ejercicios y VARIOS quiz); (c) unificar órdenes de un mismo cliente: **HECHO** (ver el punto de arriba). Hecho ese mismo día:
   **estadísticas de campañas que cambian de productos solas** (Navidad, rotación): `_campStatsCargar` contaba solo con los

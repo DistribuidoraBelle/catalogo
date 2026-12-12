@@ -3659,11 +3659,37 @@ function _acAnimIn(){
 }
 
 // ── Navegación ──
-function _acIr(sec){ _acState.sec=sec; if(sec!=="timeline"){} _acRender(); document.getElementById("academiaOverlay").scrollTop=0; }
+function _acIr(sec){
+  // 2026-12-12: con la Academia nueva cargada, "volver a todas las salas" vuelve a la sala nueva desde donde se abrió
+  if(sec==="hub" && _ac2Estado===2 && window.AC2){ try{ AC2.volver(); return; }catch(e){} }
+  _acState.sec=sec; if(sec!=="timeline"){} _acRender(); document.getElementById("academiaOverlay").scrollTop=0; }
+// ── Academia nueva (2026-12-12): "El museo y escuela del perfume". Vive en academia/ (academia.js + academia.css +
+// datos/*.js). Se baja la primera vez que se abre; si no carga, queda la Academia anterior (_acRender, acá arriba).
+var _AC2_V="26121201", _ac2Estado=0;   // 0 sin pedir · 1 bajando · 2 lista · 3 falló
+function _ac2Cargar(cb){
+  if(_ac2Estado===2 || _ac2Estado===3){ cb(); return; }
+  if(_ac2Estado===1){ (window._ac2Cola=window._ac2Cola||[]).push(cb); return; }
+  _ac2Estado=1; window._ac2Cola=[cb];
+  var fin=function(){ if(_ac2Estado!==1) return; _ac2Estado=(window.AC2 && AC2.render && window.AC2_SALAS)?2:3; var q=window._ac2Cola||[]; window._ac2Cola=[]; q.forEach(function(f){ try{ f(); }catch(e){} }); };
+  try{
+    var c=document.createElement("link"); c.rel="stylesheet"; c.href="academia/academia.css?v="+_AC2_V; document.head.appendChild(c);
+    var arch=["academia/datos/salas-1.js","academia/datos/salas-2.js","academia/datos/salas-3.js","academia/datos/extras.js","academia/academia.js"], faltan=arch.length;
+    var uno=function(){ faltan--; if(faltan<=0) fin(); };
+    arch.forEach(function(a){ var j=document.createElement("script"); j.src=a+"?v="+_AC2_V; j.async=false; j.onload=uno; j.onerror=uno; document.head.appendChild(j); });
+    setTimeout(fin, 9000);
+  }catch(e){ _ac2Estado=3; cb(); }
+}
+function _acDibujar(ov){
+  if(_ac2Estado===2){ try{ AC2.render(ov); return; }catch(e){ console.error("[academia]",e); _ac2Estado=3; } }
+  _acState.sec="hub"; _acRender();
+}
 function abrirAcademia(){
   var ov=document.getElementById("academiaOverlay"); if(!ov)return;
-  _acState.sec="hub";
-  _acRender();
+  if(_ac2Estado===2 || _ac2Estado===3){ _acDibujar(ov); }
+  else {
+    ov.innerHTML="<div style='min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f4ee'><div class='cat-spin'></div></div>";
+    _ac2Cargar(function(){ var o=document.getElementById("academiaOverlay"); if(o && o.classList.contains("ac-open")){ _acDibujar(o); o.scrollTop=0; } });
+  }
   _acScrollY=window.pageYOffset||document.documentElement.scrollTop||0;
   ov.scrollTop=0;
   ov.classList.add("ac-open");
@@ -3673,6 +3699,9 @@ function abrirAcademia(){
   if(typeof _catModalBackRegistrar==="function"){ try{ _catModalBackRegistrar("academiaOverlay", cerrarAcademia); }catch(e){} }
 }
 function cerrarAcademia(){
+  try{ if(window.AC2 && AC2.alCerrar) AC2.alCerrar(); }catch(e){}
+  // si se cierra con un botón (no con el atrás), se saca su anotación de la pila de ventanas: si no, quedaba una de más
+  try{ if(typeof _catModalBackDesregistrar==="function") _catModalBackDesregistrar("academiaOverlay"); }catch(e){}
   var ov=document.getElementById("academiaOverlay"); if(ov)ov.classList.remove("ac-open");
   document.documentElement.style.overflow="";
   document.body.style.overflow="";
