@@ -146,7 +146,7 @@ declare
   v_otros bigint[] := '{}';
   v_cli bigint; v_vend integer; v_n_vend int; v_n_cc int; v_n_transf int; v_n_ent int;
   v_items jsonb := '[]'::jsonb; v_de jsonb := '[]'::jsonb; v_snap jsonb := '[]'::jsonb; v_arr jsonb;
-  v_total numeric := 0; v_desc numeric := 0; v_envio numeric := 0; v_tce boolean := false;
+  v_total numeric := 0; v_desc numeric := 0; v_envio numeric := 0; v_envio_cli numeric := 0; v_tce boolean := false;
   v_notas text; v_dedic text; v_ndesc text; v_nros text[] := '{}'; v_vistas text[] := '{}';
   v_estado text; v_envio_est text; v_forma text; v_n_forma int; v_camp uuid; v_n_camp int; v_venc date;
   v_nro text; v_prev jsonb; v_out jsonb; v_par bigint; v_i int;
@@ -248,6 +248,8 @@ begin
     v_total := v_total + coalesce(r.total, 0);
     v_desc  := v_desc  + coalesce(r.descuento, 0);
     v_envio := v_envio + coalesce(r.costo_envio, 0);
+    -- el envío que asume la empresa (envio_paga = 'empresa') no entra en lo que debe el cliente
+    if r.envio_paga is distinct from 'empresa' then v_envio_cli := v_envio_cli + coalesce(r.costo_envio, 0); end if;
     v_tce   := v_tce or r.total_con_envio is not null;
     v_nros  := v_nros || coalesce(nullif(r.nro_orden, ''), '#' || r.id);
     -- las notas se juntan sin repetir (casi siempre son todas "Cliente: … | Tel: …")
@@ -330,8 +332,9 @@ begin
     total = v_total::int,
     descuento = v_desc,
     notas_descuento = v_ndesc,
-    costo_envio = v_envio,
-    total_con_envio = case when v_tce then v_total + v_envio else null end,
+    costo_envio = case when v_envio_cli > 0 then v_envio_cli else v_envio end,
+    envio_paga = case when v_envio > 0 and v_envio_cli = 0 then 'empresa' else null end,
+    total_con_envio = case when v_tce then v_total + v_envio_cli else null end,
     estado = v_estado,
     estado_envio = v_envio_est,
     vendedor_id = v_vend,

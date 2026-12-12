@@ -1044,8 +1044,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `total` o `costo_envio` y nadie tocó `total_con_envio` en ese mismo cambio, se mueve la misma diferencia; **es por diferencia a
   propósito**: con recargo de cuenta corriente `cc_generar_cuotas_web` deja `total = total_con_envio` con el envío adentro) y los 176
   corregidos, con el valor viejo de cada uno en `_tce_antes_20261212`. Los pedidos que carga el vendedor siguen con `total_con_envio`
-  vacío. **Sin resolver, es decisión de Ger:** los cobros del panel usan `total` (sin envío): en los 5 pedidos cobrados que tenían
-  envío de $10.000, lo cobrado fue `total`, o sea que el envío no entra en lo que cobra el vendedor.
+  vacío.
+- **Envío: ¿lo paga el cliente o lo asume la empresa? (2026-12-12, pedido de Ger; aplicado).** `pedidos_catalogo.envio_paga`: vacío o
+  `'cliente'` = lo paga el cliente (**lo que vale si nadie indica nada**), `'empresa'` = lo asume la empresa. Solo importa en pedidos
+  con `costo_envio > 0` (25 en toda la historia). El vendedor lo ve y lo elige en un cartel dentro de Gestionar (`ventas.html`, bloque
+  `#envioPagaJs`: `_envMgCartel` / `_envElegir`, con la cuenta "productos + envío = total a cobrar"), y hay una etiqueta en la tarjeta
+  (`_envChip`, `_envAppLinea`). El admin lo ve en el detalle del pedido y lo cambia desde ⋯ (`belle.html › _adminEnvioPaga`). Cada
+  cambio queda en el historial del pedido. El disparador `trg_pedido_total_con_envio` saca el envío de `total_con_envio` cuando lo
+  asume la empresa (así Cobranzas, puntaje e incobrables no lo cuentan como deuda) y `pedidos_unificar` lo respeta.
+  **Ojo, sin resolver:** los cobros del sistema siguen registrando solo los productos (`total`). La plata del envío que cobra el
+  vendedor NO entra en el cobro ni en la caja diaria: si la cobra en efectivo, el conteo de la caja le va a dar esa diferencia.
+  Falta que Ger diga si esa plata tiene que entrar a la caja (habría que sumarla al cobro) o si va aparte.
 - **Tarjeta de Navidad al subir la cantidad (2026-12-12, arreglado):** el catálogo le saca la clase `lit` a la caja del precio cuando el
   cliente sube la cantidad y la tarjeta perdía "Precio de Navidad", el precio grande y el recuadro crema. En `navidad.css` la caja se
   busca como `.popt[style*="grid-column"]` (igual que la rotación). Prueba: `scratchpad/nav/cant.js`.

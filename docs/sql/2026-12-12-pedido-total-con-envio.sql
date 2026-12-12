@@ -25,23 +25,30 @@
 --     from _tce_antes_20261212 a where a.id = p.id and p.id = <id>;
 -- ════════════════════════════════════════════════════════════════════════════
 
+-- ¿Quién paga el envío? (mismo día, pedido de Ger) pedidos_catalogo.envio_paga: null o 'cliente' = lo paga el cliente,
+-- 'empresa' = lo asume la empresa. Lo marca el vendedor (cartel en Gestionar) o el admin. Si lo asume la empresa, el envío
+-- deja de contarse en total_con_envio (= lo que debe el cliente), así Cobranzas, puntaje e incobrables no lo cuentan.
+alter table public.pedidos_catalogo add column if not exists envio_paga text;
+alter table public.pedidos_catalogo drop constraint if exists pedidos_catalogo_envio_paga_chk;
+alter table public.pedidos_catalogo add constraint pedidos_catalogo_envio_paga_chk check (envio_paga is null or envio_paga in ('cliente','empresa'));
+
 create or replace function public._trg_pedido_total_con_envio()
  returns trigger language plpgsql set search_path to 'public'
 as $fn$
+declare d numeric;
 begin
-  if new.total_con_envio is not null
-     and new.total_con_envio is not distinct from old.total_con_envio
-     and (coalesce(new.total, 0) <> coalesce(old.total, 0) or coalesce(new.costo_envio, 0) <> coalesce(old.costo_envio, 0)) then
-    new.total_con_envio := old.total_con_envio
-      + (coalesce(new.total, 0) - coalesce(old.total, 0))
-      + (coalesce(new.costo_envio, 0) - coalesce(old.costo_envio, 0));
+  if new.total_con_envio is not null and new.total_con_envio is not distinct from old.total_con_envio then
+    d := (coalesce(new.total, 0) - coalesce(old.total, 0))
+       + (case when new.envio_paga = 'empresa' then 0 else coalesce(new.costo_envio, 0) end)
+       - (case when old.envio_paga = 'empresa' then 0 else coalesce(old.costo_envio, 0) end);
+    if d <> 0 then new.total_con_envio := old.total_con_envio + d; end if;
   end if;
   return new;
 end
 $fn$;
 revoke all on function public._trg_pedido_total_con_envio() from public, anon, authenticated;
 drop trigger if exists trg_pedido_total_con_envio on public.pedidos_catalogo;
-create trigger trg_pedido_total_con_envio before update of total, costo_envio on public.pedidos_catalogo
+create trigger trg_pedido_total_con_envio before update of total, costo_envio, envio_paga on public.pedidos_catalogo
   for each row execute function public._trg_pedido_total_con_envio();
 
 -- respaldo de los valores viejos + corrección (ya corrido: no hace falta volver a correrlo)
