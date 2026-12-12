@@ -1000,6 +1000,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   cuánto. Banco de pruebas (efímero): `scratchpad/rot/rot.js <pc|cel> <tema> <nav on|off> <claro|oscuro> [frecuencia]` (catálogo real
   + la rotación prendida solo en las respuestas; `TEST=1` mide quietud, carrito y apagado) y `scratchpad/aud/rotadm.js` (panel).
   Para agregar un tema: sumarlo a `TEMAS` / `FUENTES`, sus reglas en `rotacion.css`, la miniatura y la lista `TEMAS` del panel.
+  **20 opciones más EN PRUEBA (2026-12-12, Ger: "hacé unos 21 temas más, que queden 25… comerciales, lindas, atractivas, vas por buen
+  camino… mandame la imagen y las que apruebo seguimos, antes que construyas todo al vicio").** Se le mandaron en imagen, numeradas
+  de la 6 a la 25, solo en PC: 6 Cartel de súper · 7 Cómic · 8 Almanaque · 9 Mensaje de chat · 10 Notificación · 11 Frasco de
+  perfume · 12 Foto instantánea · 13 Bolsa de compras · 14 Caramelo · 15 Marquesina · 16 Sol · 17 Rayo · 18 Banderines · 19 Globos ·
+  20 Estampilla · 21 Premio · 22 Geométrico · 23 Retro · 24 Liquidación · 25 Cuaderno. **No están en el sitio**: el CSS de prueba
+  se arma con `docs/herramientas/rotacion-temas/gen.py` y las capturas con `conc.js` (leer el `LEEME.md` de esa carpeta).
+  **Falta que Ger diga cuáles aprueba**; recién ahí se pasan a `rotacion.css` (con celular y modo oscuro), a `TEMAS` y al panel.
+  **Regla de trabajo que pidió: primero la imagen, después construir.**
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
