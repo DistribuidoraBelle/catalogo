@@ -12,7 +12,7 @@ create table if not exists public.rotacion_config (
   frecuencia       text    not null default 'semanal' check (frecuencia in ('diaria', 'semanal', 'mensual')),
   dia_semana       int     not null default 1 check (dia_semana between 1 and 7),        -- semanal: qué día cambia (1 = lunes)
   titulo_manual    text,                                                                  -- vacío = título automático
-  tema             text    not null default 'dorado',
+  tema             text    not null default 'cupon',     -- cupon · etiqueta · sticker · toldo · pase (rotacion/rotacion.css)
   rebaja_min_pct   numeric not null default 20 check (rebaja_min_pct between 0 and 90),
   min_stock        int     not null default 2 check (min_stock between 1 and 99),
   marcas_excluidas text[]  not null default array['TUBBEES', 'SWISS ARABIAN'],
@@ -182,6 +182,9 @@ begin
            'titulo', v_tit, 'tema', cfg.tema, 'frecuencia', cfg.frecuencia,
            'cambia', _rotacion_proximo(cfg.frecuencia, cfg.dia_semana)))
    where slug = 'rotacion';
+  -- lo que dice el carrito y el panel de ventas al aplicar el precio: "OFERTA DEL DÍA", "OFERTA DE LA SEMANA"…
+  update ofertas set etiqueta = left(regexp_replace(upper(v_tit), '^OFERTAS ', 'OFERTA '), 40)
+   where campania_id = (select id from ofertas_campanias where slug = 'rotacion');
 end;
 $fn$;
 

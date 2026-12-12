@@ -973,9 +973,33 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   el puntaje (1 y 2 entero, 3 al 80 %, 4 al 30 %, 5 nada: es un supuesto, está aclarado en pantalla). El selector de período no
   aplica. **Banco de pruebas del admin:** ahora que supabase-js es local, los guiones con base de mentira tienen que cortar
   `**/js/vendor/supabase-*` (si no, la página vuelve a la pantalla de ingreso) — `scratchpad/aud/flujo.js` y `rent.js`.
-  (6) **Pestaña "Rotación de stock" en
-  Ofertas y campañas: PENDIENTE** — las condiciones para armar campañas que muevan lo que no rota (generalizar lo de Navidad:
-  `navidad_plan` / `_navidad_candidatos` / `navidad_rotar`).
+  (6) **Rotación de stock — HECHA (2026-12-12), APAGADA hasta que Ger la prenda.** Ver el punto siguiente.
+- **Rotación de stock · "Ofertas del día / de la semana / del mes" (2026-12-12).** Ofertas automáticas con lo que hace más que no
+  se vende (Navidad generalizada). **Panel:** Ofertas → pestaña "♻️ Rotación de stock" (`js/adm-rotacion.js`, archivo aparte): prender /
+  apagar, cada cuánto cambian (diaria / semanal con día / mensual), título (automático según la frecuencia, o a mano), tema de las
+  tarjetas, cuántos y con qué ganancia por categoría, rebaja mínima, stock mínimo, marcas que no entran, "Ver qué saldría" (no
+  publica), "Cambiar las ofertas ahora", lo publicado con unidades vendidas y la lista de lo más parado. **Base**
+  (`docs/sql/2026-12-12-rotacion-stock.sql`, aplicado): `rotacion_config` / `rotacion_plan` / `rotacion_historial`, campaña
+  `rotacion` (id `7c1f0c52-3b6e-4d57-9a41-5e8b2a6d9f10`, **sin pestaña propia**) con su oferta `precio_unico`;
+  `rotacion_estado()` / `rotacion_guardar({…})` / `rotacion_simular(n)` / `rotacion_rotar(dry, origen, forzar)` /
+  `rotacion_parados(n)` (solo admin) y `rotacion_tick()` (reloj `belle-rotacion-tick`, cada 5 min: arma el ciclo si falta y
+  reemplaza lo agotado). `_rotacion_sync()` deja en la campaña `plantilla_textos.rot = {titulo, tema, frecuencia, cambia}` y en la
+  oferta la etiqueta ("OFERTA DEL DÍA"…). No usa productos con oferta propia ni que estén en otra campaña activa. El panel no
+  calcula precios: todo sale de la base. **Catálogo:** el orden (primero en cada pestaña, `orden` 101+; con Navidad al aire van
+  después de las de Navidad) y el precio los pone el catálogo de siempre; `rotacion/rotacion.js` + `rotacion.css` (los trae
+  `#rtCarga` de `index.html` solo si la campaña está prendida) visten las tarjetas: clase `rtc rt-<tema>`, cinta con el título,
+  sello del descuento sobre la foto, "Precio oferta", "Antes $…" y "Ahorrás $…", y una tira arriba de la lista (`#rtTira`) con el
+  título y la cuenta regresiva (solo si la lista empieza con las ofertas; va arriba de `#xmTira`, no se pelean el lugar). Solo se
+  viste si al cliente le corre la oferta (un precio VIP que la descarta queda sin vestir) y nunca una tarjeta que ya vistió Navidad.
+  **Temas** (`TEMAS` en `rotacion.js`, estilos por tema en `rotacion.css`, miniaturas del panel en `rotacion/temas/<tema>.webp`):
+  `cupon` (rojo, troquelado: **el que le gustó a Ger**), `etiqueta` (colgante, amarillo), `sticker` (calcomanía, fucsia), `toldo`
+  (vidriera con toldo, verde), `pase` (pase de abordar, azul). Probar otro sin cambiarlo: `?rtema=sticker`. **Ger rechazó
+  "Dorado" (estuche negro y oro), "Neón" (oscuro con luces) y "Diario" (tapa de diario): "horribles". Lección: para tarjetas de
+  oferta quiere color pleno, plano, con forma de objeto (cupón, etiqueta…) y contorno de tinta, como el resto del sitio; nada
+  oscuro, "de lujo" ni monocromo.** Falta que elija tema, diga cuándo prenderla (sugerido: 26/12, al terminar Navidad) y cada
+  cuánto. Banco de pruebas (efímero): `scratchpad/rot/rot.js <pc|cel> <tema> <nav on|off> <claro|oscuro> [frecuencia]` (catálogo real
+  + la rotación prendida solo en las respuestas; `TEST=1` mide quietud, carrito y apagado) y `scratchpad/aud/rotadm.js` (panel).
+  Para agregar un tema: sumarlo a `TEMAS` / `FUENTES`, sus reglas en `rotacion.css`, la miniatura y la lista `TEMAS` del panel.
 - **Internacionales: sin sesión, solo precio de lista (2026-12-08, pedido de Ger; "en la pestaña de internacionales nomás, por ahora").**
   Vale para los productos con `cat_catalogo = 'internacionales'` (se ven así en su pestaña y en cualquier lugar donde aparezcan: búsqueda,
   destacados del inicio, trío, quiz, compartir). `js/catalogo-1.js`: `_soloLista(p)` (no hay `_catCliente` + internacional), `calcP` iguala
