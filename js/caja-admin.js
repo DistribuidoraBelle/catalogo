@@ -19,6 +19,9 @@
 
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   function nomCli(s){ return String(s==null?'':s).replace(/\s*[—–-]+\s*$/,'').replace(/\s+/g,' ').trim() || 'Cliente'; }
+  // plata de un envío que cobró el vendedor: venta 'ENV-<nro del pedido>' (docs/sql/2026-12-12-envio-cobrado-venta.sql)
+  function esEnv(nro){ return /^ENV-/.test(String(nro||'')); }
+  function envTxt(nro){ return '🚚 Envío del pedido '+String(nro||'').slice(4); }
   function num(n){ n=Number(n); return isNaN(n)?0:n; }
   function plata(n){ n=Math.round(num(n)); return (n<0?'−':'')+'$'+Math.abs(n).toLocaleString('es-AR'); }
   function signo(n){ n=Math.round(num(n)); return (n<0?'−':'+')+'$'+Math.abs(n).toLocaleString('es-AR'); }
@@ -379,9 +382,9 @@
       +"</div></div>";
 
     // ── top productos + quién pagó ──
-    var top=(D.top||[]).slice(0,8), mx=1; top.forEach(function(t){ if(num(t.total)>mx) mx=num(t.total); });
+    var top=(D.top||[]).filter(function(t){ return String(t.nombre||'').indexOf('🚚 Envío')!==0; }).slice(0,8), mx=1; top.forEach(function(t){ if(num(t.total)>mx) mx=num(t.total); });
     var pg={}, pgl=[], mc=1;
-    (D.movimientos||[]).forEach(function(m){ if(m.tipo==='cobro'){ var k=nomCli(m.detalle); pg[k]=(pg[k]||0)+num(m.monto); } });
+    (D.movimientos||[]).forEach(function(m){ if(m.tipo==='cobro'){ var k=esEnv(m.nro_orden)?'🚚 Envíos cobrados':nomCli(m.detalle); pg[k]=(pg[k]||0)+num(m.monto); } });
     for(var k in pg){ if(Object.prototype.hasOwnProperty.call(pg,k)) pgl.push([k,pg[k]]); }
     pgl.sort(function(a,b){return b[1]-a[1];}); pgl=pgl.slice(0,8); pgl.forEach(function(p){ if(p[1]>mc) mc=p[1]; });
     h+="<div class='cj-2'><div class='cj-b'><h3>Productos más vendidos</h3>"+(top.length?'':"<div class='cj-nota'>Sin ventas ese día.</div>");
@@ -399,7 +402,7 @@
     h+="<div class='cj-b'><h3>Órdenes del día <span class='cj-tag'>"+ords.length+" · tocá una para ver los productos</span></h3><div class='cj-tw'><table class='cj-t'><tr><th>Hora</th><th>Orden</th><th>Cliente</th><th class='r'>Unid.</th><th>Pago</th><th class='r'>Total</th></tr>";
     ords.forEach(function(o,n){
       var ab=!!ST.abiertas[o.nro];
-      h+="<tr class='cj-o' onclick='cajaOrden(\""+esc(o.nro)+"\")'><td class='n nw' style='color:var(--tx3)'>"+esc(o.hora)+"</td><td class='nw'>"+esc(o.nro)+"</td><td>"+esc(nomCli(o.cliente))+"</td><td class='r n'>"+num(o.unidades)+"</td><td class='nw' style='color:var(--tx2)'>"+esc(o.medio)+"</td><td class='r n'><b>"+plata(o.total)+"</b></td></tr>";
+      h+="<tr class='cj-o' onclick='cajaOrden(\""+esc(o.nro)+"\")'><td class='n nw' style='color:var(--tx3)'>"+esc(o.hora)+"</td><td class='nw'>"+esc(o.nro)+"</td><td>"+esc(esEnv(o.nro)?envTxt(o.nro):nomCli(o.cliente))+"</td><td class='r n'>"+(esEnv(o.nro)?'—':num(o.unidades))+"</td><td class='nw' style='color:var(--tx2)'>"+esc(o.medio)+"</td><td class='r n'><b>"+plata(o.total)+"</b></td></tr>";
       if(ab) h+="<tr><td></td><td colspan='5' style='color:var(--tx2);font-size:.72rem;line-height:1.55'>"+esc(o.productos).replace(/ · /g,'<br>')+"</td></tr>";
     });
     if(!ords.length) h+="<tr><td colspan='6' style='color:var(--tx3);text-align:center;padding:1rem'>Sin ventas ese día</td></tr>";
@@ -412,7 +415,7 @@
       var col=num(m.monto)>0?'var(--green)':(m.tipo==='gasto'?'var(--red)':(m.tipo==='ajuste'?'var(--yel)':'var(--acc)'));
       var ic={cobro:'💵 Cobro',gasto:'🧾 Gasto',entrega:'📤 Entrega',envio:'📥 Envío',ajuste:'✏️ Corrección'}[m.tipo]||m.tipo;
       var sal=num(m.saldo);
-      h+="<tr><td class='n nw' style='color:var(--tx3)'>"+esc(m.hora)+"</td><td class='nw'>"+ic+"</td><td>"+esc(m.tipo==='cobro'||m.tipo==='ajuste'?nomCli(m.detalle):(m.detalle||''))+(m.nro_orden?" <span style='color:var(--tx3)'>· "+esc(m.nro_orden)+"</span>":'')+tagsMov(m,D)+"</td>"
+      h+="<tr><td class='n nw' style='color:var(--tx3)'>"+esc(m.hora)+"</td><td class='nw'>"+ic+"</td><td>"+(esEnv(m.nro_orden)?esc(envTxt(m.nro_orden)):esc(m.tipo==='cobro'||m.tipo==='ajuste'?nomCli(m.detalle):(m.detalle||''))+(m.nro_orden?" <span style='color:var(--tx3)'>· "+esc(m.nro_orden)+"</span>":''))+tagsMov(m,D)+"</td>"
         +"<td class='nw' style='color:var(--tx2)'>"+(m.medio?esc(m.medio.charAt(0).toUpperCase()+m.medio.slice(1)):'—')+"</td>"
         +"<td class='r n' style='color:"+col+";font-weight:700'>"+signo(m.monto)+"</td><td class='r n' style='color:"+(sal<0?'var(--cyan)':'var(--tx2)')+"'>"+plata(sal)+"</td></tr>";
     });

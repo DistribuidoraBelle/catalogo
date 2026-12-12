@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════════════════
 -- LA PLATA DEL ENVÍO ENTRA AL SALDO Y A LA CAJA DEL VENDEDOR  (2026-12-12, pedido de Ger)
--- ESTADO: ⚠ TODAVÍA NO APLICADO NI PROBADO EN SECO (la prueba quedó esperando la confirmación de Ger en Supabase).
+-- ESTADO: APLICADO el 2026-12-12 (migración envio_cobrado_venta_2026_12_12), después de la prueba en seco de abajo (todo bien).
 --
 -- Regla de Ger: si el envío lo paga el cliente (lo que vale por defecto), esa plata la cobra el vendedor y
 -- "se suma a la plata que tiene encima". Hasta ahora el sistema solo registraba los productos.

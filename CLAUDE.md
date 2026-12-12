@@ -1053,15 +1053,18 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   cambio queda en el historial del pedido. El disparador `trg_pedido_total_con_envio` saca el envío de `total_con_envio` cuando lo
   asume la empresa (así Cobranzas, puntaje e incobrables no lo cuentan como deuda) y `pedidos_unificar` lo respeta.
   **La plata del envío entra al saldo y a la caja del vendedor (Ger, 2026-12-12: "sí obvio, se suma a la plata encima del
-  vendedor").** ⚠ **A MEDIO HACER: la parte de la base NO está aplicada.** `docs/sql/2026-12-12-envio-cobrado-venta.sql` (leer su
-  cabecera): cuando un pedido con envío a cargo del cliente queda `cobrado`, un disparador diferido anota una venta
-  `segmento = 'envio'`, `nro_orden = 'ENV-<nro del pedido>'`, a nombre del vendedor al que se le acreditaron las ventas del pedido;
-  al ser una venta confirmada entra sola en `_saldo_vendedor_calc`, la caja diaria y el cierre, sin tocar el total del pedido ni
-  los cobros. Se saca sola si se anula el cobro, si el envío pasa a "lo asume la empresa" o si se elimina el pedido. **La prueba
-  en seco quedó sin correr** (Supabase pidió la confirmación de Ger y no llegó): hay que correrla (está descrita en el archivo) y
-  recién después aplicar. Lo que SÍ está subido: Reportes ya conoce el tramo `envio` (`belle.html` y `js/reportes-pro.js`: ingreso
-  sin costo de mercadería, no cuenta como unidad, `_segCanon` → "Envíos cobrados"); sin la base aplicada no cambia nada.
-  Falta también: decirle al vendedor en el cartel de Gestionar que el envío se suma solo a su caja al cobrar el pedido.
+  vendedor"). APLICADO el 2026-12-12** (`docs/sql/2026-12-12-envio-cobrado-venta.sql`, probado en seco antes): cuando un pedido con
+  envío a cargo del cliente queda `cobrado`, un disparador diferido (`trg_pedido_envio_venta`, corre al terminar la transacción, cuando
+  las ventas del cobro ya existen) anota una venta `segmento = 'envio'`, `nro_orden = 'ENV-<nro del pedido>'`, `costo_unit = 0`, a
+  nombre del vendedor al que se le acreditaron las ventas del pedido (y con su forma de cobro). Al ser una venta confirmada entra sola
+  en `_saldo_vendedor_calc` (saldo y control suben igual), la caja diaria y el cierre, sin tocar el total del pedido ni los cobros;
+  el chequeo diario no la ve como diferencia. Se saca sola (si sigue `confirmada`) si se anula el cobro, si el envío pasa a "lo asume
+  la empresa" o si se elimina el pedido; una ya rendida no se toca ni se duplica. Nada retroactivo para los pedidos viejos.
+  Reportes conoce el tramo `envio` (`belle.html` y `js/reportes-pro.js`: ingreso sin costo de mercadería, no cuenta como unidad,
+  `_segCanon` → "Envíos cobrados"). El cartel de Gestionar le dice al vendedor que el envío se suma solo a su caja al cobrar, y la
+  caja (Mi caja y `js/caja-admin.js`: `esEnv` / `envTxt`) lo muestra como "🚚 Envío del pedido X". **Detalle sin arreglar:** en el
+  resumen del día de `caja_ver` (unidades / órdenes) un envío cuenta como 1 unidad y 1 orden más (habría que excluir
+  `segmento = 'envio'` en esas sumas de `caja_ver`).
 - **Tarjeta de Navidad al subir la cantidad (2026-12-12, arreglado):** el catálogo le saca la clase `lit` a la caja del precio cuando el
   cliente sube la cantidad y la tarjeta perdía "Precio de Navidad", el precio grande y el recuadro crema. En `navidad.css` la caja se
   busca como `.popt[style*="grid-column"]` (igual que la rotación). Prueba: `scratchpad/nav/cant.js`.
