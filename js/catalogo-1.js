@@ -3902,10 +3902,35 @@ function _acLec(dir){
   _acLecIdx=Math.max(0,Math.min(c.lecs.length-1,_acLecIdx+dir));
   var b=document.getElementById("acCursosBody"); if(b){ b.innerHTML=_acCursoView(); var card=b.querySelector(".ac-lec-card"); if(card){ card.classList.remove("ac-pop"); void card.offsetWidth; card.classList.add("ac-pop"); } }
 }
+// 2026-12-12: la pantalla nueva de Servicios vive aparte (servicios/servicios.js + .css, objeto SV2) y se baja la
+// primera vez que se abre. Si no carga, queda la pantalla anterior (_svRender). SV2 se redibuja en cada apertura
+// (toma la sesión y los precios del momento).
+var _SV2_V="26121201", _sv2Estado=0;   // 0 sin pedir · 1 bajando · 2 lista · 3 falló
+function _sv2Cargar(cb){
+  if(_sv2Estado===2 || _sv2Estado===3){ cb(); return; }
+  if(_sv2Estado===1){ (window._sv2Cola=window._sv2Cola||[]).push(cb); return; }
+  _sv2Estado=1; window._sv2Cola=[cb];
+  var fin=function(ok){ if(_sv2Estado!==1) return; _sv2Estado=(ok && window.SV2 && SV2.render)?2:3; var q=window._sv2Cola||[]; window._sv2Cola=[]; q.forEach(function(f){ try{ f(); }catch(e){} }); };
+  try{
+    var c=document.createElement("link"); c.rel="stylesheet"; c.href="servicios/servicios.css?v="+_SV2_V; document.head.appendChild(c);
+    var j=document.createElement("script"); j.src="servicios/servicios.js?v="+_SV2_V; j.onload=function(){ fin(true); }; j.onerror=function(){ fin(false); }; document.head.appendChild(j);
+    setTimeout(function(){ fin(false); }, 6000);
+  }catch(e){ fin(false); }
+}
+function _svDibujar(ov){
+  if(_sv2Estado===2){
+    try{ SV2.render(ov); _svRendered=false; return; }catch(e){ console.error("[servicios]",e); _sv2Estado=3; }
+  }
+  if(!_svRendered || !ov.querySelector(".sv-hero")){ _svRender(); _svRendered=true; }
+}
 function abrirServicios(){
   var ov=document.getElementById("serviciosOverlay");
   if(!ov)return;
-  if(!_svRendered){ _svRender(); _svRendered=true; }
+  if(_sv2Estado===2 || _sv2Estado===3){ _svDibujar(ov); }
+  else {
+    ov.innerHTML="<div style='min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f4ee'><div class='cat-spin'></div></div>";
+    _sv2Cargar(function(){ var o=document.getElementById("serviciosOverlay"); if(o && o.classList.contains("sv-open")) { _svDibujar(o); o.scrollTop=0; } });
+  }
   _svScrollY=window.pageYOffset||document.documentElement.scrollTop||0;
   ov.scrollTop=0;
   ov.classList.add("sv-open");

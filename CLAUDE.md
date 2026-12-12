@@ -1058,8 +1058,26 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
 - **Tarjeta de Navidad al subir la cantidad (2026-12-12, arreglado):** el catálogo le saca la clase `lit` a la caja del precio cuando el
   cliente sube la cantidad y la tarjeta perdía "Precio de Navidad", el precio grande y el recuadro crema. En `navidad.css` la caja se
   busca como `.popt[style*="grid-column"]` (igual que la rotación). Prueba: `scratchpad/nav/cant.js`.
-- **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) rehacer la pestaña **Servicios** del catálogo:
-  todos los beneficios de Belle, bien didáctico y completo, para conseguir clientes; (b) **Academia Belle** ultra completa ("que
+- **Servicios nuevo · "Vendé perfumes con todo resuelto" (2026-12-12, Ger aprobó el concepto en imagen y pidió arrancar por acá).**
+  Vive aparte: **`servicios/servicios.js`** (objeto `SV2`) + **`servicios/servicios.css`** (prefijo `sv2-`). Los trae
+  `abrirServicios()` de `js/catalogo-1.js` la primera vez que se abre (`_sv2Cargar`, versión en `_SV2_V`); **si no cargan, queda la
+  pantalla anterior** (`_svRender`, sigue en el archivo como respaldo junto con su CSS `.sv-*` de `index.html`). Se dibuja de nuevo
+  en cada apertura (toma la sesión y los precios del momento) dentro del mismo `#serviciosOverlay` (misma apertura, cierre y botón
+  atrás de siempre). Va siempre en claro, con colores propios. Secciones: portada (botón "Crear mi cuenta gratis" → Mi cuenta; con
+  sesión dice "Ir al catálogo") · índice que acompaña y marca la sección · **5 pasos** · **calculadora de ganancia** · **beneficios en
+  6 grupos** (precio, pago, entrega, para vender, para aprender, atención) · herramientas (catálogo con tu marca, tarjetas, quiz,
+  comparador, buscador de parecidos) · **preguntas frecuentes** · cierre.
+  **Regla: todo lo que dice tiene que ser cierto en el sistema.** Los textos fijos están arriba del archivo (`PASOS`, `GRUPOS`,
+  `PREGUNTAS`): si cambia una condición comercial se cambia ahí. La calculadora **no inventa precios**: usa `calcP()` y la regla de
+  `getBestSeg` (3 o más unidades EN TOTAL = precio x3, 10 o más = x10: **se suman aunque sean perfumes distintos**; cliente con precio
+  mayorista = x10 desde 1). Elige hasta 8 perfumes con stock, sin oferta activa, con los tres precios distintos, hasta 2 por marca,
+  y sin sesión deja afuera los internacionales (`_soloLista`). "Venta sugerida" = precio de lista. El catálogo con tu marca se
+  habilita por cliente (`puede_crear_catalogos`): quien lo tiene va a "Mis catálogos" (`_catForzarTab`), el resto lo pide por WhatsApp.
+  Los números de la portada (+700 perfumes, +65 marcas) se cuentan del catálogo cargado, redondeados para abajo.
+  **Preguntas que NO se pusieron porque falta el dato de Ger:** cuánto tarda en llegar un pedido y qué pasa si algo llega dañado.
+  Bancos de prueba (efímeros): `scratchpad/sa/sv.js <pc|cel> [oscuro]` (`ROTO=1` prueba el respaldo) y `sv2.js` (con sesión, mayorista
+  y botón atrás). Maquetas del concepto: `docs/maquetas/servicios-academia/`.
+- **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) pestaña **Servicios**: **HECHA** (punto de arriba); (b) **Academia Belle** ultra completa ("que
   entres y parezca que estás entrando a un museo, a una academia": mucha información de perfumes, notas, combinaciones, olores,
   ejercicios y VARIOS quiz); (c) unificar órdenes de un mismo cliente: **HECHO** (ver el punto de arriba). Hecho ese mismo día:
   **estadísticas de campañas que cambian de productos solas** (Navidad, rotación): `_campStatsCargar` contaba solo con los
