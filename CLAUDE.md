@@ -1012,7 +1012,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   Navidad, con 8 productos y precios DE EJEMPLO en memoria; no se puede pedir desde ahí) al que el panel le manda
   `RT.previa({tema, aj, titulo, frecuencia})` en cada cambio; botones 📱 / 🖥. Miniaturas del selector: `rotacion/temas/<tema>.webp`.
   **La caja del precio de la oferta se busca como `.popt[style*="grid-column"]`, no `.popt.lit`**: el catálogo le saca `lit` cuando el
-  cliente sube la cantidad (el tema se perdía ahí; a Navidad le pasa lo mismo con su `.popt.lit[style*="grid-column"]`: revisar).
+  cliente sube la cantidad (el tema se perdía ahí; a Navidad le pasaba lo mismo: arreglado el 2026-12-12).
   Probar otro tema sin cambiarlo: `?rtema=sticker`. Falta que Ger diga cuándo prenderla (sugerido: 26/12, al terminar Navidad) y
   cada cuánto. Bancos de prueba: `docs/herramientas/rotacion-temas/conc.js` (los 25, PC y celular) y `prev.js` (vista previa);
   efímeros en el scratchpad: `rot/rot.js` (`TEST=1`: quietud, carrito, apagado) y `aud/rotadm.js` (panel con base de mentira).
@@ -1036,8 +1036,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `_uniMgBanner`) y se encuentra buscando cualquiera de los números viejos. Cliente: `js/catalogo-2.js › _catUniOrigenes` ("Reúne tus
   pedidos…" en la lista y el detalle). Admin: `belle.html › _pedUniOrigenes` (etiqueta "🔗 Une N", detalle y buscador); el admin no
   tiene el botón de unir (la función lo dejaría). Banco de pruebas: `scratchpad/uni/t.js` (efímero).
-  **Encontrado de paso, sin arreglar:** editar un pedido web no actualiza `total_con_envio` (8 pedidos abiertos lo tienen viejo) y
-  Cobranzas / ficha del cliente usan `total_con_envio || total` → muestran una deuda que no es. La orden unificada lo recalcula bien.
+- **"Total con envío" viejo en pedidos editados (2026-12-12, ARREGLADO y aplicado; `docs/sql/2026-12-12-pedido-total-con-envio.sql`).**
+  Los pedidos web nacen con `total_con_envio = total + costo_envio`; al editarlos (`pedido_editar_atomico` o un cambio directo) cambiaba
+  `total` y `total_con_envio` quedaba viejo. Cobranzas, la ficha del cliente, el puntaje, el pase a incobrable y las cuotas de cuenta
+  corriente leen `coalesce(total_con_envio, total)` → usaban el número viejo. Había 176 pedidos así (8 abiertos, 160 cobrados, 8
+  cancelados); en los 176 la suma de los productos coincidía con `total`. Ahora: disparador `trg_pedido_total_con_envio` (si cambia
+  `total` o `costo_envio` y nadie tocó `total_con_envio` en ese mismo cambio, se mueve la misma diferencia; **es por diferencia a
+  propósito**: con recargo de cuenta corriente `cc_generar_cuotas_web` deja `total = total_con_envio` con el envío adentro) y los 176
+  corregidos, con el valor viejo de cada uno en `_tce_antes_20261212`. Los pedidos que carga el vendedor siguen con `total_con_envio`
+  vacío. **Sin resolver, es decisión de Ger:** los cobros del panel usan `total` (sin envío): en los 5 pedidos cobrados que tenían
+  envío de $10.000, lo cobrado fue `total`, o sea que el envío no entra en lo que cobra el vendedor.
+- **Tarjeta de Navidad al subir la cantidad (2026-12-12, arreglado):** el catálogo le saca la clase `lit` a la caja del precio cuando el
+  cliente sube la cantidad y la tarjeta perdía "Precio de Navidad", el precio grande y el recuadro crema. En `navidad.css` la caja se
+  busca como `.popt[style*="grid-column"]` (igual que la rotación). Prueba: `scratchpad/nav/cant.js`.
 - **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) rehacer la pestaña **Servicios** del catálogo:
   todos los beneficios de Belle, bien didáctico y completo, para conseguir clientes; (b) **Academia Belle** ultra completa ("que
   entres y parezca que estás entrando a un museo, a una academia": mucha información de perfumes, notas, combinaciones, olores,
