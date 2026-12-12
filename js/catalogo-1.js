@@ -3905,7 +3905,7 @@ function _acLec(dir){
 // 2026-12-12: la pantalla nueva de Servicios vive aparte (servicios/servicios.js + .css, objeto SV2) y se baja la
 // primera vez que se abre. Si no carga, queda la pantalla anterior (_svRender). SV2 se redibuja en cada apertura
 // (toma la sesión y los precios del momento).
-var _SV2_V="26121202", _sv2Estado=0;   // 0 sin pedir · 1 bajando · 2 lista · 3 falló
+var _SV2_V="26121203", _sv2Estado=0;   // 0 sin pedir · 1 bajando · 2 lista · 3 falló
 function _sv2Cargar(cb){
   if(_sv2Estado===2 || _sv2Estado===3){ cb(); return; }
   if(_sv2Estado===1){ (window._sv2Cola=window._sv2Cola||[]).push(cb); return; }
@@ -8659,29 +8659,41 @@ function _catCobRefrescarEntregas(){
     html += "<div style='border:1px dashed #e8d9bf;background:#faf6ee;border-radius:8px;padding:.55rem .8rem;font-size:.7rem;color:var(--mid);font-style:italic'>🚚 Envío a domicilio: la dirección no tiene ubicación precisa. Editala desde tu panel.</div>";
   }
 
-  // Opción 2: Andreani siempre (con tarifa de zona o "a confirmar")
+  // Opción 2: Andreani siempre.
+  // REGLA DE ENVÍOS (Ger, 2026-12-12): gratis en Córdoba (zona con tarifa 0) y a todo el país llevando 5 unidades o más.
+  // De 1 a 4 unidades fuera de Córdoba el envío lo cobra Andreani: NO se suma al pedido, lo coordina el vendedor
+  // (va como envio_a_confirmar). Las tarifas por zona del panel ya no se le cobran al cliente.
   var match = _cobMatchZonaAndreaniCat(d.provincia, d.localidad, d.codigo_postal, zonas, cfg);
   var sel2 = window._catCobState.modo_entrega==='andreani';
-  if(!match.a_confirmar){
-    // Info útil para el cliente: su localidad/provincia (no el nombre interno de la zona admin)
-    var infoEntrega = (d.localidad||'') + (d.localidad && d.provincia ? ', ' : '') + (d.provincia||'');
-    html += "<div onclick='_catCobSelEntrega(\"andreani\","+match.tarifa+",false,"+match.zona_id+")' style='border:2px solid "+(sel2?'var(--accent)':'#e8d9bf')+";background:"+(sel2?'rgba(196,150,90,.08)':'#fff')+";border-radius:8px;padding:.6rem .8rem;cursor:pointer;transition:all .15s'>"+
-      "<div style='display:flex;justify-content:space-between;align-items:center'>"+
-        "<div>"+
-          "<div style='font-size:.85rem;font-weight:600;color:var(--dark)'>📦 Andreani</div>"+
-          (infoEntrega ? "<div style='font-size:.65rem;color:var(--mid);margin-top:.1rem'>Envío a "+_catEsc(infoEntrega)+"</div>" : "")+
-        "</div>"+
-        "<div style='font-size:.95rem;font-weight:700;color:var(--accent)'>"+fmt(match.tarifa)+"</div>"+
-      "</div>"+
-    "</div>";
-  } else {
-    html += "<div onclick='_catCobSelEntrega(\"andreani\",0,true,null)' style='border:2px solid "+(sel2?'var(--accent)':'#e8d9bf')+";background:"+(sel2?'rgba(196,150,90,.08)':'#fff')+";border-radius:8px;padding:.6rem .8rem;cursor:pointer;transition:all .15s'>"+
+  var uEnv = _envUnidadesCarrito();
+  var gratisAnd = (uEnv >= 5) || (!match.a_confirmar && !(match.tarifa > 0));
+  var zidAnd = match.zona_id || null;
+  var infoEntrega = (d.localidad||'') + (d.localidad && d.provincia ? ', ' : '') + (d.provincia||'');
+  var cajaAnd = "style='border:2px solid "+(sel2?'var(--accent)':'#e8d9bf')+";background:"+(sel2?'rgba(196,150,90,.08)':'#fff')+";border-radius:8px;padding:.6rem .8rem;cursor:pointer;transition:all .15s'";
+  if(gratisAnd){
+    html += "<div onclick='_catCobSelEntrega(\"andreani\",0,false,"+zidAnd+")' "+cajaAnd+">"+
       "<div style='display:flex;justify-content:space-between;align-items:center;gap:.5rem'>"+
         "<div style='flex:1'>"+
           "<div style='font-size:.85rem;font-weight:600;color:var(--dark)'>📦 Andreani</div>"+
-          "<div style='font-size:.65rem;color:var(--mid);margin-top:.1rem;font-style:italic'>"+_catEsc(match.mensaje||'Cotización a confirmar')+"</div>"+
+          (infoEntrega ? "<div style='font-size:.65rem;color:var(--mid);margin-top:.1rem'>Envío a "+_catEsc(infoEntrega)+"</div>" : "")+
+          (uEnv >= 5 ? "<div style='font-size:.65rem;color:#3a6f2a;margin-top:.1rem'>Envío gratis a todo el país llevando 5 unidades o más</div>" : "")+
         "</div>"+
-        "<div style='font-size:.7rem;font-weight:600;color:var(--mid);white-space:nowrap'>A confirmar</div>"+
+        "<div style='font-size:.95rem;font-weight:700;color:#3a6f2a'>GRATIS</div>"+
+      "</div>"+
+    "</div>";
+  } else {
+    var msgAnd = cfg.andreani_mensaje_default;
+    if(!msgAnd || msgAnd === 'Cotización a confirmar por zona') msgAnd = 'El costo del envío lo cobra Andreani según tu zona. Tu vendedor te lo confirma antes de despachar.';
+    var faltanEnv = 5 - uEnv;
+    html += "<div onclick='_catCobSelEntrega(\"andreani\",0,true,"+zidAnd+")' "+cajaAnd+">"+
+      "<div style='display:flex;justify-content:space-between;align-items:center;gap:.5rem'>"+
+        "<div style='flex:1'>"+
+          "<div style='font-size:.85rem;font-weight:600;color:var(--dark)'>📦 Andreani</div>"+
+          (infoEntrega ? "<div style='font-size:.65rem;color:var(--mid);margin-top:.1rem'>Envío a "+_catEsc(infoEntrega)+"</div>" : "")+
+          "<div style='font-size:.68rem;color:var(--dark);margin-top:.25rem;line-height:1.35'>"+_catEsc(msgAnd)+"</div>"+
+          "<div style='font-size:.65rem;color:#3a6f2a;margin-top:.25rem;font-weight:600'>Llevando 5 unidades o más, el envío es gratis"+(faltanEnv>0 && uEnv>0 ? " (sumá "+faltanEnv+" más)" : "")+"</div>"+
+        "</div>"+
+        "<div style='font-size:.7rem;font-weight:700;color:#7a5a1a;white-space:nowrap;text-align:right;line-height:1.2'>Según<br>Andreani</div>"+
       "</div>"+
     "</div>";
   }
@@ -8709,6 +8721,11 @@ function _catRenderModalCobroDirs(){
   });
   h += "<button onclick='_catCobCerrarModal();_catNuevaDir()' style='width:100%;background:transparent;color:var(--accent);border:1px dashed var(--accent);padding:.5rem;border-radius:7px;font-size:.78rem;cursor:pointer'>+ Agregar nueva dirección</button>";
   cont.innerHTML = h;
+}
+
+// Unidades que cuentan para el envío gratis (5 o más): perfumes, regalería y combos; no los decants ni lo bonificado.
+function _envUnidadesCarrito(){
+  try{ return Object.values(cart).filter(function(i){ return i && !i.isDecan && !i.isBonificado; }).reduce(function(s,i){ return s+(parseInt(i.qty,10)||0); },0); }catch(e){ return 0; }
 }
 
 function _catCobSelEntrega(modo, costo, aConfirmar, zonaId){
@@ -9457,7 +9474,7 @@ function _catCobActState(){
       envEl.style.color = 'var(--mid)';
       envEl.style.fontStyle = 'italic';
     } else if(st.envio_a_confirmar){
-      envEl.textContent = 'A confirmar';
+      envEl.textContent = 'Según Andreani';
       envEl.style.color = '#7a5a1a';
       envEl.style.fontStyle = 'italic';
     } else if(st.costo_envio === 0){
@@ -9922,9 +9939,9 @@ function _sendWAOriginal(){
       if(ctx.distancia_km) msg += " · "+ctx.distancia_km+" km";
     } else if(ctx.modo_entrega === "andreani"){
       if(ctx.envio_a_confirmar){
-        msg += "\n📦 Andreani · costo a confirmar por zona";
+        msg += "\n📦 Andreani · el costo del envío lo cobra Andreani (a coordinar con el vendedor)";
       } else {
-        msg += "\n📦 Andreani · "+fmt(ctx.costo_envio||0);
+        msg += "\n📦 Andreani · "+((ctx.costo_envio||0)>0 ? fmt(ctx.costo_envio) : "envío GRATIS");
       }
     } else if(ctx.modo_entrega === "correo"){
       // Legacy: clientes con direcciones viejas marcadas como correo
@@ -9955,7 +9972,7 @@ function _sendWAOriginal(){
     msg+="\nEnvío: "+fmt(ctx.costo_envio);
     msg+="\n*Total: "+fmt(totalConEnvio)+"*";
   } else if(ctx.envio_a_confirmar){
-    msg+="\n*Total: "+fmt(total)+" + envío a confirmar*";
+    msg+="\n*Total: "+fmt(total)+" + envío según Andreani*";
   } else {
     msg+="\n*Total: "+fmt(total)+"*";
   }

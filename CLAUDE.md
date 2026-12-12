@@ -1045,26 +1045,27 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   propósito**: con recargo de cuenta corriente `cc_generar_cuotas_web` deja `total = total_con_envio` con el envío adentro) y los 176
   corregidos, con el valor viejo de cada uno en `_tce_antes_20261212`. Los pedidos que carga el vendedor siguen con `total_con_envio`
   vacío.
-- **Envío: ¿lo paga el cliente o lo asume la empresa? (2026-12-12, pedido de Ger; aplicado).** `pedidos_catalogo.envio_paga`: vacío o
-  `'cliente'` = lo paga el cliente (**lo que vale si nadie indica nada**), `'empresa'` = lo asume la empresa. Solo importa en pedidos
-  con `costo_envio > 0` (25 en toda la historia). El vendedor lo ve y lo elige en un cartel dentro de Gestionar (`ventas.html`, bloque
-  `#envioPagaJs`: `_envMgCartel` / `_envElegir`, con la cuenta "productos + envío = total a cobrar"), y hay una etiqueta en la tarjeta
-  (`_envChip`, `_envAppLinea`). El admin lo ve en el detalle del pedido y lo cambia desde ⋯ (`belle.html › _adminEnvioPaga`). Cada
-  cambio queda en el historial del pedido. El disparador `trg_pedido_total_con_envio` saca el envío de `total_con_envio` cuando lo
-  asume la empresa (así Cobranzas, puntaje e incobrables no lo cuentan como deuda) y `pedidos_unificar` lo respeta.
-  **La plata del envío entra al saldo y a la caja del vendedor (Ger, 2026-12-12: "sí obvio, se suma a la plata encima del
-  vendedor"). APLICADO el 2026-12-12** (`docs/sql/2026-12-12-envio-cobrado-venta.sql`, probado en seco antes): cuando un pedido con
-  envío a cargo del cliente queda `cobrado`, un disparador diferido (`trg_pedido_envio_venta`, corre al terminar la transacción, cuando
-  las ventas del cobro ya existen) anota una venta `segmento = 'envio'`, `nro_orden = 'ENV-<nro del pedido>'`, `costo_unit = 0`, a
-  nombre del vendedor al que se le acreditaron las ventas del pedido (y con su forma de cobro). Al ser una venta confirmada entra sola
-  en `_saldo_vendedor_calc` (saldo y control suben igual), la caja diaria y el cierre, sin tocar el total del pedido ni los cobros;
-  el chequeo diario no la ve como diferencia. Se saca sola (si sigue `confirmada`) si se anula el cobro, si el envío pasa a "lo asume
-  la empresa" o si se elimina el pedido; una ya rendida no se toca ni se duplica. Nada retroactivo para los pedidos viejos.
-  Reportes conoce el tramo `envio` (`belle.html` y `js/reportes-pro.js`: ingreso sin costo de mercadería, no cuenta como unidad,
-  `_segCanon` → "Envíos cobrados"). El cartel de Gestionar le dice al vendedor que el envío se suma solo a su caja al cobrar, y la
-  caja (Mi caja y `js/caja-admin.js`: `esEnv` / `envTxt`) lo muestra como "🚚 Envío del pedido X". **Detalle sin arreglar:** en el
-  resumen del día de `caja_ver` (unidades / órdenes) un envío cuenta como 1 unidad y 1 orden más (habría que excluir
-  `segmento = 'envio'` en esas sumas de `caja_ver`).
+- **REGLA DE ENVÍOS (Ger, 2026-12-12; aplicado en la base y en las tres pantallas).** **Gratis en la ciudad de Córdoba (siempre) y
+  a todo el país llevando 5 unidades o más. De 1 a 4 unidades fuera de Córdoba, el cliente paga lo que cobre Andreani**: el vendedor
+  va al correo, le pasa ese monto al cliente (suele ser menos de $10.000) y lo paga ahí. **Esa plata NO se suma al saldo ni a la caja
+  del vendedor, ni al total del pedido** (Ger: "no sirve sumarle ese dinero al vendedor si después lo paga en Andreani"). Lo que hay:
+  - **Catálogo** (`js/catalogo-1.js › _catCobRefrescarEntregas`): la opción Andreani es GRATIS si la zona es de tarifa $0 o si el
+    carrito tiene 5 unidades o más (`_envUnidadesCarrito`: perfumes, regalería y combos; no decants ni bonificados); si no, muestra
+    "Según Andreani" + el mensaje de `config_pago.andreani_mensaje_default` ("El costo del envío lo cobra Andreani según tu zona. Tu
+    vendedor te lo confirma antes de despachar", editable en Cobros y envíos → Configuración) + "Llevando 5 unidades o más, el envío
+    es gratis (sumá N más)". El pedido entra con `costo_envio = 0` y `envio_a_confirmar = true`. **Las tarifas de `envios_zonas` ya no
+    se le suman a nadie**: solo importa si la zona es de tarifa $0.
+  - **Vendedor** (`ventas.html`, bloque `#envioPagaJs`): cartel "🚚 Envío por Andreani" en Gestionar para pedidos con
+    `modo_entrega = 'andreani'` (en los demás, un renglón "¿Va por Andreani? Anotar el envío"): quién lo paga (`envio_paga`:
+    'cliente' | 'empresa'; sin indicar = cliente si el pedido vino "según Andreani", gratis si no) y **cuánto cobró Andreani**
+    (`pedidos_catalogo.envio_costo_real`, opcional, **solo un dato**: no entra en deuda, saldo, caja ni reportes). Etiqueta en la
+    tarjeta (`_envChip`). Cada cambio queda en el historial del pedido. El admin lo ve en el detalle del pedido.
+  - `costo_envio > 0` queda solo en pedidos viejos (20 cobrados, 5 cancelados); para esos sigue el disparador
+    `trg_pedido_total_con_envio` (saca el envío de `total_con_envio` si lo asume la empresa) y el botón del admin `_adminEnvioPaga`.
+  - **Historia, no repetir:** el mismo 12/12 se aplicó y a las horas se deshizo una venta automática `ENV-<pedido>` (segmento
+    `envio`) que sumaba el envío al saldo del vendedor (`docs/sql/2026-12-12-envio-cobrado-venta.sql`, marcado como deshecho; lo
+    deshace `2026-12-12-envio-segun-andreani.sql`). No anotó ninguna venta. En Reportes y en la caja quedó el código que reconoce
+    ese tramo (`envio`, `esEnv`): está inerte.
 - **Tarjeta de Navidad al subir la cantidad (2026-12-12, arreglado):** el catálogo le saca la clase `lit` a la caja del precio cuando el
   cliente sube la cantidad y la tarjeta perdía "Precio de Navidad", el precio grande y el recuadro crema. En `navidad.css` la caja se
   busca como `.popt[style*="grid-column"]` (igual que la rotación). Prueba: `scratchpad/nav/cant.js`.

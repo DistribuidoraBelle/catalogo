@@ -86,7 +86,7 @@
     ['¿Hay un mínimo de compra?', 'No. Podés pedir desde 1 unidad. Llevando 3 unidades o más pagás el precio por 3, y llevando 10 o más, el precio por 10. Las unidades se suman aunque sean perfumes distintos.'],
     ['¿Cómo y cuándo pago?', 'En las entregas en mano pagás al recibir tu pedido, en efectivo o por transferencia. Los envíos por correo se pagan antes de despachar. Si tenés cuenta corriente habilitada, también podés comprar ahora y pagar después.'],
     ['¿Cuánto tarda en llegar mi pedido?', 'En la ciudad de Córdoba lo entregamos en el día o, a más tardar, al día siguiente; también podés pasar a buscarlo por el local en el día. Los envíos por Andreani dependen del correo: suelen tardar entre 3 y 5 días hábiles según el lugar.'],
-    ['¿El envío tiene costo?', 'Es gratis a todo el país llevando 5 unidades o más, y en Córdoba Capital desde 1 unidad. Enviamos con Andreani.'],
+    ['¿El envío tiene costo?', 'Es gratis a todo el país llevando 5 unidades o más, y en Córdoba Capital desde 1 unidad. Si llevás de 1 a 4 unidades fuera de Córdoba Capital, pagás solo lo que cobre Andreani según tu zona: tu vendedor te lo confirma antes de despachar.'],
     ['¿Necesito una cuenta para comprar?', 'Para pedir por la web, sí: es gratis y se crea en un minuto. Con tu cuenta además seguís tus pedidos, repetís una compra anterior y te avisamos cuando llega mercadería nueva.'],
     ['¿Cómo accedo a la cuenta corriente y a las cuotas?', 'Se habilitan por cliente. Hablalo con tu vendedor o escribinos por WhatsApp y lo vemos juntos.']
   ];
