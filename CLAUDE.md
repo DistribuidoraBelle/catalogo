@@ -1122,9 +1122,9 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   cambio se sube (`subir`, con 0,9 s de espera). **La base nunca deja perder algo ganado** (sello, mejor nota, examen final, marcas),
   aunque entre un aparato con datos viejos. Lo que hizo sin cuenta (la Sala 1) pasa a su cuenta cuando inicia sesión
   (`belle_ac2_visita`). Si la base no contesta, sigue andando con lo del aparato. El equipo puede leer la tabla (`sellos`, `final_ok`)
-  para ver quién avanzó. ⚠ **La parte de la base (`docs/sql/2026-12-12-academia-avance.sql`) está ESCRITA PERO NO APLICADA**: la prueba
-  en seco quedó esperando la confirmación de Ger en Supabase. Hasta que se aplique, el avance vive solo en el aparato (el sitio ya
-  está preparado: las llamadas fallan en silencio). Prueba con base simulada: `scratchpad/aca/m.js`. Cada vista se anota en la pila de ventanas del catálogo
+  para ver quién avanzó. **Base APLICADA el 2026-12-12** (`docs/sql/2026-12-12-academia-avance.sql`), después de probarla en seco como cliente, otro
+  cliente, vendedor y anónimo. Para ver quién avanzó: `select cliente_id, sellos, final_ok, updated_at from academia_avance`.
+  Prueba con base simulada: `scratchpad/aca/m.js`. Cada vista se anota en la pila de ventanas del catálogo
   (`ac2v1`, `ac2v2`…): **el atrás del celular vuelve un paso** y recién en la entrada cierra la Academia. El contenido NO afirma nada
   de cómo trabaja Belle (envíos, pagos, cambios), no nombra pares "X se parece a Y" y evita las palabras prohibidas: **si se agrega
   o corrige contenido, respetar `datos/LEEME.md` y pasar el validador.** Los íconos son dibujos del motor (`IC`), no emojis.

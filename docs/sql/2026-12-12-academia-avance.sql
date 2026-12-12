@@ -1,9 +1,9 @@
 -- ════════════════════════════════════════════════════════════════════════════
 -- ACADEMIA BELLE · EL AVANCE DE CADA CLIENTE EN LA BASE  (2026-12-12, pedido de Ger)
--- ESTADO: ⚠ TODAVÍA NO APLICADO (la prueba en seco quedó esperando la confirmación de Ger en Supabase).
--- Prueba en seco prevista (como cliente A, cliente B, vendedor y anónimo, dentro de un DO … raise exception): guarda y devuelve;
--- no pierde sellos ni marcas con datos viejos; rechaza una lista o un cuerpo enorme; B no ve lo de A; el cliente no puede
--- escribir la tabla directo; el vendedor la puede leer; el anónimo no puede nada.
+-- ESTADO: APLICADO el 2026-12-12 (migración academia_avance_2026_12_12), después de la prueba en seco (todo bien):
+-- como cliente A guarda y devuelve; con datos viejos no pierde sellos, marcas ni el examen final; rechaza una lista o un cuerpo
+-- enorme; el cliente B no ve lo de A; el cliente no puede leer ni escribir la tabla directo; el vendedor la puede leer;
+-- el anónimo no puede nada (ni las funciones ni la tabla).
 -- Antes el avance (sellos, ejercicios hechos, marcas de los juegos, examen final) vivía solo en el teléfono o la
 -- compu de cada uno: si cambiaba de aparato, empezaba de cero. Ahora se guarda también acá, una fila por cliente.
 --
