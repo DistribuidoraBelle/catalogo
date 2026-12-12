@@ -10,7 +10,8 @@
    cada sala = piezas + "olelo en el catálogo" (perfumes reales que tienen esas notas) + ejercicio + examen ·
    gimnasio de la nariz · sala de exámenes (contrarreloj, adiviná la nota, verdadero o falso, examen final) ·
    biblioteca (glosario, mitos, preguntas de clientes) · diploma para descargar o compartir.
-   El avance se guarda en el teléfono / la compu de cada uno (localStorage belle_ac2_<cliente>), no en la base.
+   El avance se guarda en el aparato (localStorage belle_ac2_<cliente>) y, con cuenta, también en la base
+   (academia_avance, por las funciones academia_avance_leer / academia_avance_guardar): ver "el avance también va a la cuenta".
    Sin sesión se ve la entrada y la Sala 1; el resto pide cuenta (como la Academia anterior).
    El botón atrás del celular vuelve un paso (cada vista se anota en la pila de ventanas del catálogo).
    ══════════════════════════════════════════════════════════════════════════ */
@@ -66,8 +67,49 @@
   function cargar(){ var k=clave(); if(P && PK===k) return P; PK=k; P=null;
     try{ var t=localStorage.getItem(k); if(t) P=JSON.parse(t); }catch(e){ P=null; }
     if(!P || typeof P!=='object') P={};
-    P.s=P.s||{}; P.e=P.e||{}; P.g=P.g||{}; P.r=P.r||{}; return P; }
-  function guardar(){ try{ localStorage.setItem(PK, JSON.stringify(P)); }catch(e){} }
+    P.s=P.s||{}; P.e=P.e||{}; P.g=P.g||{}; P.r=P.r||{};
+    if(logueado()){ try{ var v=localStorage.getItem('belle_ac2_visita');      // lo que hizo antes de tener cuenta (la Sala 1 es libre) pasa a su cuenta
+        if(v){ unir(P, limpio(JSON.parse(v))); localStorage.removeItem('belle_ac2_visita'); localStorage.setItem(k, JSON.stringify(P)); } }catch(e){} }
+    return P; }
+  function guardarLocal(){ try{ localStorage.setItem(PK, JSON.stringify(P)); }catch(e){} }
+  function guardar(){ guardarLocal(); subir(); }
+
+  // ── el avance también va a la cuenta del cliente (base: academia_avance; docs/sql/2026-12-12-academia-avance.sql) ──
+  // Al abrir se trae lo de la cuenta y se junta con lo de este aparato (queda lo mejor de los dos); cada cambio se sube.
+  // La base tampoco deja perder nada ganado. Si la base no contesta, todo sigue andando con lo guardado en el aparato.
+  var REM = { ok:false, t:null };
+  function conCuenta(){ return logueado() && typeof apiPost==='function'; }
+  function esFecha(f){ return /^\d{4}-\d{2}-\d{2}$/.test(String(f||'')); }
+  function limpio(d){               // lo que viene de la base se revisa: solo salas que existen, números y fechas
+    var o={ s:{}, e:{}, g:{}, r:{} }, k; if(!d || typeof d!=='object') return o;
+    for(k in (d.s||{})){ if(meta(k) && d.s[k] && typeof d.s[k]==='object' && (parseInt(d.s[k].n,10)||0)>=PASA_SALA) o.s[k]={ n:Math.min(N_SALA,parseInt(d.s[k].n,10)), f:esFecha(d.s[k].f)?d.s[k].f:hoy() }; }   // un sello vale solo con nota de aprobado
+    for(k in (d.e||{})){ if(meta(k) && Array.isArray(d.e[k])) o.e[k]=d.e[k].filter(function(x){ return typeof x==='number' && x>=0 && x<10; }); }
+    for(k in (d.g||{})){ if(/^\d{1,3}$/.test(k)) o.g[k]=d.g[k]?1:0; }
+    for(k in (d.r||{})){ if(/^(crono|adiv|vf)$/.test(k)) o.r[k]=Math.max(0,parseInt(d.r[k],10)||0); }
+    if(d.fin && typeof d.fin==='object') o.fin={ n:Math.max(0,Math.min(N_FINAL,parseInt(d.fin.n,10)||0)), f:esFecha(d.fin.f)?d.fin.f:hoy() };
+    return o; }
+  function unir(a, b){              // deja en a lo mejor de los dos
+    var k; a.s=a.s||{}; a.e=a.e||{}; a.g=a.g||{}; a.r=a.r||{};
+    for(k in b.s){ if(!a.s[k] || !(a.s[k].n>=b.s[k].n)) a.s[k]=b.s[k]; }
+    for(k in b.r){ if(!(a.r[k]>=b.r[k])) a.r[k]=b.r[k]; }
+    for(k in b.g){ if(a.g[k]==null) a.g[k]=b.g[k]; }
+    for(k in b.e){ if(!a.e[k]) a.e[k]=b.e[k]; }
+    if(b.fin && (!a.fin || !(a.fin.n>=b.fin.n))) a.fin=b.fin;
+    return a; }
+  function paraSubir(){ var c={ s:P.s, e:P.e, g:P.g, r:P.r }; if(P.fin) c.fin=P.fin; return c; }
+  function notaAvance(){ var e=document.getElementById('ac2Nota'); if(e) e.textContent=textoNota(); }
+  function textoNota(){ return (logueado() && REM.ok) ? 'Tu avance queda guardado en tu cuenta: lo ves desde cualquier teléfono o computadora.' : 'Tu avance se guarda en este teléfono o computadora.'; }
+  function traer(){ if(!conCuenta()) return; var k=PK; REM.ok=false;
+    apiPost('rpc/academia_avance_leer', {}).then(function(d){ if(PK!==k || !P) return;
+      var rem=limpio(d), antes=JSON.stringify(paraSubir()); unir(P, rem); REM.ok=true; guardarLocal();
+      var ahora=JSON.stringify(paraSubir());
+      if(ahora!==antes && OV && (V.v==='hall' || V.v==='exam' || V.v==='gim')){ var y=OV.scrollTop; pintar(); OV.scrollTop=y; } else notaAvance();
+      var c=paraSubir(), r2={ s:rem.s, e:rem.e, g:rem.g, r:rem.r }; if(rem.fin) r2.fin=rem.fin;
+      if(JSON.stringify(c)!==JSON.stringify(r2) && (sellos()>0 || P.fin || JSON.stringify(c).length>30)) subir();   // este aparato tenía algo que la cuenta no
+    }).catch(function(){}); }
+  function subir(){ if(!conCuenta()) return; if(REM.t) clearTimeout(REM.t);
+    REM.t=setTimeout(function(){ REM.t=null; if(!conCuenta() || !P) return; var k=PK;
+      apiPost('rpc/academia_avance_guardar', { p_datos:paraSubir() }).then(function(d){ if(PK!==k || !P) return; unir(P, limpio(d)); REM.ok=true; guardarLocal(); notaAvance(); }).catch(function(){}); }, 900); }
   function sellada(id){ return !!(cargar().s[id]); }
   function sellos(){ var n=0; SALAS.forEach(function(s){ if(sellada(s.id)) n++; }); return n; }
   function nivel(){ var n=sellos(), a=NIVELES[0], sig=null; for(var i=0;i<NIVELES.length;i++){ if(n>=NIVELES[i][0]) a=NIVELES[i]; else { sig=NIVELES[i]; break; } } return { nombre:a[1], sig:sig, n:n }; }
@@ -175,7 +217,7 @@
       "<button class='ac2-card ac2-espc' data-a='ir' data-v='gim'><div class='ico' style='background:#dff1e2'>"+ic('gim')+"</div><div><h4>Gimnasio de la nariz</h4><p>Ejercicios para hacer en casa con lo que tenés en la cocina y con tus perfumes, de fácil a difícil.</p><b class='n'>"+(gim||30)+" ejercicios"+(hechos?" · hiciste "+hechos:"")+"</b></div></button>"+
       "<button class='ac2-card ac2-espc' data-a='ir' data-v='exam'><div class='ico' style='background:#fbe9c6'>"+ic('examen')+"</div><div><h4>Sala de exámenes</h4><p>Contrarreloj, «adiviná la nota», verdadero o falso y el examen final con diploma para compartir.</p><b class='n'>"+(ls.length+4)+" pruebas · 1 diploma</b></div></button>"+
       "<button class='ac2-card ac2-espc' data-a='ir' data-v='biblio'><div class='ico' style='background:#e6e0f8'>"+ic('biblio')+"</div><div><h4>Biblioteca</h4><p>Glosario de la A a la Z, mitos y verdades, y preguntas de clientes ya respondidas.</p><b class='n'>"+(extra('AC2_GLOS').length||150)+" términos</b></div></button>"+
-      "</div><div class='ac2-nota'>Tu avance se guarda en este teléfono o computadora.</div></div></div>";
+      "</div><div class='ac2-nota' id='ac2Nota'>"+textoNota()+"</div></div></div>";
     return h;
   }
 
@@ -432,7 +474,7 @@
 
   function render(ov){
     if(OV!==ov){ OV=ov; ov.addEventListener('click', clic); ov.addEventListener('input', escribe); }
-    P=null; cargar();          // se relee el avance cada vez que se abre (por si cambió en otra pestaña o cambió la sesión)
+    P=null; cargar(); traer();  // se relee el avance cada vez que se abre: lo de este aparato y, con cuenta, lo de la base
     V={ v:'hall', id:null }; PILA=[]; Q=null; parar(); pintar();
   }
   window.AC2 = { render:render, alCerrar:alCerrar, volver:volver, estado:function(){ return { v:V.v, id:V.id, pila:PILA.length, sellos:sellos(), q:Q?{ tipo:Q.tipo, i:Q.i, bien:Q.bien, fin:Q.fin, ok:Q.pregs&&Q.pregs[Q.i]?Q.pregs[Q.i].ok:null }:null }; } };

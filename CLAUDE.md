@@ -1115,8 +1115,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   experiencias interactivas de la Academia vieja (`extra` en `SALAS`: pirámide → "Cómo huele con las horas", notas → enciclopedia
   con fotos, familias, concentraciones): se abren adentro y "← Todas las salas" (`_acIr("hub")`) vuelve a la sala nueva.
   **Reglas:** sin sesión se ve la entrada y **la Sala 1 (abierta para todos)**; el resto pide cuenta (como la Academia vieja).
-  **El avance se guarda en el aparato** (`localStorage belle_ac2_<id del cliente>`), no en la base: si cambia de teléfono, empieza
-  de cero (pasarlo a la base queda pendiente si Ger lo pide). Cada vista se anota en la pila de ventanas del catálogo
+  **El avance se guarda en el aparato** (`localStorage belle_ac2_<id del cliente>`) **y, con cuenta, en la base** (pedido de Ger,
+  2026-12-12): tabla `academia_avance` (una fila por cliente; nadie la toca directo) y las funciones `academia_avance_leer()` /
+  `academia_avance_guardar(p_datos)`, donde cada cliente llega solo a lo suyo. Al abrir, el motor trae lo de la cuenta y lo junta con
+  lo del aparato (`traer` / `unir` / `limpio` en `academia.js`: queda lo mejor de los dos y lo que viene de la base se revisa); cada
+  cambio se sube (`subir`, con 0,9 s de espera). **La base nunca deja perder algo ganado** (sello, mejor nota, examen final, marcas),
+  aunque entre un aparato con datos viejos. Lo que hizo sin cuenta (la Sala 1) pasa a su cuenta cuando inicia sesión
+  (`belle_ac2_visita`). Si la base no contesta, sigue andando con lo del aparato. El equipo puede leer la tabla (`sellos`, `final_ok`)
+  para ver quién avanzó. ⚠ **La parte de la base (`docs/sql/2026-12-12-academia-avance.sql`) está ESCRITA PERO NO APLICADA**: la prueba
+  en seco quedó esperando la confirmación de Ger en Supabase. Hasta que se aplique, el avance vive solo en el aparato (el sitio ya
+  está preparado: las llamadas fallan en silencio). Prueba con base simulada: `scratchpad/aca/m.js`. Cada vista se anota en la pila de ventanas del catálogo
   (`ac2v1`, `ac2v2`…): **el atrás del celular vuelve un paso** y recién en la entrada cierra la Academia. El contenido NO afirma nada
   de cómo trabaja Belle (envíos, pagos, cambios), no nombra pares "X se parece a Y" y evita las palabras prohibidas: **si se agrega
   o corrige contenido, respetar `datos/LEEME.md` y pasar el validador.** Los íconos son dibujos del motor (`IC`), no emojis.
