@@ -3,7 +3,7 @@ KISS=float(sys.argv[1]) if len(sys.argv)>1 else 40.0
 V={'intro':0.3,'wolf':5.3,'aqua':19.1,'kiss':33.0,'outro':45.7}
 segs=[(5.3,[2.12,2.82,3.40,4.22,4.78,5.0,6.24,6.92,7.90,8.9]),(19.1,[1.70,3.44,4.16,5.20,6.88,7.62,8.3,9.52]),(33.0,[2.18,2.88,3.60,4.40,5.02,6.12,6.88,7.88,8.58,9.66])]
 pops=[0.4,1.0,45.7,46.2,47.1]+[a+b for a,L in segs for b in L]
-sfx=[('sfx_howl.mp3',5.0+7.9,0.5),('sfx_squawk.mp3',18.9+0.5,0.45),('sfx_kiss.mp3',KISS,0.6)]+[('sfx_whoosh.mp3',t,0.35) for t in (4.2,18.0,31.9,45.4)]
+sfx=[('sfx_howl.mp3',5.0+8.1,0.5),('sfx_squawk.mp3',18.9+0.5,0.45),('sfx_kiss.mp3',KISS,0.6)]+[('sfx_whoosh.mp3',t,0.35) for t in (4.2,18.0,31.9,45.4)]
 inp=[];fil=[];lab=[]
 def add(f):
   inp.extend(['-i',f]);return len(inp)//2-1

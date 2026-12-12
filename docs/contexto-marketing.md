@@ -303,3 +303,9 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
 - **2026-12-12 · Video "Cómo empezar a vender perfumes"** (idea de Ger): informativo pero indirectamente publicidad para que compren en Belle.
   Recomendar arrancar con **los 10 perfumes más vendidos** (mencionarlos, sacar el top 10 real de las ventas), explicar cómo hacer
   (cómo arrancar, a quién venderle, cómo generar ingresos) y cerrar llevando a distribuidorabelle.com.
+- **Rayhaan en plastilina (2026-12-12) · lección sobre los frascos:** pegar la FOTO real encima del video (seguimiento cuadro por cuadro)
+  Ger lo vio "como un sticker", "raro", aun igualando luz y color: la foto plana no toma la perspectiva ni la luz de la escena.
+  Lo que sí funcionó: la IA dibuja el frasco DENTRO de la escena usando la foto real como referencia (gemini-3-pro-image, edición con
+  la foto de Fragrantica) y después Kling lo anima; se compara detalle por detalle con el original (medallón, letras, tapa) antes de usarlo.
+  Para una pose final precisa (ej. el lobo aullando: cabeza arriba, trompa a la luna, boca en "O") se genera la imagen del final y se le
+  pasa a Kling como `end_frame`. Movimientos rápidos (caminar): generar el clip largo a velocidad real, no estirarlo con interpolación.
