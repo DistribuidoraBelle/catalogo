@@ -1017,12 +1017,31 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   cada cuánto. Bancos de prueba: `docs/herramientas/rotacion-temas/conc.js` (los 25, PC y celular) y `prev.js` (vista previa);
   efímeros en el scratchpad: `rot/rot.js` (`TEST=1`: quietud, carrito, apagado) y `aud/rotadm.js` (panel con base de mentira).
   **Regla de trabajo que pidió Ger: primero la imagen, después construir.**
+- **Unir pedidos de un mismo cliente · órdenes `UNI-xxxxxx` (2026-12-12, pedido de Ger; APLICADO en la base y probado en seco,
+  también como David).** `docs/sql/2026-12-12-pedidos-unificar.sql`. El vendedor elige 2 o más pedidos ABIERTOS del mismo cliente y
+  quedan en una sola orden. **Las reglas viven en el servidor**: `pedidos_unificables(cliente)` (lista con `puede` / `motivo`, la usa la
+  pantalla) y `pedidos_unificar(token, ids, guardas, usuario, dry)` (una transacción, con identificador: reintentar no une dos veces;
+  `guardas` = estado y total que vio el panel → `PEDIDO_CAMBIO` si cambió). Cómo queda: la orden unificada ocupa **la fila del pedido
+  más viejo** (mismo id y fecha: la deuda conserva su antigüedad), número `UNI-…`, los productos uno debajo del otro con `de_orden`,
+  totales sumados (**no se recalculan precios**), `pedidos_catalogo.unificado_de` = lista de los pedidos que reúne (la ven vendedor,
+  admin y cliente; si se une una UNI con otro pedido, la lista queda plana). Las otras filas **se borran** (no se cancelan: cancelar le
+  baja el puntaje al cliente) con copia completa en `pedidos_unificaciones`; el historial, agenda, cobranza y paradas de ruta pasan a la
+  orden unificada. **La mercadería apartada no se toca** (mismos productos; verificado: lo apartado da igual antes y después). Un
+  vendedor que une pedidos web sin asignar se los queda. **No se une** (`_pedido_unificable`, una sola regla): clientes distintos,
+  cobrados / cancelados, con plata a cuenta, productos cobrados, cuotas, pagos aplicados, financiación o ventas, transferencias sin
+  mercadería apartada, comisión especial, cuenta corriente mezclada con comunes, entregados con sin entregar, dos vendedores.
+  **No tiene deshacer** (queda la copia para reconstruir a mano). Panel de ventas (`ventas.html`, bloque `#uniJs`): botón "🔗 Unir" en
+  la tarjeta (PC) y cartel dentro de Gestionar (PC y app) cuando el cliente tiene 2 o más pedidos sin cobrar; `_uniAbrir(cliente, pedido)`
+  abre la ventana, y al unir abre la orden nueva lista para cobrar. La orden muestra de qué pedidos viene (`_uniOrigenes`, `_uniChip`,
+  `_uniMgBanner`) y se encuentra buscando cualquiera de los números viejos. Cliente: `js/catalogo-2.js › _catUniOrigenes` ("Reúne tus
+  pedidos…" en la lista y el detalle). Admin: `belle.html › _pedUniOrigenes` (etiqueta "🔗 Une N", detalle y buscador); el admin no
+  tiene el botón de unir (la función lo dejaría). Banco de pruebas: `scratchpad/uni/t.js` (efímero).
+  **Encontrado de paso, sin arreglar:** editar un pedido web no actualiza `total_con_envio` (8 pedidos abiertos lo tienen viejo) y
+  Cobranzas / ficha del cliente usan `total_con_envio || total` → muestran una deuda que no es. La orden unificada lo recalcula bien.
 - **PENDIENTES que anotó Ger el 2026-12-12 (están en la lista de tareas):** (a) rehacer la pestaña **Servicios** del catálogo:
   todos los beneficios de Belle, bien didáctico y completo, para conseguir clientes; (b) **Academia Belle** ultra completa ("que
   entres y parezca que estás entrando a un museo, a una academia": mucha información de perfumes, notas, combinaciones, olores,
-  ejercicios y VARIOS quiz); (c) que el vendedor pueda
-  **unificar órdenes de un mismo cliente** en una sola (`UNI-605544`): solo del mismo cliente, se crea una orden nueva que aclara de
-  cuáles viene, el cliente la ve unificada en su panel y David también; tiene que ser atómico en el servidor. Hecho ese mismo día:
+  ejercicios y VARIOS quiz); (c) unificar órdenes de un mismo cliente: **HECHO** (ver el punto de arriba). Hecho ese mismo día:
   **estadísticas de campañas que cambian de productos solas** (Navidad, rotación): `_campStatsCargar` contaba solo con los
   productos de HOY (`ofertas_campania_productos`) sobre todo el período → para Navidad daba 1 pedido / $54.000 cuando eran 21
   pedidos / 23 unidades / $1.315.500. Ahora, si la campaña es `navidad` o `rotacion`, trae `navidad_rotacion` /

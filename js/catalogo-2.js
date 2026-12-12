@@ -4336,6 +4336,13 @@ function _repAlCarrito(){
 }
 
 // Card de un pedido (resumen + click para ver detalle)
+// 🔗 Pedidos que formaron una orden unificada (pedidos_catalogo.unificado_de). [] si no es unificada.
+function _catUniOrigenes(p){
+  var u = p && p.unificado_de;
+  if(typeof u === "string"){ try{ u = JSON.parse(u); }catch(e){ u = null; } }
+  return Array.isArray(u) ? u.filter(function(o){ return o && o.nro_orden; }) : [];
+}
+
 function _catCardPedido(p){
   var estadoLabel = _catEstadoLabel(p);
   var estadoColor = _catEstadoColor(p);
@@ -4352,6 +4359,9 @@ function _catCardPedido(p){
   h += "<div style='min-width:0;flex:1'>";
   h += "<div style='font-size:.85rem;font-weight:600;color:var(--dark)'>"+_catEsc(p.nro_orden||"#"+p.id)+"</div>";
   h += "<div style='font-size:.7rem;color:var(--mid);margin-top:.1rem'>"+fecha+" · "+totItems+" producto(s)</div>";
+  // 🔗 2026-12-12: orden que reúne varios pedidos del cliente (los unió el vendedor para entregarlos juntos)
+  var _uniO = _catUniOrigenes(p);
+  if(_uniO.length) h += "<div style='font-size:.68rem;color:#7a5a9a;margin-top:.15rem;line-height:1.35'>🔗 Reúne tus pedidos "+_uniO.map(function(o){return _catEsc(o.nro_orden);}).join(" · ")+"</div>";
   h += "</div>";
   h += "<div style='text-align:right;flex-shrink:0'>";
   h += "<div style='font-size:.92rem;font-weight:700;color:var(--accent)'>"+_catFmtMoney(p.total)+"</div>";
@@ -4439,6 +4449,16 @@ function _catVerPedido(pedId){
     h += "<div style='font-size:1.05rem;font-weight:700;color:var(--dark);margin:.15rem 0'>"+_catEsc(ped.nro_orden||"#"+pedId)+"</div>";
     h += "<div style='font-size:.7rem;color:var(--mid)'>"+_catFmtFecha(ped.created_at, true)+"</div>";
     h += "<div style='font-size:1.4rem;font-weight:800;color:var(--accent);margin-top:.4rem'>"+_catFmtMoney(ped.total)+"</div>";
+    // 🔗 2026-12-12: orden unificada → qué pedidos reúne
+    var _uniO = _catUniOrigenes(ped);
+    if(_uniO.length){
+      h += "<div style='margin-top:.6rem;padding-top:.55rem;border-top:1px dashed #e0cfae;text-align:left'>";
+      h += "<div style='font-size:.68rem;font-weight:700;color:#7a5a9a;text-transform:uppercase;letter-spacing:.03em;margin-bottom:.25rem;text-align:center'>🔗 Juntamos "+_uniO.length+" pedidos tuyos en esta orden</div>";
+      _uniO.forEach(function(o){
+        h += "<div style='display:flex;justify-content:space-between;gap:.6rem;font-size:.74rem;color:var(--dark);padding:.1rem 0'><span><b>"+_catEsc(o.nro_orden)+"</b>"+(o.fecha?" <span style='color:var(--mid)'>· "+_catFmtFechaCorta(String(o.fecha).slice(0,10))+"</span>":"")+"</span><span>"+_catFmtMoney(o.total)+"</span></div>";
+      });
+      h += "</div>";
+    }
     if(ped.cobrado_parcial && ped.cobrado_parcial>0 && ped.estado!=="cobrado"){
       h += "<div style='font-size:.72rem;color:#5a8a4a;margin-top:.2rem'>Pagado: "+_catFmtMoney(ped.cobrado_parcial)+" · Resta: "+_catFmtMoney((ped.total||0)-ped.cobrado_parcial)+"</div>";
     }

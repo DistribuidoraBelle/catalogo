@@ -8355,9 +8355,11 @@ function _renderPedidosFiltrados(filtroEstado){
     var q=(window._pedSearch||"").trim().toLowerCase();
     if(!q)return true;
     var nro=(p.nro_orden||"").toLowerCase();
-    var nroSinPrefijo=nro.replace(/^(web-|ord-|cob-|res-)/i,"");
+    var nroSinPrefijo=nro.replace(/^(web-|ord-|cob-|res-|uni-)/i,"");
     var cliNom=((p.cliente_nombre||"")+" "+(p.cliente_apellido||"")).toLowerCase();
     var totalStr=String(p.total||"");
+    // 🔗 una orden unificada también se encuentra por los números de los pedidos que reúne
+    if(typeof _uniOrigenes==='function' && _uniOrigenes(p).some(function(o){ return String(o.nro_orden||'').toLowerCase().indexOf(q)>=0; })) return true;
     return nro.indexOf(q)>=0 || nroSinPrefijo.indexOf(q)>=0 || cliNom.indexOf(q)>=0 || totalStr.indexOf(q)>=0;
   }
   var dataFiltAsig=dataAsig.filter(pasaSearch);
@@ -8605,7 +8607,8 @@ function _gestionarPedido(tipo,id){
     document.getElementById('_mgTitle').textContent=_emoMg+' '+_pedNombreCli(rec)+' · '+nroOrden;
 
     // Build body
-    var html='';
+    var html='<div id="_mgUni"></div>';
+    try{ if(typeof _uniMgBanner==='function') _uniMgBanner(rec); }catch(_eU){}
 
     // 💰 Barrita de cobrado / faltan (2026-09-22): se ve de un vistazo cuánto entró a cuenta y cuánto falta
     if(cobradoYa>0 && total>0){
@@ -8645,7 +8648,7 @@ function _gestionarPedido(tipo,id){
       html+='<div style="display:flex;justify-content:space-between;align-items:center;padding:.35rem 0;border-bottom:1px solid var(--bd)">'+
         '<label style="display:flex;align-items:center;gap:.4rem;flex:1;cursor:'+(yaCobrado?'default':'pointer')+';font-size:.75rem;color:var(--tx)">'+
           '<input type="checkbox" class="_mgCb" data-idx="'+i+'" data-qty="'+(it.qty||1)+'" data-cajacant="'+(it.cajaCant||1)+'" data-precio="'+(it.precio||0)+'" data-total="'+(it.total||0)+'" data-nombre="'+(it.nombre||'').replace(/"/g,'')+('" data-isdecan="'+(esDecan?'1':'0')+'"')+(yaCobrado?' disabled':'')+'>'+
-          '<span style="flex:1">'+segBadge+'<b>'+_nomLimpio+'</b>'+_itTags+' <span style="color:var(--tx3);font-size:.68rem">x'+(it.qty||1)+(precioU?' — '+fmt(precioU)+'/u':'')+'</span></span>'+
+          '<span style="flex:1">'+segBadge+'<b>'+_nomLimpio+'</b>'+_itTags+' <span style="color:var(--tx3);font-size:.68rem">x'+(it.qty||1)+(precioU?' — '+fmt(precioU)+'/u':'')+'</span>'+(it.de_orden?' <span style="font-size:.56rem;color:#a078dc;white-space:nowrap">· '+String(it.de_orden).replace(/[<>&"\']/g,'')+'</span>':'')+'</span>'+
         '</label>'+
         '<div style="display:flex;align-items:center;gap:.4rem;flex-shrink:0">'+
           '<span style="font-weight:700;color:var(--acc)">'+fmt(it.total||0)+'</span>'+
@@ -9322,6 +9325,7 @@ function renderPedCard(ped,cobrado){
   html+="<div><div style='font-size:.86rem;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>👤 "+_vcEsc(_pedNombreCli(ped))+(_esCCPed?" <span class='vip-badge'>💳 CC</span>":"")+(_esVip?" <span class='vip-badge'>⭐ VIP</span>":"")+"</div>"+
     "<div style='font-size:.72rem;font-weight:500;color:var(--tx2);margin-top:.1rem'>Pedido web <span style='color:var(--acc);font-size:.7rem'>"+(ped.nro_orden||("#"+ped.id))+"</span>"+
     _sinConfBadge+
+    ((typeof _uniChip==='function')?_uniChip(ped):"")+
     _asigBadge+
     _abandBadge+
     _transfBadge+
@@ -9398,6 +9402,7 @@ function renderPedCard(ped,cobrado){
       "<button class='btn btn-a' onclick='_gestionarPedido(\"web\","+ped.id+")' style='flex:1;justify-content:center;min-width:110px'>🗂 Gestionar</button>"+
       btnFin+
       btnRuta+
+      ((typeof _uniBoton==='function')?_uniBoton(ped):"")+
     "</div>";
   } else {
     html+="<span class='badge bg-green'>Cobrado</span>";
@@ -17777,6 +17782,7 @@ function _appPedRender(tab){
       (cm>0&&!esCob(p)?"<div style='font-size:.7rem;color:#e8b86d;margin-top:.15rem'>Cobrado "+fmt(cm)+" de "+fmt(p.total||0)+"</div>":"")+
       (!esCob(p)&&_rrApp==='ok'?"<div style='font-size:.66rem;color:#4caf80;margin-top:.15rem'>✅ Stock reservado</div>":"")+
       alertaRes+_mcApp+
+      ((typeof _uniAppLinea==='function')?_uniAppLinea(p):"")+
     "</div>";
   });
   b.innerHTML=h;
@@ -27893,6 +27899,194 @@ window._appVerCaja=function(){
   el.innerHTML=(typeof _appHdr==='function'?_appHdr('💼 Caja diaria','_appVerCaja()'):'')+"<div id='_appCajaBody'></div>";
   S.d=null; S.abierto=false; cajaVendCargar('_appCajaBody');
 };
+})();
+</script>
+<script id="uniJs">
+// ══════════════════════════════════════════════════════════════════════════
+// UNIR PEDIDOS DE UN MISMO CLIENTE (2026-12-12) — docs/sql/2026-12-12-pedidos-unificar.sql
+// Las reglas viven en el servidor: pedidos_unificables(cliente) dice qué se puede y por qué no,
+// pedidos_unificar(token, ids, guardas, usuario) lo hace en una transacción. Acá solo se elige.
+// ══════════════════════════════════════════════════════════════════════════
+(function(){
+  var U = { cli:null, ped:null, lista:[], sel:{}, tok:null, nombre:'' };
+  function esc(x){ return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+  function plata(n){ return (typeof fmt==='function') ? fmt(n) : ('$'+Math.round(n||0).toLocaleString('es-AR')); }
+  function fecha(x){ var d=new Date(x); return isNaN(d) ? '' : d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'}); }
+  function abierto(p){
+    if(!p || p.cliente_id==null) return false;
+    if(p.estado!=='pendiente' && p.estado!=='reservado') return false;
+    if((parseFloat(p.cobrado_total)||0)>0 || (parseFloat(p.cobrado_parcial)||0)>0) return false;
+    if(p.vendedor_id!=null && typeof VENDEDOR_ID!=='undefined' && p.vendedor_id!==VENDEDOR_ID) return false;
+    return true;
+  }
+  // cuántos pedidos de este cliente se podrían unir (cuenta rápida con lo que ya está en pantalla; la que vale es la del servidor)
+  var MAPAS=[];   // un mapa por lista (la de la PC y la de la app)
+  window._uniCuantos = function(ped, datos){
+    if(!abierto(ped)) return 0;
+    var d=datos||window._pedidosData||[], i, m=null;
+    for(i=0;i<MAPAS.length;i++) if(MAPAS[i].d===d){ m=MAPAS[i].m; break; }
+    if(!m){
+      m={}; d.forEach(function(p){ if(abierto(p)) m[p.cliente_id]=(m[p.cliente_id]||0)+1; });
+      MAPAS.unshift({ d:d, m:m }); if(MAPAS.length>2) MAPAS.length=2;
+    }
+    return m[ped.cliente_id]||0;
+  };
+  // renglón en la tarjeta de la app del celular (la tarjeta abre "Gestionar", donde está el botón)
+  window._uniAppLinea = function(ped){
+    var o=window._uniOrigenes(ped), n=window._uniCuantos(ped, window._appPedData||[]), h='';
+    if(o.length) h+="<div style='font-size:.66rem;color:#a078dc;margin-top:.15rem'>🔗 Orden unificada · reúne "+o.length+" pedidos</div>";
+    if(n>=2) h+="<div style='font-size:.66rem;color:#a078dc;margin-top:.15rem;font-weight:700'>🔗 Tiene "+n+" pedidos sin cobrar: se pueden unir</div>";
+    return h;
+  };
+  // texto "viene de": lista de pedidos que formaron una orden unificada
+  window._uniOrigenes = function(ped){
+    var u=ped && ped.unificado_de;
+    if(typeof u==='string'){ try{ u=JSON.parse(u); }catch(e){ u=null; } }
+    return Array.isArray(u) ? u : [];
+  };
+  window._uniChip = function(ped){
+    var o=window._uniOrigenes(ped); if(!o.length) return '';
+    return "<span class='badge' style='font-size:.55rem;margin-left:.4rem;background:rgba(160,120,220,.16);color:#a078dc;border:1px solid rgba(160,120,220,.5);font-weight:700' title='"+
+      esc(o.map(function(x){return x.nro_orden;}).join(' + '))+"'>🔗 Une "+o.length+" pedidos</span>";
+  };
+  window._uniBoton = function(ped){
+    if(window._uniCuantos(ped)<2) return '';
+    return "<button class='btn btn-g' onclick='_uniAbrir("+ped.cliente_id+","+ped.id+")' title='Unir los pedidos de este cliente en una sola orden' style='padding:.4rem .6rem;flex-shrink:0;font-weight:700;color:#a078dc;border-color:#a078dc'>🔗 Unir</button>";
+  };
+
+  // ── cartel dentro de "Gestionar": de dónde viene la orden y/o el acceso para unir ──
+  window._uniMgBanner = function(rec, intento){
+    var el=document.getElementById('_mgUni');
+    if(!el){ if((intento||0)<25) setTimeout(function(){ window._uniMgBanner(rec,(intento||0)+1); },120); return; }
+    var h='', o=window._uniOrigenes(rec);
+    if(o.length){
+      h+="<div style='background:rgba(160,120,220,.10);border:1px solid rgba(160,120,220,.45);border-radius:10px;padding:.55rem .7rem;margin-bottom:.7rem'>"+
+        "<div style='font-size:.62rem;font-weight:700;color:#a078dc;text-transform:uppercase;letter-spacing:.04em;margin-bottom:.3rem'>🔗 Orden unificada · reúne "+o.length+" pedidos</div>"+
+        o.map(function(x){ return "<div style='display:flex;justify-content:space-between;gap:.6rem;font-size:.72rem;color:var(--tx);padding:.1rem 0'><span><b>"+esc(x.nro_orden)+"</b> <span style='color:var(--tx3)'>· "+fecha(x.fecha)+" · "+(x.unidades||x.productos||0)+" u.</span></span><span style='color:var(--tx2)'>"+plata(x.total)+"</span></div>"; }).join('')+
+      "</div>";
+    }
+    el.innerHTML=h;
+    if(!abierto(rec)) return;
+    apiPost('rpc/pedidos_unificables',{ p_cliente:rec.cliente_id }).then(function(r){
+      var ps=(r&&r.pedidos)||[], pueden=ps.filter(function(x){ return x.puede; });
+      if(pueden.length<2 || !pueden.some(function(x){ return x.id===rec.id; })) return;
+      var el2=document.getElementById('_mgUni'); if(!el2) return;
+      var otros=pueden.length-1, suma=pueden.reduce(function(s,x){ return s+(parseFloat(x.total)||0); },0);
+      el2.innerHTML=h+"<div style='background:var(--sur3);border:1px dashed #a078dc;border-radius:10px;padding:.55rem .7rem;margin-bottom:.7rem;display:flex;align-items:center;gap:.6rem'>"+
+        "<div style='flex:1;font-size:.74rem;color:var(--tx);line-height:1.35'>Este cliente tiene <b>"+otros+" pedido"+(otros>1?'s':'')+" más</b> sin cobrar. Juntos suman <b>"+plata(suma)+"</b>.</div>"+
+        "<button class='btn btn-g' onclick='_uniAbrir("+rec.cliente_id+","+rec.id+")' style='flex-shrink:0;font-weight:700;color:#a078dc;border-color:#a078dc'>🔗 Unirlos</button>"+
+      "</div>";
+    }).catch(function(){});
+  };
+
+  // ── ventana para elegir y unir ──
+  window._uniAbrir = function(clienteId, pedId){
+    var old=document.getElementById('_moUnir'); if(old) old.remove();
+    U.cli=clienteId; U.ped=pedId||null; U.lista=[]; U.sel={}; U.tok=null;
+    var ref=(window._pedidosData||[]).concat(window._appPedData||[]).filter(function(p){ return p.cliente_id===clienteId; })[0];
+    U.nombre=(ref && typeof _pedNombreCli==='function') ? _pedNombreCli(ref) : '';
+    var ov=document.createElement('div'); ov.id='_moUnir';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.74);z-index:99999;display:flex;align-items:flex-end;justify-content:center;';
+    ov.innerHTML='<div style="background:var(--sur);width:min(540px,100vw);max-height:92vh;border-radius:14px 14px 0 0;display:flex;flex-direction:column;overflow:hidden">'+
+      '<div style="padding:.7rem 1rem;border-bottom:1px solid var(--bd);display:flex;justify-content:space-between;align-items:center">'+
+        '<div style="font-weight:700;color:#a078dc;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔗 Unir pedidos'+(U.nombre?' · '+esc(U.nombre):'')+'</div>'+
+        '<button onclick="document.getElementById(\'_moUnir\').remove()" style="background:transparent;border:none;color:var(--tx3);font-size:1.2rem;cursor:pointer">✕</button>'+
+      '</div>'+
+      '<div id="_uniBody" style="overflow-y:auto;flex:1;padding:.7rem 1rem"><div class="loading"><div class="spin"></div>Cargando...</div></div>'+
+      '<div id="_uniPie" style="border-top:1px solid var(--bd);padding:.7rem 1rem"></div>'+
+    '</div>';
+    ov.addEventListener('click',function(e){ if(e.target===ov) ov.remove(); });
+    document.body.appendChild(ov);
+    cargar();
+  };
+  function cargar(){
+    apiPost('rpc/pedidos_unificables',{ p_cliente:U.cli }).then(function(r){
+      U.lista=(r&&r.pedidos)||[];
+      // por defecto quedan marcados todos los que se pueden unir con el pedido desde el que se entró
+      var base=U.lista.filter(function(x){ return x.id===U.ped && x.puede; })[0] || U.lista.filter(function(x){ return x.puede; })[0];
+      U.sel={};
+      if(base) U.lista.forEach(function(x){ if(x.puede && !choca(x, base)) U.sel[x.id]=true; });
+      pintar();
+    }).catch(function(e){
+      var b=document.getElementById('_uniBody'); if(b) b.innerHTML="<div class='empty'>No se pudo cargar la lista"+(e&&e.message?': '+esc(e.message):'')+"</div>";
+    });
+  }
+  // dos pedidos que no se pueden mezclar entre sí (el servidor tiene la misma regla)
+  function choca(x, base){
+    if(!base || x.id===base.id) return '';
+    if(!!x.es_cc!==!!base.es_cc) return base.es_cc ? 'no es de cuenta corriente (no se mezclan)' : 'es de cuenta corriente (no se mezclan)';
+    if((x.estado_envio==='entregado')!==(base.estado_envio==='entregado')) return base.estado_envio==='entregado' ? 'todavía no se entregó' : 'ya se entregó';
+    return '';
+  }
+  function elegidos(){ return U.lista.filter(function(x){ return U.sel[x.id]; }); }
+  function pintar(){
+    var b=document.getElementById('_uniBody'), pie=document.getElementById('_uniPie'); if(!b||!pie) return;
+    var pueden=U.lista.filter(function(x){ return x.puede; });
+    if(pueden.length<2){
+      b.innerHTML="<div class='empty' style='padding:1.2rem .4rem;line-height:1.5'>Este cliente no tiene dos pedidos que se puedan unir.<br><span style='font-size:.72rem;color:var(--tx3)'>Solo se unen pedidos sin cobrar, sin plata a cuenta y sin cuotas.</span></div>"+
+        U.lista.filter(function(x){ return !x.puede; }).map(function(x){ return fila(x, x.motivo, false); }).join('');
+      pie.innerHTML="<button class='btn btn-g' style='width:100%;justify-content:center' onclick=\"document.getElementById('_moUnir').remove()\">Cerrar</button>";
+      return;
+    }
+    var sel=elegidos(), base=sel[0]||null;
+    var h="<div style='font-size:.74rem;color:var(--tx2);line-height:1.45;margin-bottom:.7rem'>Marcá los pedidos que vas a entregar o cobrar juntos. Quedan en <b>una sola orden</b> (número <b>UNI-…</b>), con todos los productos y la suma de los totales. <b>Los precios no cambian</b> y la mercadería sigue apartada.</div>";
+    U.lista.forEach(function(x){
+      var mot = x.puede ? (U.sel[x.id] ? '' : choca(x, base)) : x.motivo;
+      h+=fila(x, mot, x.puede && !mot);
+    });
+    b.innerHTML=h;
+    var tot=sel.reduce(function(s,x){ return s+(parseFloat(x.total)||0); },0), un=sel.reduce(function(s,x){ return s+(parseFloat(x.unidades)||0); },0);
+    pie.innerHTML=(sel.length>=2
+        ? "<div style='display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:.55rem'><div><div style='font-size:.56rem;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em'>Queda una orden</div><div style='font-size:.78rem;color:var(--tx)'>"+sel.length+" pedidos · "+un+" unidades</div></div><div style='font-size:1.25rem;font-weight:800;color:var(--acc);line-height:1.1'>"+plata(tot)+"</div></div>"
+        : "<div style='font-size:.74rem;color:var(--tx3);margin-bottom:.55rem'>Marcá al menos dos pedidos.</div>")+
+      "<div style='display:flex;gap:.5rem'>"+
+        "<button class='btn btn-g' style='flex:0 0 auto;justify-content:center' onclick=\"document.getElementById('_moUnir').remove()\">Cancelar</button>"+
+        "<button id='_uniBtn' class='btn btn-a' style='flex:1;justify-content:center;font-weight:700"+(sel.length<2?";opacity:.45;pointer-events:none":"")+"' onclick='_uniConfirmar()'>🔗 Unir "+(sel.length>=2?sel.length+' pedidos':'')+"</button>"+
+      "</div>";
+  }
+  function fila(x, motivo, activo){
+    var on=!!U.sel[x.id];
+    return "<label style='display:flex;align-items:center;gap:.6rem;padding:.55rem .6rem;margin-bottom:.4rem;border-radius:10px;border:1px solid "+(on?'#a078dc':'var(--bd)')+";background:"+(on?'rgba(160,120,220,.10)':'var(--sur2)')+";cursor:"+(activo?'pointer':'default')+";opacity:"+(activo||on?'1':'.6')+"'>"+
+      "<input type='checkbox' "+(on?'checked ':'')+(activo||on?'':'disabled ')+"onchange='_uniMarcar("+x.id+",this.checked)' style='width:18px;height:18px;flex-shrink:0;accent-color:#a078dc'>"+
+      "<div style='flex:1;min-width:0'>"+
+        "<div style='font-size:.8rem;font-weight:700;color:var(--tx)'>"+esc(x.nro_orden||('#'+x.id))+(x.unificado?" <span style='font-size:.6rem;color:#a078dc'>🔗 ya unificada</span>":"")+(x.es_cc?" <span style='font-size:.6rem;color:var(--tx3)'>💳 CC</span>":"")+"</div>"+
+        "<div style='font-size:.68rem;color:var(--tx3)'>"+fecha(x.created_at)+" · "+(x.unidades||0)+" unidad"+((x.unidades||0)==1?'':'es')+(motivo?" · <span style='color:var(--yel)'>"+esc(motivo)+"</span>":"")+"</div>"+
+      "</div>"+
+      "<div style='font-weight:700;color:var(--acc);font-size:.84rem;flex-shrink:0'>"+plata(x.total)+"</div>"+
+    "</label>";
+  }
+  window._uniMarcar = function(id, on){ if(on) U.sel[id]=true; else delete U.sel[id]; U.tok=null; pintar(); };
+  window._uniConfirmar = function(){
+    var sel=elegidos(); if(sel.length<2) return;
+    var tot=sel.reduce(function(s,x){ return s+(parseFloat(x.total)||0); },0);
+    var pregunta="¿Unir estos "+sel.length+" pedidos en una sola orden por "+plata(tot)+"?\n\n"+sel.map(function(x){ return "• "+(x.nro_orden||('#'+x.id))+"  "+plata(x.total); }).join("\n")+"\n\nNo se puede deshacer.";
+    var ok=(typeof bellConfirmP==='function') ? bellConfirmP(pregunta) : Promise.resolve(window.confirm(pregunta));
+    ok.then(function(si){
+      if(!si) return;
+      var btn=document.getElementById('_uniBtn'); if(btn){ btn.style.pointerEvents='none'; btn.style.opacity='.5'; btn.textContent='Uniendo…'; }
+      // mismo grupo de pedidos = mismo identificador: si se corta la señal y se reintenta, no se une dos veces
+      var clave=sel.map(function(x){ return x.id; }).sort(function(a,b){ return a-b; }).join(',');
+      if(!U.tok || U.tok.clave!==clave) U.tok={ clave:clave, t:(typeof _txToken==='function'?_txToken('uni'):('uni-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10))) };
+      var usr=(typeof VENDEDOR_NOMBRE!=='undefined' && VENDEDOR_NOMBRE) || 'vendedor';
+      return apiPost('rpc/pedidos_unificar',{ p_token:U.tok.t, p_ids:sel.map(function(x){ return x.id; }),
+        p_guardas:sel.map(function(x){ return { id:x.id, estado:x.estado, total:x.total }; }), p_usuario:usr, p_dry:false }).then(function(r){
+        if(!r || r.ok!==true) throw new Error((r&&(r.error||r.message))||'el servidor no confirmó');
+        try{ _logAct('pedidos_unificar',{ pedido_id:r.pedido_id, nro_orden:r.nro_orden, cliente_id:r.cliente_id, monto:r.total, origenes:r.origenes }); }catch(e){}
+        toast("🔗 Listo: quedó la orden "+r.nro_orden+" por "+plata(r.total),"tok",4200);
+        var m=document.getElementById('_moUnir'); if(m) m.remove();
+        var g=document.getElementById('_moGestionar'); if(g) g.remove();
+        try{ if(window._appScreen==='pedidos' && document.getElementById('_appPedBody')) _appVerPedidos(); }catch(e){}
+        try{ var pgw=document.getElementById('pg-pedidos-web'); if(pgw && pgw.offsetParent!==null) loadPedidosWeb(); }catch(e){}
+        // se abre la orden nueva, lista para cobrar
+        setTimeout(function(){ try{ _gestionarPedido('web', r.pedido_id); }catch(e){} }, 350);
+      });
+    }).catch(function(e){
+      var msg=String((e&&e.message)||e||'').replace(/^PEDIDO_CAMBIO:\s*/,'');
+      if(typeof _esFalloDeRed==='function' && _esFalloDeRed(e)) msg='Sin señal. Tocá "Unir" de nuevo cuando vuelva: no se une dos veces.';
+      toast("No se unieron: "+msg,"terr",6000);
+      if(/PEDIDO_CAMBIO/.test(String((e&&e.message)||''))){ U.tok=null; cargar(); } else pintar();
+    });
+  };
 })();
 </script>
 </body>
