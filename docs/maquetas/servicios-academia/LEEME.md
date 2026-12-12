@@ -16,3 +16,8 @@ Los textos, números y precios son de MUESTRA. Los íconos son emojis provisorio
 van dibujos planos con contorno de tinta, como el resto del sitio. Datos reales usados: envío gratis a
 todo el país desde 5 unidades, Córdoba Capital desde 1; pagás al recibir; +500 perfumes, +50 marcas.
 Las fotos apuntan a `fotos/recortes/` con ruta absoluta del entorno de trabajo.
+
+**2026-12-12, segunda vuelta:** a Ger le encantó todo menos la fachada ("parece una IGLESIA"). Se rehízo como museo:
+edificio ancho con dos alas, escalinata, columnata de 6, pendones de las exposiciones entre columnas, puertas de vidrio,
+frascos gigantes sobre pedestales, visitantes y banderas. **Lo que la hacía iglesia y no hay que repetir: una cruz o un "+"
+en el frontón, portón en arco, ventanas en arco y edificio angosto y alto.** En el celular se muestra recortada al pórtico.
