@@ -1055,11 +1055,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     vendedor te lo confirma antes de despachar", editable en Cobros y envíos → Configuración) + "Llevando 5 unidades o más, el envío
     es gratis (sumá N más)". El pedido entra con `costo_envio = 0` y `envio_a_confirmar = true`. **Las tarifas de `envios_zonas` ya no
     se le suman a nadie**: solo importa si la zona es de tarifa $0.
-  - **Vendedor** (`ventas.html`, bloque `#envioPagaJs`): cartel "🚚 Envío por Andreani" en Gestionar para pedidos con
-    `modo_entrega = 'andreani'` (en los demás, un renglón "¿Va por Andreani? Anotar el envío"): quién lo paga (`envio_paga`:
-    'cliente' | 'empresa'; sin indicar = cliente si el pedido vino "según Andreani", gratis si no) y **cuánto cobró Andreani**
-    (`pedidos_catalogo.envio_costo_real`, opcional, **solo un dato**: no entra en deuda, saldo, caja ni reportes). Etiqueta en la
-    tarjeta (`_envChip`). Cada cambio queda en el historial del pedido. El admin lo ve en el detalle del pedido.
+  - **Vendedor** (`ventas.html`, bloque `#envioPagaJs`): en Gestionar hay un **desplegable "🚚 Envío"** (Ger lo pidió así: cerrado,
+    y al tocarlo se abre) en todos los pedidos no cancelados. Adentro: **"Envío gratis" (marcado por regla general)** y **"Lo paga
+    el cliente"**; en esta última el vendedor puede anotar **cuánto cobró Andreani** (`pedidos_catalogo.envio_costo_real`, opcional,
+    **solo un dato**: no entra en deuda, saldo, caja ni reportes). `envio_paga` ('cliente' | 'empresa') guarda lo que marcó; sin
+    marcar vale gratis, salvo que el pedido web haya venido "según Andreani" (`envio_a_confirmar`) o tenga tarifa vieja. La
+    tarjeta del pedido lleva etiqueta solo cuando lo paga el cliente (`_envChip`). Cada cambio queda en el historial del pedido.
+    El admin lo ve en el detalle del pedido.
   - `costo_envio > 0` queda solo en pedidos viejos (20 cobrados, 5 cancelados); para esos sigue el disparador
     `trg_pedido_total_con_envio` (saca el envío de `total_con_envio` si lo asume la empresa) y el botón del admin `_adminEnvioPaga`.
   - **Historia, no repetir:** el mismo 12/12 se aplicó y a las horas se deshizo una venta automática `ENV-<pedido>` (segmento
