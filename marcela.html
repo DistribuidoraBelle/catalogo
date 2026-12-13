@@ -2217,9 +2217,7 @@ function renderPedCard(ped,cobrado){
 // cancelado con el stock sin devolver. Ahora arma el lote y lo manda en una llamada a cobro_atomico (sección
 // "deshacer"): todo o nada. Usa las MISMAS reglas que el panel de ventas (por producto: lo cobrado vuelve desde
 // vendido, lo no cobrado desde reserva; cajas por sus unidades; transferidos sin reserva no devuelven nada).
-// El camino anterior queda en cancelarPedidoWebAntes (window._COBRO_ATOMICO=false).
 function cancelarPedidoWeb(pedId,btn){
-  if(window._COBRO_ATOMICO===false) return cancelarPedidoWebAntes(pedId,btn);
   bellConfirmP("Cancelar pedido? Stock se devuelve. Si estaba cobrado, también se borran ventas y CC.").then(function(_ok){ if(!_ok) return;
     if(btn)btn.disabled=true;
     return _cancelarPedidoLote(pedId).then(function(){ if(btn)btn.disabled=false; });
@@ -2309,85 +2307,6 @@ function _cancelarPedidoLote(pedId){
     toast("No se canceló: "+(msg||"probá de nuevo")+" — revisá el pedido en la lista","terr",8000);
     loadPedidosWeb();
     return null;
-  });
-}
-// Camino anterior (escrituras sueltas): queda de respaldo
-function cancelarPedidoWebAntes(pedId,btn){
-  bellConfirmP("Cancelar pedido? Stock se devuelve. Si estaba cobrado, también se borran ventas y CC.").then(function(_ok){ if(!_ok) return;
-  if(btn)btn.disabled=true;
-  apiGet("pedidos_catalogo","select=*&id=eq."+pedId).then(function(data){
-    if(!Array.isArray(data)||!data.length)return;
-    var ped=data[0];var items=[];
-    try{items=typeof ped.items==="string"?JSON.parse(ped.items):ped.items;}catch(ex){}
-    var nroOrden = ped.nro_orden || ("WEB-"+pedId);
-    // FIX 2026-05-18 BUG #6 (replicado en marcela.html por REGLA ORO)
-    var teniaCobro = (ped.estado==='cobrado' || ped.estado==='cobrado_parcial' || ped.confirmado_cobro || (parseFloat(ped.cobrado_total)||0) > 0);
-    // Columna vendido_X = vendedor del pedido (receptor final del dinero)
-    var colVendido = 'vendido_david';
-    if(ped.vendedor_id === 2) colVendido = 'vendido_facu';
-
-    var promises=[apiPatch("pedidos_catalogo",{estado:"cancelado"},"id=eq."+pedId)];
-    promises.push(apiPatch('cc_cuotas',{estado:'cancelada',updated_at:new Date().toISOString()},'pedido_id=eq.'+pedId+'&estado=in.(pendiente,parcial,vencida)').catch(function(){}));
-
-    if(Array.isArray(items))items.forEach(function(it){
-      var _cid=comboIdDeItem(it);
-      if(_cid){
-        // FIX 2026-06-18: liberar reserva del combo en cualquier estado no-cobrado.
-        apiGet("combo_items","select=producto_id,cantidad&es_decan=not.is.true&combo_id=eq."+_cid).then(function(ci){
-          if(!Array.isArray(ci))return;
-          ci.forEach(function(cit){
-            var cantTotal=(cit.cantidad||1)*(it.qty||1);
-            var deltaCombo = {stock_actual:+cantTotal};
-            if(teniaCobro){ deltaCombo[colVendido] = -cantTotal; }
-            else { deltaCombo.reserva = -cantTotal; }
-            patchStockFresco(cit.producto_id, deltaCombo, 'Cancelación combo Marcela '+(teniaCobro?'cobrado ':'')+nroOrden);
-          });
-        }).catch(function(e){console.error("[belle] error silencioso:",e);});
-        return;
-      }
-      var pid=it.producto_id;
-      if(it.isDecan||!_esProductoNumerico(pid))return;
-      pid=parseInt(pid,10);
-      var qty=it.qty||1;
-      // FIX 2026-06-18: liberar reserva en cualquier estado no-cobrado.
-      var delta = {stock_actual:+qty};
-      if(teniaCobro){ delta[colVendido] = -qty; }
-      else { delta.reserva = -qty; }
-      promises.push(
-        patchStockFresco(pid, delta, 'Cancelación pedido '+(teniaCobro?'cobrado ':'')+nroOrden)
-        .then(function(){ apiPost("movimientos_stock",{
-          producto_id:pid,producto_nombre:it.nombre||("Prod #"+pid),
-          tipo:"devolucion",cantidad:qty,
-          motivo:"Cancelación pedido "+(teniaCobro?'cobrado ':'')+"#"+pedId,
-          usuario:VENDEDOR_NOMBRE,
-          created_at:new Date().toISOString()
-        }).catch(function(e){console.error("[belle] error silencioso:",e);});}
-      ));
-    });
-
-    // Si tenía cobro → borrar ventas y limpiar cc_pagos
-    if(teniaCobro){
-      promises.push(apiDelete('ventas','nro_orden=eq.'+encodeURIComponent(nroOrden)).catch(function(e){console.error('[cancelar] borrar ventas:',e);}));
-      promises.push(apiGet('cc_pagos_aplicaciones','select=id,pago_id&pedido_id=eq.'+pedId).then(function(apps){
-        if(!Array.isArray(apps)||!apps.length)return;
-        var pagoIds = Array.from(new Set(apps.map(function(a){return a.pago_id;}).filter(function(x){return x;})));
-        var p1 = apiDelete('cc_pagos_aplicaciones','pedido_id=eq.'+pedId);
-        var p2 = Promise.all(pagoIds.map(function(pid){
-          return apiGet('cc_pagos_aplicaciones','select=id&pago_id=eq.'+pid).then(function(rest){
-            if(!Array.isArray(rest)||!rest.length){
-              return apiDelete('cc_pagos','id=eq.'+pid);
-            }
-          });
-        }));
-        return Promise.all([p1, p2]);
-      }).catch(function(e){console.error('[cancelar] cc_pagos cleanup',e);}));
-    }
-
-    Promise.all(promises).then(function(){
-      toast("Pedido cancelado - stock devuelto"+(teniaCobro?" + ventas/CC limpiados":""),"twarn");
-      loadPedidosWeb();renderCat();
-    }).catch(function(){if(btn)btn.disabled=false;});
-  });
   });
 }
 function editarPedido(pedId){

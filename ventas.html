@@ -3793,17 +3793,6 @@ var reservaCheckQueue=[];
 // ═══════════════════════════════════════════════════════════════════════
 // SISTEMA DE ALERTAS DE STOCK
 // ═══════════════════════════════════════════════════════════════════════
-function _alertaStock(msg){
-  console.error('[ALERTA STOCK]',msg);
-  apiPost('movimientos_stock',{producto_id:null,producto_nombre:'ALERTA SISTEMA',tipo:'alerta',cantidad:0,motivo:msg,usuario:VENDEDOR_NOMBRE||'sistema',periodo:periodoActual||'general'}).catch(function(e){console.error("[belle] error silencioso:",e);});
-  var cont=document.getElementById('_alertaCont');
-  if(!cont){cont=document.createElement('div');cont.id='_alertaCont';cont.style.cssText='position:fixed;bottom:70px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:.4rem;max-width:340px;width:95vw;pointer-events:none';document.body.appendChild(cont);}
-  var el=document.createElement('div');
-  el.style.cssText='background:rgba(180,30,30,.97);color:#fff;border-radius:8px;padding:.7rem 1rem;font-size:.72rem;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.4);pointer-events:auto;cursor:pointer';
-  el.innerHTML='<strong>ALERTA:</strong> '+msg+'<br><span style="font-size:.62rem;opacity:.8">Toca para cerrar - avisá al admin</span>';
-  el.onclick=function(){el.remove();};
-  cont.appendChild(el);
-}
 
 function _badgeReserva(prodId,qty){
   if(!prodId||!qty)return '';
@@ -4782,8 +4771,8 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
   }
 
   // 2026-12-05: crear el pedido + apartar la mercadería en UNA llamada (antes: el pedido y después 2 escrituras por producto)
-  var _unPaso=!!window._COBRO_ATOMICO, _altaProm;
-  if(_unPaso){
+  var _altaProm;
+  {
     var _idn=_altaIdent('cliente|'+clienteId+'|'+accion+'|'+JSON.stringify(items), nroOrden);
     nroOrden=_idn.nro; pedidoData.nro_orden=nroOrden;
     var _aj=[], _mv=[];
@@ -4795,48 +4784,18 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
         usuario:VENDEDOR_NOMBRE||"vendedor", periodo:periodoActual });
     });
     _altaProm=_pedidoCrearEnviar(pedidoData, _aj, _mv, _idn.token);
-  } else {
-    _altaProm=apiPost("pedidos_catalogo",pedidoData);
   }
   // Retornar la promesa para que _lockBtn pueda esperarla
   return _altaProm.then(function(){
-    // SIEMPRE reservar primero (luego, si "cobrar", consumir reserva en una segunda pasada)
-    // Esto unifica el flujo y deja trazabilidad en movimientos_stock
+    // el pedido ya se creó con la mercadería apartada (una sola llamada)
     var reservaChain=Promise.resolve();
-    if(!_unPaso) items.forEach(function(it){
-      reservaChain=reservaChain.then(function(){
-        return patchStockFresco(it.producto_id,{stock_actual:-it.qty*(it.cajaCant||1),reserva:+it.qty*(it.cajaCant||1)},"Reserva pedido cliente "+nroOrden)
-          .then(function(){
-            // FIX 2026-08 (auditoría): antes un fallo acá era 100% silencioso y el movimiento
-            // se PERDÍA (la reserva quedaba sin rastro). Ahora reintenta 1 vez con espera.
-            var _mv={
-              producto_id:it.producto_id,producto_nombre:it.nombre,tipo:"reserva",
-              cantidad:it.qty,motivo:"Reserva pedido "+nroOrden+" - cliente "+clienteNombre,
-              usuario:VENDEDOR_NOMBRE||"vendedor",periodo:periodoActual
-            };
-            return apiPost("movimientos_stock",_mv).catch(function(){
-              return new Promise(function(res){setTimeout(res,1500);}).then(function(){
-                return apiPost("movimientos_stock",_mv);
-              }).catch(function(e){console.error("[belle] movimiento de reserva PERDIDO tras reintento:",nroOrden,it.producto_id,e);});
-            });
-          });
-      });
-    });
-    // Si accion="cobrar", consumir reserva → vendido_david (camino viejo; con cobro en un paso va todo junto más abajo)
-    if(accion==="cobrar" && !window._COBRO_ATOMICO){
-      items.forEach(function(it){
-        reservaChain=reservaChain.then(function(){
-          return patchStockFresco(it.producto_id,_dV(VENDEDOR_ID,+it.qty*(it.cajaCant||1),{reserva:-it.qty*(it.cajaCant||1)}),"Cobro pedido cliente "+nroOrden);
-        });
-      });
-    }
     return reservaChain.then(function(){
       // Buscar id del pedido recién creado
       return apiGet("pedidos_catalogo","select=id&nro_orden=eq."+nroOrden+"&limit=1").then(function(rows){
         var pedId=rows&&rows[0]&&rows[0].id;
         // 2026-12-05: "cobrar al toque" → la salida de la reserva y las ventas van juntas en UNA llamada. Antes eran
         // escrituras sueltas y un error al crear una venta pasaba en silencio (pedido "cobrado" sin su venta).
-        if(accion==="cobrar" && window._COBRO_ATOMICO){
+        if(accion==="cobrar"){
           var tx=_txNuevo(pedId||null);
           if(pedId) tx.guardas.push({ pedido_id:pedId });
           items.forEach(function(it){
@@ -4855,29 +4814,7 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
           });
         }
         if(!pedId)return;
-        // Si "cobrar" → registrar venta(s) para reportes/comisiones
-        if(accion==="cobrar"){
-          items.forEach(function(it){
-            apiPost("ventas",{
-              vendedor_id:VENDEDOR_ID,
-              producto_id:it.producto_id,
-              producto_nombre:it.nombre,
-              cantidad:it.qty,
-              precio_unitario:it.precio,
-              segmento:it.segmento||"pi",
-              total:it.total,
-              periodo:periodoActual,
-              estado:"confirmada",
-              origen:"vendedor",
-              nro_orden:nroOrden,
-              forma_cobro:"efectivo",
-              descuento:0,descuento_motivo:""
-            }).catch(function(e){console.error("[belle] error silencioso:",e);});
-          });
-          _logEstadoPedidoV(pedId,"entregado","Cobrado al toque por "+VENDEDOR_NOMBRE);
-        } else {
-          _logEstadoPedidoV(pedId,"en_preparacion","Reservado para "+clienteNombre+" por "+VENDEDOR_NOMBRE);
-        }
+        _logEstadoPedidoV(pedId,"en_preparacion","Reservado para "+clienteNombre+" por "+VENDEDOR_NOMBRE);
       });
     });
   }).then(function(){
@@ -5971,9 +5908,7 @@ window._pedSinReserva = function(ped){ return !!ped && ped.origen==='transferenc
 //   _txNuevo()            lote vacío
 //   _pedSaldarPlan(tx,…)  agrega al lote lo que antes escribía _pedSaldarItems (solo lee)
 //   _txEnviar(tx)         lo manda
-// window._COBRO_ATOMICO=false vuelve al camino viejo (varias escrituras sueltas) si hiciera falta.
 // ═══════════════════════════════════════════════════════════════════════
-window._COBRO_ATOMICO = true;
 window._txNuevo = function(pedidoId){
   return { vendedor_id:VENDEDOR_ID, pedido_id:pedidoId||null, guardas:[], guardas_fin:[], pago:null, aplicaciones:[], ventas:[], ajustes:[], movs:[], cuotas:[], pedidos:[], saldos:[], logs:[], fin_cuotas:[], financiaciones:[], encargos:[] };
 };
@@ -6138,81 +6073,9 @@ window._pedSaldarPlan = function(tx, pedidoId, opts){
   });
 };
 window._pedSaldarItems = function(pedidoId, opts){
-  if(!window._COBRO_ATOMICO) return _pedSaldarItemsAntes(pedidoId, opts);
   var tx = _txNuevo(pedidoId);
   return _pedSaldarPlan(tx, pedidoId, opts).then(function(r){
     return _txEnviar(tx, _txToken('sal')).then(function(){ return r; });
-  });
-};
-// Camino anterior (varias escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-window._pedSaldarItemsAntes = function(pedidoId, opts){
-  opts = opts || {};
-  if(!pedidoId) return Promise.resolve({hechos:[]});
-  return apiGet('pedidos_catalogo','select=*&id=eq.'+pedidoId+'&limit=1').then(function(rows){
-    var ped = rows && rows[0]; if(!ped) return {hechos:[]};
-    var items = ped.items;
-    try{ if(typeof items==='string') items=JSON.parse(items); if(typeof items==='string') items=JSON.parse(items); }catch(e){ items=[]; }
-    if(!Array.isArray(items)) items=[];
-    var cob = ped.items_cobrados;
-    try{ if(typeof cob==='string') cob=JSON.parse(cob); if(typeof cob==='string') cob=JSON.parse(cob); }catch(e){ cob=[]; }
-    if(!Array.isArray(cob)) cob=[];
-    var nroOrdenChk = ped.nro_orden || ('PED-'+pedidoId);
-    var todos = items.map(function(_,i){ return i; });
-    // Pedidos viejos (ventas ya creadas por flujos anteriores pero sin items_cobrados): dejar constancia y no duplicar
-    var legacy = cob.length ? Promise.resolve(false)
-      : apiGet('ventas','select=id&nro_orden=eq.'+encodeURIComponent(nroOrdenChk)+'&estado=not.in.(cancelada,eliminada_admin)&limit=1').then(function(v){ return Array.isArray(v) && v.length>0; }).catch(function(){ return false; });
-    return legacy.then(function(yaVendido){
-    if(yaVendido){
-      return apiPatch('pedidos_catalogo', {items_cobrados: JSON.stringify(todos)}, 'id=eq.'+pedidoId).then(function(){ return {hechos:[], legacy:true, ped:ped}; });
-    }
-    var pedidos = Array.isArray(opts.idxs) ? opts.idxs : todos;
-    var idxs = pedidos.filter(function(i,k){ return items[i] && cob.indexOf(i)<0 && pedidos.indexOf(i)===k; });
-    if(!idxs.length) return {hechos:[], ped:ped};
-    var vendId = opts.vendId || ped.vendedor_id || VENDEDOR_ID;
-    var forma = opts.forma || ped.forma_pago || 'efectivo';
-    var nroOrden = ped.nro_orden || ('PED-'+pedidoId);
-    var periodo = (typeof periodoActual!=='undefined' && periodoActual) ? periodoActual : 'general';
-    var sinReserva = _pedSinReserva(ped);
-    var origenV = opts.origen || (ped.origen==='transferencia' ? 'transferencia' : (String(nroOrden).indexOf('WEB-')===0 ? 'catalogo' : 'reserva'));
-    var motivo = opts.motivo || ('Venta '+nroOrden);
-    var usuario = (typeof VENDEDOR_NOMBRE!=='undefined' && VENDEDOR_NOMBRE) ? VENDEDOR_NOMBRE : 'sistema';
-    var proms = [];
-    idxs.forEach(function(i){
-      var it = items[i];
-      var qty = parseInt(it.qty)||1, unidades = qty*(parseInt(it.cajaCant)||1);
-      var esDecan = !!it.isDecan || it.segmento==='decan';
-      var cid = comboIdDeItem(it);
-      var base = { vendedor_id:vendId, producto_nombre:it.nombre, cantidad:qty, precio_unitario:it.precio||0, total:it.total||0,
-                   periodo:periodo, estado:'confirmada', origen:origenV, nro_orden:nroOrden, forma_cobro:forma,
-                   descuento:it.descuento||0, descuento_motivo:it.descuento_motivo||'' };
-      if(cid){
-        proms.push(_comboComponentes(cid, it).then(function(ci){
-          if(!Array.isArray(ci)) return;
-          return Promise.all(ci.filter(function(c){ return c.producto_id; }).map(function(c){
-            var cant = (c.cantidad||1)*qty;
-            return patchStockFresco(c.producto_id, sinReserva ? _dV(vendId,+cant,{stock_actual:-cant}) : _dV(vendId,+cant,{reserva:-cant}), motivo+' (combo)').then(function(r){
-              return apiPost('movimientos_stock', { producto_id:c.producto_id, producto_nombre:c.producto_nombre||'', tipo:'venta', cantidad:cant, motivo:motivo+' (combo '+(it.nombre||cid)+')', usuario:usuario, periodo:periodo }).catch(function(){}).then(function(){ return r; });
-            });
-          }));
-        }).catch(function(e){ console.error('[saldar combo]', e); throw e; }));   // 2026-10-04: el fallo de stock corta el cobro
-        proms.push(apiPost('ventas', Object.assign(base, {producto_id:null, segmento:'combo', combo_id:cid})));
-        return;
-      }
-      if(esDecan || !_esProductoNumerico(it.producto_id)){
-        if(esDecan) proms.push(apiPost('ventas', Object.assign(base, {producto_id:null, segmento:'decan'})));
-        return;
-      }
-      var pid = parseInt(it.producto_id,10);
-      proms.push(patchStockFresco(pid, sinReserva ? _dV(vendId,+unidades,{stock_actual:-unidades}) : _dV(vendId,+unidades,{reserva:-unidades}), motivo));
-      proms.push(apiPost('ventas', Object.assign(base, {producto_id:pid, segmento:it.segmento||'pi'})));
-      proms.push(apiPost('movimientos_stock', { producto_id:pid, producto_nombre:it.nombre, tipo:'venta', cantidad:unidades, motivo:motivo, usuario:usuario, periodo:periodo })
-        .catch(function(e){ console.error('[saldar mov_stock]', e); }));
-    });
-    var merged = cob.concat(idxs);
-    return Promise.all(proms).then(function(){
-      return apiPatch('pedidos_catalogo', {items_cobrados: JSON.stringify(merged)}, 'id=eq.'+pedidoId);
-    }).then(function(){ return {hechos:idxs, ped:ped}; });
-    });
   });
 };
 
@@ -7559,7 +7422,6 @@ function _ccCobroLote(o){
   });
 }
 function _cobrarProductosCC(pedidoId, clienteId, totalPed){
-  if(!window._COBRO_ATOMICO) return _cobrarProductosCCAntes(pedidoId, clienteId, totalPed);
   var checks=document.querySelectorAll("._ccProdCheck:checked");
   if(!checks.length){toast("Seleccioná al menos un producto","twarn");return;}
   var totalCobrar=0;
@@ -7576,7 +7438,6 @@ function _cobrarProductosCC(pedidoId, clienteId, totalPed){
 }
 
 function _confirmarCobrarCC(pedidoId, clienteId, totalPed, cobradoHasta){
-  if(!window._COBRO_ATOMICO) return _confirmarCobrarCCAntes(pedidoId, clienteId, totalPed, cobradoHasta);
   var monto=parseFloat((document.getElementById("_ccMontoParcial")||{value:0}).value)||0;
   var forma=(document.getElementById("_ccFormaPago")||{value:"efectivo"}).value;
   var pendiente=totalPed-cobradoHasta;
@@ -7592,183 +7453,7 @@ function _confirmarCobrarCC(pedidoId, clienteId, totalPed, cobradoHasta){
   });
 }
 
-// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-function _cobrarProductosCCAntes(pedidoId, clienteId, totalPed){
-  var checks=document.querySelectorAll("._ccProdCheck:checked");
-  if(!checks.length){toast("Seleccioná al menos un producto","twarn");return;}
-  var totalCobrar=0;
-  var idxs=[];
-  checks.forEach(function(c){totalCobrar+=parseFloat(c.dataset.total)||0;idxs.push(parseInt(c.dataset.idx));});
-  bellConfirm("Cobrar "+fmt(totalCobrar)+" por "+checks.length+" producto(s)?", function(){
-  // Obtener datos completos del pedido (incl. transferida_por_id, nro_orden) para Fix #2 y comisión Marcela
-  var _pedSnapshotCC = null;
-  var _esSaldadoCC = false;
-  apiGet("pedidos_catalogo","select=items_cobrados,cobrado_parcial,cobrado_total,total,items,vendedor_id,transferida_por_id,nro_orden&id=eq."+pedidoId).then(function(rows){
-    var p=rows&&rows[0];if(!p)return;
-    _pedSnapshotCC = p;
-    var cobrados=[];try{cobrados=typeof p.items_cobrados==="string"?JSON.parse(p.items_cobrados):p.items_cobrados||[];}catch(e){}
-    var nuevoCobrados=cobrados.concat(idxs);
-    var items=[];try{items=typeof p.items==="string"?JSON.parse(p.items):p.items||[];}catch(e){}
-    // Leer el cobrado más reciente (puede venir de cobrado_total si admin ya cobró)
-    var cobradoActual=Math.max(parseFloat(p.cobrado_parcial)||0, parseFloat(p.cobrado_total)||0);
-    var nuevoCobrado=cobradoActual+totalCobrar;
-    var esSaldado=nuevoCobrado>=totalPed-1;
-    _esSaldadoCC = esSaldado;
 
-    // Fix #2: si el pedido no es del vendedor que cobra, transferirlo
-    // ESCRIBIR AMBOS campos para mantener consistencia con el sistema admin
-    var _patchObj={cobrado_parcial:nuevoCobrado,cobrado_total:nuevoCobrado};   // items_cobrados lo marca _pedSaldarItems al registrar venta+stock
-    if(esSaldado){_patchObj.estado="cobrado";_patchObj.confirmado_cobro=true;}
-    else _patchObj.estado="cobrado_parcial";
-    var _vAnterior=p.vendedor_id||null;
-    if(!_vAnterior||_vAnterior!==VENDEDOR_ID){
-      _patchObj.vendedor_id=VENDEDOR_ID;
-      if(!_vAnterior){
-        _logEstadoPedidoV(pedidoId,"asignado","Auto-asignado al cobrar (CC) por "+VENDEDOR_NOMBRE);
-      } else {
-        var _nA=_vendedorNombre(_vAnterior)||("Vendedor #"+_vAnterior);
-        _patchObj.transferida_por_id = _vAnterior;
-        _patchObj.transferida_at = new Date().toISOString();
-        _logEstadoPedidoV(pedidoId,"transferido","Transferencia automática al cobrar (CC) — de "+_nA+" a "+VENDEDOR_NOMBRE);
-      }
-    }
-
-    var promises=[];
-    // Registrar pago en sistema FIFO nuevo (cc_pagos + aplicación al pedido).
-    // Primero el pago y las cuotas; el estado del pedido se escribe DESPUÉS, así la
-    // consolidación CC (si todas las cuotas quedaron pagas) no se saltea por ver confirmado_cobro=true.
-    promises.push(
-      apiPost("cc_pagos",{
-        cliente_id: clienteId,
-        monto: totalCobrar,
-        forma_pago: 'efectivo',
-        fecha: hoyARG(),   // 2026-12-05: fecha de Argentina (antes UTC: un cobro después de las 21 hs quedaba con fecha de mañana)
-        vendedor_id: VENDEDOR_ID,
-        registrado_por: VENDEDOR_NOMBRE || ('Vendedor '+VENDEDOR_ID),
-        nota: "Cobro "+idxs.length+" producto(s) — pedido #"+pedidoId,
-        saldo_a_favor: 0
-      }).then(function(rows){
-        var pago = Array.isArray(rows)&&rows.length ? rows[0] : null;
-        if(pago && pago.id){
-          // FEAT CC v2: aplicar pago a cuotas del pedido
-          return _ccAplicarPagoACuotasPedido(pedidoId, totalCobrar).then(function(){
-            return apiPost("cc_pagos_aplicaciones",{
-              pago_id: pago.id,
-              pedido_id: pedidoId,
-              monto_aplicado: totalCobrar,
-              cubrio_pedido_completo: !!esSaldado
-            });
-          });
-        }
-      })
-    );
-    return Promise.all(promises).then(function(){
-      return apiPatch("pedidos_catalogo",_patchObj,"id=eq."+pedidoId);
-    }).then(function(){
-      // 🐛 FIX 2026-09-23: este flujo nunca registraba la venta ni movía el stock (pedidos quedaban
-      // "cobrados" sin ventas: WEB-361008, WEB-621459, WEB-766137). Ahora los productos cobrados salen
-      // de reserva y generan su venta; si el pedido quedó saldado, también los que faltaban.
-      return _pedSaldarItems(pedidoId,{ idxs:(esSaldado?null:idxs), forma:'efectivo', motivo:'Cobro CC '+(p.nro_orden||('#'+pedidoId)) });
-    });
-  }).then(function(){
-    // Si el pedido se saldó completo y vino transferido por Marcela, crear comisión
-    if(_esSaldadoCC && _pedSnapshotCC){
-      var itemsCom = [];
-      try{ itemsCom = typeof _pedSnapshotCC.items==='string' ? JSON.parse(_pedSnapshotCC.items) : (_pedSnapshotCC.items||[]); }catch(e){}
-      _crearComisionMarcelaSiAplica({
-        transferida_por_id: _pedSnapshotCC.transferida_por_id,
-        nro_orden: _pedSnapshotCC.nro_orden,
-        items: itemsCom
-      });
-    }
-    toast("Cobro registrado","tok");
-    var mo=document.getElementById("_moCobrarCC");if(mo)mo.remove();
-    loadClientesVendedor();
-  }).catch(function(e){toast("Error al registrar cobro","terr");console.error(e);});
-  });
-}
-
-// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-function _confirmarCobrarCCAntes(pedidoId, clienteId, totalPed, cobradoHasta){
-  var monto=parseFloat((document.getElementById("_ccMontoParcial")||{value:0}).value)||0;
-  var forma=(document.getElementById("_ccFormaPago")||{value:"efectivo"}).value;
-  var pendiente=totalPed-cobradoHasta;
-  if(!monto||monto<=0){toast("Ingresá el monto","twarn");return;}
-  if(monto>pendiente+1){toast("El monto supera lo pendiente ("+fmt(pendiente)+")","twarn");return;}
-  bellConfirm("Registrar cobro de "+fmt(monto)+" ("+forma+")?\n\nRecordá: si editás el pedido el monto puede variar.", function(){
-  var nuevoCobrado=cobradoHasta+monto;
-  var esSaldado=nuevoCobrado>=totalPed-1;
-
-  // Fix #2: leer vendedor_id, transferida_por_id, nro_orden, items para auto-asignar y comisión Marcela
-  var _pedSnapshot = null; // se completará dentro del primer .then para usar al final
-  apiGet("pedidos_catalogo","select=vendedor_id,transferida_por_id,nro_orden,items,cobrado_total,total&id=eq."+pedidoId+"&limit=1").then(function(rowsV){
-    var pV=rowsV&&rowsV[0];
-    _pedSnapshot = pV; // guardar snapshot para usar después
-    // 2026-09-25: cobrado y total FRESCOS (el modal podía estar abierto mientras otro dispositivo cobraba: el segundo pisaba al primero)
-    if(pV){ var _cobF=Math.max(parseFloat(pV.cobrado_total)||0, cobradoHasta||0), _totF=parseFloat(pV.total)||totalPed; nuevoCobrado=_cobF+monto; esSaldado=nuevoCobrado>=_totF-1; }
-    var _vAnt=pV?pV.vendedor_id:null;
-    var _patchPed=Object.assign({cobrado_parcial:nuevoCobrado,cobrado_total:nuevoCobrado},esSaldado?{estado:"cobrado",confirmado_cobro:true}:{estado:"cobrado_parcial"});
-    if(!_vAnt||_vAnt!==VENDEDOR_ID){
-      _patchPed.vendedor_id=VENDEDOR_ID;
-      if(!_vAnt){
-        _logEstadoPedidoV(pedidoId,"asignado","Auto-asignado al cobrar parcial (CC) por "+VENDEDOR_NOMBRE);
-      } else {
-        var _nA=_vendedorNombre(_vAnt)||("Vendedor #"+_vAnt);
-        _patchPed.transferida_por_id = _vAnt;
-        _patchPed.transferida_at = new Date().toISOString();
-        _logEstadoPedidoV(pedidoId,"transferido","Transferencia automática al cobrar parcial (CC) — de "+_nA+" a "+VENDEDOR_NOMBRE);
-      }
-    }
-
-    return Promise.all([
-      apiPost("cc_pagos",{
-        cliente_id: clienteId,
-        monto: monto,
-        forma_pago: forma,
-        fecha: hoyARG(),   // 2026-12-05: fecha de Argentina (antes UTC: un cobro después de las 21 hs quedaba con fecha de mañana)
-        vendedor_id: VENDEDOR_ID,
-        registrado_por: VENDEDOR_NOMBRE || ('Vendedor '+VENDEDOR_ID),
-        nota: "Cobro "+forma+" — pedido #"+pedidoId+(esSaldado?" (saldado)":""),
-        saldo_a_favor: 0
-      }).then(function(rows){
-        var pago = Array.isArray(rows)&&rows.length ? rows[0] : null;
-        if(pago && pago.id){
-          // FEAT CC v2: aplicar pago a cuotas del pedido
-          return _ccAplicarPagoACuotasPedido(pedidoId, monto).then(function(){
-            return apiPost("cc_pagos_aplicaciones",{
-              pago_id: pago.id,
-              pedido_id: pedidoId,
-              monto_aplicado: monto,
-              cubrio_pedido_completo: !!esSaldado
-            });
-          });
-        }
-      })
-    ]).then(function(){
-      // el estado se escribe después del pago/cuotas (ver _cobrarProductosCC)
-      return apiPatch("pedidos_catalogo",_patchPed,"id=eq."+pedidoId);
-    }).then(function(){
-      // 🐛 FIX 2026-09-23: al saldar por monto, registrar venta + stock de todo lo que faltaba
-      if(!esSaldado) return;
-      return _pedSaldarItems(pedidoId,{ forma:forma, motivo:'Cobro CC '+((pV&&pV.nro_orden)||('#'+pedidoId)) });
-    });
-  }).then(function(){
-    // Si se saldó completo y vino transferido por Marcela → crear comisión
-    if(esSaldado && _pedSnapshot){
-      var items = [];
-      try{ items = typeof _pedSnapshot.items==='string' ? JSON.parse(_pedSnapshot.items) : (_pedSnapshot.items||[]); }catch(e){}
-      _crearComisionMarcelaSiAplica({
-        transferida_por_id: _pedSnapshot.transferida_por_id,
-        nro_orden: _pedSnapshot.nro_orden,
-        items: items
-      });
-    }
-    toast("Cobro de "+fmt(monto)+" registrado"+(esSaldado?" — ¡Pedido saldado!":""),"tok");
-    var mo=document.getElementById("_moCobrarCC");if(mo)mo.remove();
-    loadClientesVendedor();
-  }).catch(function(e){toast("Error al registrar","terr");console.error(e);});
-  });
-}
 
 function confirmarVenta(){
   var items=Object.values(cart).filter(function(i){return !i.isDecan;});
@@ -8828,8 +8513,7 @@ function _mgRecalc(){
 }
 
 function _mgConfirmarCobro(){
-  // 2026-12-05: el cobro va entero en UNA llamada (cobro_atomico). El camino viejo queda en _mgConfirmarCobroAntes.
-  if(!window._COBRO_ATOMICO) return _mgConfirmarCobroAntes();
+  // 2026-12-05: el cobro va entero en UNA llamada (cobro_atomico).
   var tipo=window._mgTipo||'web';
   var id=window._mgId||0;
   var cobradoYa=window._mgCobradoYa||0;
@@ -9023,216 +8707,6 @@ function _mgConfirmarCobro(){
   });
 }
 
-// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-function _mgConfirmarCobroAntes(){
-  var tipo=window._mgTipo||'web';
-  var id=window._mgId||0;
-  var cobradoYa=window._mgCobradoYa||0;
-  var totalPed=window._mgTotalPed||0;
-  var forma=(document.getElementById('_mgForma')||{}).value||'efectivo';
-  var seleccionados=[];
-  document.querySelectorAll('._mgCb:checked').forEach(function(cb){
-    seleccionados.push({
-      idx:parseInt(cb.dataset.idx),
-      qty:parseInt(cb.dataset.qty)||1,
-      cajaCant:parseInt(cb.dataset.cajacant)||1,
-      precio:parseFloat(cb.dataset.precio)||0,
-      total:parseFloat(cb.dataset.total)||0,
-      nombre:cb.dataset.nombre
-    });
-  });
-  var rec=window._mgRec||{};
-  var items=window._mgItems||[];
-  // 🐛 FIX 2026-08-08: nunca re-cobrar un item que ya figura cobrado (además el checkbox
-  // ahora viene disabled) — antes un item "✓ Cobrado" tildado generaba venta y stock DOBLES.
-  var _yaCob=[];try{_yaCob=Array.isArray(rec.items_cobrados)?rec.items_cobrados:(rec.items_cobrados?JSON.parse(rec.items_cobrados):[]);}catch(ex){}
-  seleccionados=seleccionados.filter(function(s){ return _yaCob.indexOf(s.idx)<0; });
-  if(!seleccionados.length){toast('Seleccioná al menos un producto (los ✓ ya están cobrados)','twarn');return;}
-
-  var montoCobrar=seleccionados.reduce(function(s,x){return s+x.total;},0);
-  var idxs=seleccionados.map(function(x){return x.idx;});
-  // 🐛 FIX 2026-09-23: un pedido ya saldado no se vuelve a cobrar (los cobros por monto no marcaban
-  // items_cobrados y todos los ítems figuraban "Pendiente": re-cobrarlos duplicaba venta y stock)
-  if(rec.estado==='cobrado' && (parseFloat(rec.cobrado_total)||0) >= (parseFloat(rec.total)||0) - 0.5){ toast('Este pedido ya está cobrado completo','twarn'); return; }
-
-  // Sistema unificado: todo va por pedidos_catalogo (no más tipo='transferida' legacy)
-
-  // pedidos_catalogo (web o reserva)
-  var cobradosExist=[];try{cobradosExist=Array.isArray(rec.items_cobrados)?rec.items_cobrados:(rec.items_cobrados?JSON.parse(rec.items_cobrados):[]);}catch(ex){}
-  var merged=cobradosExist.concat(idxs.filter(function(i){return cobradosExist.indexOf(i)<0;}));
-  var nuevoCobrado=cobradoYa+montoCobrar;
-  var esSaldado=nuevoCobrado>=totalPed*0.99;
-  var nroOrden=rec.nro_orden||('COB-'+Math.floor(100000+Math.random()*900000));
-  var periodo=periodoActual||'general';
-
-  // FIX: separar patch de estado del patch de stock
-  // Si esSaldado, el estado cobrado se aplica DESPUÉS de que todos los patches de stock terminen
-  // Escribir AMBOS campos (cobrado_parcial y cobrado_total) para consistencia con sistema admin
-  var _patchBase={cobrado_parcial:nuevoCobrado,cobrado_total:nuevoCobrado,items_cobrados:JSON.stringify(merged)};
-  // FIX 2026-07 (bug ORD-641786): en un cobro PARCIAL (no saldado) el estado nunca se
-  // actualizaba, porque el _patchSaldo con 'cobrado_parcial' sólo se aplicaba dentro del
-  // if(esSaldado) de abajo. Resultado: el pedido quedaba en 'pendiente' con plata cobrada
-  // y a los 7 días caía en "abandonados". Ahora el estado parcial se aplica SIEMPRE (junto
-  // con el monto), y el saldado sigue marcándose 'cobrado' al final tras descontar stock.
-  if(!esSaldado){ _patchBase.estado='cobrado_parcial'; }
-  // Fix #2 (atribución automática al cobrar):
-  // Si el pedido NO está asignado a este vendedor, transferirlo automáticamente.
-  // Cubre 2 casos:
-  //   A) Pedido sin asignar (vendedor_id=null) → asignar a quien cobra
-  //   B) Pedido de otro vendedor → transferir al que cobra (= "el que cobra se queda con el pedido")
-  // El vendedor anterior queda en el log de pedidos_estados_log como referencia estadística.
-  var _vendedorAnterior=rec.vendedor_id||null;
-  var _autoAsignar=!_vendedorAnterior||(_vendedorAnterior!==VENDEDOR_ID);
-  if(_autoAsignar){
-    _patchBase.vendedor_id=VENDEDOR_ID;
-    if(!_vendedorAnterior){
-      _logEstadoPedidoV(id,"asignado","Auto-asignado al cobrar por "+VENDEDOR_NOMBRE);
-    } else {
-      // Caso B: transferencia automática de OTRO vendedor a quien cobra
-      var _nomAnterior=_vendedorNombre(_vendedorAnterior)||("Vendedor #"+_vendedorAnterior);
-      _patchBase.transferida_por_id = _vendedorAnterior;
-      _patchBase.transferida_at = new Date().toISOString();
-      _logEstadoPedidoV(id,"transferido","Transferencia automática al cobrar — de "+_nomAnterior+" a "+VENDEDOR_NOMBRE);
-    }
-  }
-  var _patchSaldo=esSaldado?{estado:'cobrado',confirmado_cobro:true,confirmado_at:new Date().toISOString(),periodo:periodoActual}:{estado:'cobrado_parcial'};
-  var proms=[];
-  // El patch base (cobrado_parcial + items_cobrados) siempre va junto con los stocks
-  proms.push(apiPatch('pedidos_catalogo',_patchBase,'id=eq.'+id));
-
-  // 🐛 FIX 2026-08-08: las transferidas creadas SIN reserva (con_reserva=false) nunca
-  // descontaban stock real al cobrarse (y se comían reserva ajena). Si el pedido no
-  // reservó, el cobro descuenta de stock_actual; si reservó, mueve reserva→vendido.
-  // 🐛 FIX 2026-08-11 (CRÍTICO): con_reserva SOLO lo escribe la transferencia (línea ~12292).
-  // En el resto de los pedidos (reserva propia, pedido web, venta con cliente) la columna
-  // vale false por DEFAULT de la base AUNQUE el stock sí esté en reserva. Sin el filtro por
-  // transferida_por_id, el cobro descontaba de stock_actual (doble descuento) y dejaba la
-  // reserva trabada para siempre. Mismo criterio que los badges de renderPedCard.
-  // 🐛 FIX 2026-09-23: la heurística transferida_por_id+con_reserva=false marcaba como "sin reserva" a
-  // cualquier pedido auto-transferido al cobrarlo otro vendedor (doble descuento de stock). Solo los
-  // pedidos creados por "Transferir venta" sin tildar reserva nacen sin stock apartado.
-  var _sinReserva=_pedSinReserva(rec);
-  seleccionados.forEach(function(s){
-    var it=items[s.idx];if(!it)return;
-    var esDecanItem=it.isDecan||it.segmento==='decan';
-    var _cid=comboIdDeItem(it);
-    var esComboItem=!!_cid||it.isCombo||it.segmento==='combo';
-    var pid=it.producto_id;
-    // 📦 cajas de cosmética: el stock se mueve en unidades (qty × cajaCant)
-    var unidades=(s.qty||1)*(it.cajaCant||s.cajaCant||1);
-    // Combo: descontar reserva de cada componente (la venta del combo se registra más abajo, igual que antes)
-    if(_cid){
-      var comboQty=s.qty||1;
-      proms.push(_comboComponentes(_cid, it).then(function(ci){
-        if(!Array.isArray(ci))return;
-        return Promise.all(ci.filter(function(cit){return cit.producto_id;}).map(function(cit){
-          var cant=(cit.cantidad||1)*comboQty;
-          var delta=_sinReserva?_dV(VENDEDOR_ID,+cant,{stock_actual:-cant}):_dV(VENDEDOR_ID,+cant,{reserva:-cant});
-          return patchStockFresco(cit.producto_id,delta,'Cobro combo').then(function(r){
-            try{ _logMovStock({pid:cit.producto_id,nombre:cit.producto_nombre||null,tipo:'venta',cantidad:cant,motivo:'Venta pedido web — '+nroOrden+' (combo '+(it.nombre||_cid)+')'}); }catch(e){}
-            return r;
-          });
-        }));
-      }).catch(function(e){console.error("[cobro combo] stock:",e); throw e;}));   // 2026-10-04: el fallo de stock corta el cobro
-    }
-    if(pid&&!esDecanItem&&!esComboItem&&_esProductoNumerico(pid)){
-      var deltaIt=_sinReserva?_dV(VENDEDOR_ID,+unidades,{stock_actual:-unidades}):_dV(VENDEDOR_ID,+unidades,{reserva:-unidades});
-      proms.push(patchStockFresco(parseInt(pid,10),deltaIt,'Cobro parcial'));
-    }
-    proms.push(apiPost('ventas',{
-      vendedor_id:VENDEDOR_ID,
-      // Decans: producto_id null para evitar que se toque el stock al eliminar
-      producto_id:esDecanItem?null:(esComboItem?null:(it.producto_id||null)),
-      combo_id:_cid||null,
-      producto_nombre:it.nombre,
-      cantidad:s.qty,
-      precio_unitario:it.precio||0,
-      segmento:esDecanItem?'decan':(((it.segmento==='especial')&&!it.precioManual&&(rec.es_cc||(rec.cliente_id!=null&&((window._pedCliVip||{})[rec.cliente_id]||(window._pedCliCC||{})[rec.cliente_id]))))?'pm':(it.segmento||'pi')),
-      total:s.total,
-      periodo:periodo,
-      estado:'confirmada',
-      origen:tipo==='reserva'?'reserva':'catalogo',
-      nro_orden:nroOrden,
-      forma_cobro:forma,
-      descuento:it.descuento||0,
-      descuento_motivo:it.descuento_motivo||''
-    }));
-    // Registrar movimiento de stock
-    if(it.producto_id&&!esDecanItem){
-      try{proms.push(apiPost('movimientos_stock',{
-        producto_id:it.producto_id,
-        producto_nombre:it.nombre,
-        tipo:'venta',
-        cantidad:unidades,
-        motivo:'Venta '+(tipo==='reserva'?'reserva':'pedido web')+' — '+nroOrden,
-        usuario:VENDEDOR_ID===1?'David':VENDEDOR_ID===2?'Facu':'Vendedor '+VENDEDOR_ID,
-        periodo:periodo
-      }));}catch(e){}
-    }
-  });
-
-  // Retornar la promesa para que _lockBtn pueda esperarla
-  return Promise.all(proms).then(function(){
-    // FIX BUG A: Si es cliente CC, registrar el pago en cc_pagos SIEMPRE
-    // (sea cobro total o parcial). Antes solo se registraba el cobro saldado.
-    if(rec.es_cc && rec.cliente_id){
-      apiPost('cc_pagos',{
-        cliente_id: rec.cliente_id,
-        monto: montoCobrar,
-        forma_pago: forma,
-        fecha: hoyARG(),   // 2026-12-05: fecha de Argentina (antes UTC: un cobro después de las 21 hs quedaba con fecha de mañana)
-        vendedor_id: VENDEDOR_ID,
-        registrado_por: VENDEDOR_NOMBRE || ('Vendedor '+VENDEDOR_ID),
-        nota: (esSaldado ? 'Cobro final pedido ' : 'Cobro parcial pedido ')+nroOrden,
-        saldo_a_favor: 0
-      }).then(function(rows){
-        // Crear aplicación que vincula este pago al pedido
-        var pago = Array.isArray(rows)&&rows.length ? rows[0] : null;
-        if(pago && pago.id){
-          return apiPost('cc_pagos_aplicaciones', {
-            pago_id: pago.id,
-            pedido_id: id,
-            monto_aplicado: montoCobrar,
-            cubrio_pedido_completo: !!esSaldado
-          });
-        }
-      }).catch(function(e){console.error('[belle] cc_pagos error:',e);});
-    }
-    // Si está saldado, actualizar estado del pedido y log
-    if(esSaldado){
-      return apiPatch('pedidos_catalogo',_patchSaldo,'id=eq.'+id).then(function(){
-        if(rec.cliente_id){
-          _logEstadoPedidoV(id,'entregado','Pedido cobrado y entregado por '+VENDEDOR_NOMBRE);
-        }
-        // Si vino transferido por Marcela → crear comisión en gastos_vendedor
-        _crearComisionMarcelaSiAplica(rec);
-      });
-    }
-  }).then(function(){
-    // (2026-09-25: el aviso de cobro ahora lo genera la base para admin y vendedor, con el monto real)
-    var lineasC = ['Monto: '+fmt(montoCobrar)+' ('+forma+')'];
-    if(esSaldado) lineasC.push('✅ Pedido saldado');
-    else lineasC.push('Cobrado parcial: '+fmt(nuevoCobrado)+' / '+fmt(totalPed));
-    if(rec.cliente_id && rec.es_cc) lineasC.push('Registrado en CC del cliente');
-    toastInfo({titulo: '💵 Cobro registrado — '+nroOrden, lineas: lineasC}, "tok");
-    // Log persistente
-    _logAct('cobro_gestion', {
-      pedido_id: id, nro_orden: nroOrden, monto: montoCobrar,
-      es_saldado: esSaldado, forma_pago: forma,
-      cobrado_total_antes: cobradoYa, cobrado_total_despues: nuevoCobrado, total_pedido: totalPed,
-      cliente_id: rec.cliente_id||null, es_cc: !!rec.es_cc,
-      items_seleccionados: idxs.length
-    });
-    document.getElementById('_moGestionar').remove();
-    loadPedidosWeb();
-    loadDineroData();renderCat();
-  }).catch(function(e){
-    toast('Error: '+(e.message||'ver consola'),'terr');
-    _logAct('cobro_gestion', {
-      pedido_id: id, nro_orden: nroOrden, monto: montoCobrar
-    }, { exito:false, error_msg: e&&e.message||String(e) });
-  });
-}
 
 
 // confirmarTransfConForma eliminada — flujo legacy ventas_transferidas
@@ -9718,53 +9192,8 @@ function _finGuardar(){
     var cuotas=montos.map(function(m,i){return {financiacion_id:fin.id,nro:i+1,monto:m,vencimiento:fechas[i]};});
     return apiPost("financiacion_cuotas",cuotas).then(function(cuotasIns){ return {fin:fin, cuotasIns:Array.isArray(cuotasIns)?cuotasIns.sort(function(a,b){return a.nro-b.nro;}):[]}; });
   }).then(function(ctx){
-    // 2026-12-05: la entrega y el pago inicial van juntos en UNA llamada (cobro_atomico); lo de abajo es el camino viejo
-    if(window._COBRO_ATOMICO) return _finGuardarLote(ctx, { ped:ped, refiDe:refiDe, entregar:entregar, montos:montos, suma:suma });
-    var fin=ctx.fin;
-    var post=Promise.resolve();
-    var entregadoFinal=refiDe?!!(window._finRefiEntregado):entregar;
-    if(!refiDe && entregar) post=_finEntregarStock(ped, fin.id);
-    // 💵 COBRO INICIAL: el cliente paga YA (1ª cuota o monto libre) → se aplica FIFO a las cuotas recién creadas
-    var pagoIni=Math.min(_finPagoIniMonto(montos), suma);
-    var formaIni=(document.getElementById('finPagoIniForma')||{}).value||'efectivo';
-    if(pagoIni>0){
-      post=post.then(function(){
-        var resta=pagoIni, full=[], parcial=null;
-        ctx.cuotasIns.forEach(function(c){
-          if(resta<=0)return; var m=parseFloat(c.monto)||0;
-          if(resta>=m){full.push(c);resta-=m;} else if(!parcial){parcial={c:c,aplica:resta};resta=0;}
-        });
-        var det=full.map(function(c){return c.nro;}).join(",")+(parcial?(full.length?"+":"")+"parte de "+parcial.c.nro:"");
-        return apiPost("ventas",{
-          vendedor_id:VENDEDOR_ID, producto_id:null, // 💰 la plata es de QUIEN COBRA
-          producto_nombre:"💵 Pago inicial (cuotas "+det+"/"+montos.length+") — "+(ped.nro_orden||('#'+ped.id))+(ped.cliente_nombre?" ("+ped.cliente_nombre+")":""),
-          cantidad:1, precio_unitario:pagoIni, segmento:"financiacion", total:pagoIni,
-          periodo:periodoActual, estado:"confirmada", origen:"financiacion", forma_cobro:formaIni, nro_orden:ped.nro_orden||null
-        }).then(function(){
-          var chain=Promise.resolve();
-          full.forEach(function(c){ chain=chain.then(function(){ return apiPatch("financiacion_cuotas",{pagada:true,pagada_at:new Date().toISOString(),pagada_monto:c.monto,forma_cobro:formaIni},"id=eq."+c.id); }); });
-          if(parcial){ chain=chain.then(function(){ return apiPatch("financiacion_cuotas",{monto:(parseFloat(parcial.c.monto)||0)-parcial.aplica},"id=eq."+parcial.c.id); }); }
-          return chain;
-        }).then(function(){
-          return apiGet("pedidos_catalogo","select=cobrado_parcial,cobrado_total&id=eq."+ped.id).then(function(pr){
-            var p=pr&&pr[0]||{}; var nuevo=(Math.max(parseFloat(p.cobrado_parcial)||0,parseFloat(p.cobrado_total)||0))+pagoIni;
-            return apiPatch("pedidos_catalogo",{cobrado_parcial:nuevo,cobrado_total:nuevo},"id=eq."+ped.id);
-          });
-        }).then(function(){
-          // ¿el pago inicial saldó TODO el plan? (raro pero posible)
-          if(full.length===ctx.cuotasIns.length && !parcial){
-            return _finCompletar({id:fin.id,pedido_id:ped.id,nro_orden:ped.nro_orden,entregado:entregadoFinal,total_plan:suma});
-          }
-        });
-      });
-    }
-    return post.then(function(){
-      toast((refiDe?"♻️ Refinanciado: ":"💳 Financiación creada: ")+montos.length+" cuotas por "+fmt(suma)+(pagoIni>0?" · pagó AHORA "+fmt(pagoIni)+" ✓":" ✓"),"tok",5500);
-      document.getElementById("moFinCrear").classList.remove("open");
-      var mv=document.getElementById("moFinVer"); if(mv)mv.classList.remove("open");
-      window._finGuardando=false; window._finRefiDe=null;
-      loadPedidosWeb();
-    });
+    // la entrega y el pago inicial van juntos en UNA llamada (cobro_atomico)
+    return _finGuardarLote(ctx, { ped:ped, refiDe:refiDe, entregar:entregar, montos:montos, suma:suma });
   }).catch(function(e){ console.error("[fin crear]",e); toast("Error: "+(e.message||""),"terr"); window._finGuardando=false; });
 }
 // Plan recién creado: entrega de la mercadería y/o pago inicial, en un solo lote (2026-12-05).
@@ -9993,53 +9422,6 @@ function _finAdelPreview(){
   if(r.sobra>0)partes.push("<span style='color:var(--yel)'>sobran "+fmt(r.sobra)+" (el plan queda saldado — no se cobra de más)</span>");
   el.innerHTML="→ "+partes.join(" · ");
 }
-// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-function _finAdelantarAntes(finId){
-  if(window._finCobrando)return; window._finCobrando=true;
-  var f=window._finVerTmp||{};
-  var monto=Math.round(parseFloat((document.getElementById('finAdelMonto')||{}).value)||0);
-  if(monto<=0){toast("Poné el monto del adelanto","twarn");window._finCobrando=false;return;}
-  var r=_finAdelCalcular(monto);
-  var aplicado=monto-r.sobra;
-  if(aplicado<=0){toast("No hay cuotas impagas a las que aplicar","twarn");window._finCobrando=false;return;}
-  var forma=(document.getElementById('finFormaCobro')||{}).value||'efectivo';
-  var totC=(f.cuotas||[]).length||'?';
-  var det=r.full.map(function(c){return c.nro;}).join(",")+(r.parcial?(r.full.length?"+":"")+"parte de "+r.parcial.c.nro:"");
-  // 1) Plata → venta de QUIEN COBRA
-  apiPost("ventas",{
-    vendedor_id:VENDEDOR_ID, producto_id:null,
-    producto_nombre:"⚡ Adelanto cuotas "+det+"/"+totC+" — "+(f.nro_orden||('fin#'+finId))+(f.cliente_nombre?" ("+f.cliente_nombre+")":""),
-    cantidad:1, precio_unitario:aplicado, segmento:"financiacion", total:aplicado,
-    periodo:periodoActual, estado:"confirmada", origen:"financiacion", forma_cobro:forma, nro_orden:f.nro_orden||null
-  }).then(function(){
-    // 2) Cuotas: enteras pagadas + parcial reducida
-    var chain=Promise.resolve();
-    r.full.forEach(function(c){
-      var _mo=_finMoraDe(c,f);
-      chain=chain.then(function(){ return apiPatch("financiacion_cuotas",{pagada:true,pagada_at:new Date().toISOString(),pagada_monto:(parseFloat(c.monto)||0)+_mo,forma_cobro:forma,recargo_aplicado:(parseFloat(c.recargo_aplicado)||0)+_mo},"id=eq."+c.id); });
-    });
-    if(r.parcial){
-      var nuevoMonto=(parseFloat(r.parcial.c.monto)||0)-r.parcial.aplica;
-      chain=chain.then(function(){ return apiPatch("financiacion_cuotas",{monto:nuevoMonto},"id=eq."+r.parcial.c.id); });
-    }
-    return chain;
-  }).then(function(){
-    // 3) Avance en el pedido
-    return apiGet("pedidos_catalogo","select=cobrado_parcial,cobrado_total,total&id=eq."+f.pedido_id).then(function(pr){
-      var p=pr&&pr[0]||{}; var nuevo=(Math.max(parseFloat(p.cobrado_parcial)||0,parseFloat(p.cobrado_total)||0))+aplicado;
-      if(parseFloat(p.total)>0) nuevo=Math.min(nuevo, parseFloat(p.total));   // 2026-09-25: la mora no infla lo cobrado del pedido (queda en la venta de la cuota)
-      return apiPatch("pedidos_catalogo",{cobrado_parcial:nuevo,cobrado_total:nuevo},"id=eq."+f.pedido_id);
-    });
-  }).then(function(){
-    // 4) ¿Quedó saldado?
-    return apiGet("financiacion_cuotas","select=id&financiacion_id=eq."+finId+"&pagada=eq.false").then(function(rest){
-      if(Array.isArray(rest)&&rest.length===0) return _finCompletar(f);
-    });
-  }).then(function(){
-    toast("⚡ Adelanto aplicado: "+fmt(aplicado)+" ✓","tok",4500);
-    window._finCobrando=false; _finVer(finId); loadPedidosWeb();
-  }).catch(function(e){console.error("[fin adelanto]",e);toast("Error en el adelanto: "+(e.message||""),"terr");window._finCobrando=false;});
-}
 function _finEditarCuota(cuotaId){
   var box=document.getElementById('finEdit'+cuotaId); if(!box)return;
   if(box.style.display==='flex'){box.style.display='none';return;}
@@ -10126,8 +9508,7 @@ function _finCompletarPlan(tx, f){
   });
 }
 function _finAdelantar(finId){
-  // 2026-12-05: el adelanto va entero en UNA llamada (cobro_atomico). El camino viejo queda en _finAdelantarAntes.
-  if(!window._COBRO_ATOMICO) return _finAdelantarAntes(finId);
+  // 2026-12-05: el adelanto va entero en UNA llamada (cobro_atomico).
   if(window._finCobrando)return; window._finCobrando=true;
   var f=window._finVerTmp||{};
   var monto=Math.round(parseFloat((document.getElementById('finAdelMonto')||{}).value)||0);
@@ -10170,8 +9551,7 @@ function _finAdelantar(finId){
   }).catch(function(e){console.error("[fin adelanto]",e);toast("No se guardó nada del adelanto: "+(_txMsg(e)||""),"terr",7000);window._finCobrando=false;});
 }
 function _finCobrarCuota(finId, cuotaId){
-  // 2026-12-05: el cobro de la cuota va entero en UNA llamada (cobro_atomico). El camino viejo queda en _finCobrarCuotaAntes.
-  if(!window._COBRO_ATOMICO) return _finCobrarCuotaAntes(finId, cuotaId);
+  // 2026-12-05: el cobro de la cuota va entero en UNA llamada (cobro_atomico).
   if(window._finCobrando)return; window._finCobrando=true;
   var forma=(document.getElementById('finFormaCobro')||{}).value||'efectivo';
   apiGet("financiacion_cuotas","select=*&id=eq."+cuotaId).then(function(rows){
@@ -10206,46 +9586,6 @@ function _finCobrarCuota(finId, cuotaId){
         try{ _avisoPropio('financiacion','💵 Cuota cobrada','Cuota '+c.nro+'/'+totC+' de '+fmt(totalCobrar)+(mora>0?' (incluye '+fmt(mora)+' de mora)':'')+' — '+(f.nro_orden||'')+(f.cliente_nombre?' · '+f.cliente_nombre:''), finId); }catch(e){}
         window._finCobrando=false; _finVer(finId); loadPedidosWeb();
       }).catch(function(e){console.error("[fin cobrar]",e);toast("No se guardó nada del cobro: "+(_txMsg(e)||""),"terr",7000);window._finCobrando=false;});
-    });
-  }).catch(function(){window._finCobrando=false;});
-}
-// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-function _finCobrarCuotaAntes(finId, cuotaId){
-  if(window._finCobrando)return; window._finCobrando=true;
-  var forma=(document.getElementById('finFormaCobro')||{}).value||'efectivo';
-  apiGet("financiacion_cuotas","select=*&id=eq."+cuotaId).then(function(rows){
-    var c=rows&&rows[0];
-    if(!c||c.pagada){toast(c?"Esa cuota ya está pagada":"Cuota no encontrada","twarn");window._finCobrando=false;return;}
-    var f=window._finVerTmp||{};
-    var totC=(f.cuotas||[]).length||'?';
-    // ⚖️ mora acumulada de esta cuota (calculada por la config del plan)
-    var mora=_finMoraDe(c,f);
-    var totalCobrar=(parseFloat(c.monto)||0)+mora;
-    var _pMora = mora>0 ? bellConfirmP("Cuota "+c.nro+": "+fmt(c.monto)+"\n⚖️ Mora por atraso: +"+fmt(mora)+"\n─────────────\nTOTAL A COBRAR: "+fmt(totalCobrar)+"\n\n¿Confirmás el cobro con la mora incluida?\n(Cancelá si querés perdonarle la mora: configurá 'Sin mora' o poné días de gracia)") : Promise.resolve(true);
-    return _pMora.then(function(ok){
-    if(!ok){ window._finCobrando=false; return; }
-    apiPost("ventas",{
-      vendedor_id:VENDEDOR_ID, producto_id:null, // 💰 la plata es de QUIEN COBRA (asignación = informativa)
-      producto_nombre:"💳 Cuota "+c.nro+"/"+totC+" — "+(f.nro_orden||('fin#'+finId))+(f.cliente_nombre?" ("+f.cliente_nombre+")":"")+(mora>0?" [+"+fmt(mora)+" mora]":""),
-      cantidad:1, precio_unitario:totalCobrar, segmento:"financiacion", total:totalCobrar,
-      periodo:periodoActual, estado:"confirmada", origen:"financiacion", forma_cobro:forma, nro_orden:f.nro_orden||null
-    }).then(function(){
-      return apiPatch("financiacion_cuotas",{pagada:true,pagada_at:new Date().toISOString(),pagada_monto:totalCobrar,forma_cobro:forma,recargo_aplicado:(parseFloat(c.recargo_aplicado)||0)+mora},"id=eq."+cuotaId);
-    }).then(function(){
-      return apiGet("pedidos_catalogo","select=cobrado_parcial,cobrado_total,total&id=eq."+f.pedido_id).then(function(pr){
-        var p=pr&&pr[0]||{}; var nuevo=(Math.max(parseFloat(p.cobrado_parcial)||0,parseFloat(p.cobrado_total)||0))+totalCobrar;
-        if(parseFloat(p.total)>0) nuevo=Math.min(nuevo, parseFloat(p.total));   // 2026-09-25: la mora no infla lo cobrado del pedido
-        return apiPatch("pedidos_catalogo",{cobrado_parcial:nuevo,cobrado_total:nuevo},"id=eq."+f.pedido_id);
-      });
-    }).then(function(){
-      return apiGet("financiacion_cuotas","select=id&financiacion_id=eq."+finId+"&pagada=eq.false").then(function(rest){
-        if(Array.isArray(rest)&&rest.length===0) return _finCompletar(f);
-      });
-    }).then(function(){
-      toast("💵 Cuota "+c.nro+" cobrada: "+fmt(totalCobrar)+(mora>0?" (incluye "+fmt(mora)+" de mora)":"")+" ✓","tok",4500);
-      try{ _avisoPropio('financiacion','💵 Cuota cobrada','Cuota '+c.nro+'/'+totC+' de '+fmt(totalCobrar)+(mora>0?' (incluye '+fmt(mora)+' de mora)':'')+' — '+(f.nro_orden||'')+(f.cliente_nombre?' · '+f.cliente_nombre:''), finId); }catch(e){}
-      window._finCobrando=false; _finVer(finId); loadPedidosWeb();
-    }).catch(function(e){console.error("[fin cobrar]",e);toast("Error al cobrar la cuota: "+(e.message||""),"terr");window._finCobrando=false;});
     });
   }).catch(function(){window._finCobrando=false;});
 }
@@ -10319,18 +9659,11 @@ function _finEntregarAhora(finId){
   var f=window._finVerTmp; if(!f||f.id!==finId)return;
   bellConfirm("¿Entregar la mercadería ahora? El stock reservado pasa a vendido (la plata sigue entrando por cuotas).", function(){
   // 2026-12-05: el stock de todos los productos y la marca de "entregado" van juntos en UNA llamada (antes, producto por producto)
-  var _entrega;
-  if(window._COBRO_ATOMICO){
-    var tx=_txNuevo(f.pedido_id);
-    _entrega=_finEntregarPlan(tx,{id:f.pedido_id,nro_orden:f.nro_orden}).then(function(){
-      tx.financiaciones.push({ id:finId, patch:{ entregado:true } });
-      return _txEnviar(tx,_txToken('fine'));
-    });
-  } else {
-    _entrega=_finEntregarStock({id:f.pedido_id,nro_orden:f.nro_orden},finId).then(function(){
-      return apiPatch("financiaciones",{entregado:true},"id=eq."+finId);
-    });
-  }
+  var tx=_txNuevo(f.pedido_id);
+  var _entrega=_finEntregarPlan(tx,{id:f.pedido_id,nro_orden:f.nro_orden}).then(function(){
+    tx.financiaciones.push({ id:finId, patch:{ entregado:true } });
+    return _txEnviar(tx,_txToken('fine'));
+  });
   _entrega.then(function(){ toast("📦 Mercadería entregada ✓","tok"); _finVer(finId); loadPedidosWeb(); })
   .catch(function(e){toast("No se registró la entrega: "+(_txMsg(e)||""),"terr");});
   });
@@ -10437,11 +9770,10 @@ function cancelarPedidoWeb(pedId,btn){
   });
 }
 // ── Cancelar un pedido en UN paso (2026-12-05) ──────────────────────────────────────────────
-// Mismas reglas que antes (_cancelarPedidoWebEjecutarAntes), pero en vez de escribir cosa por cosa arma el lote y
+// En vez de escribir cosa por cosa arma el lote y
 // lo manda en una llamada a cobro_atomico (sección "deshacer"): estado, cuotas, stock, anotaciones, ventas y pagos
 // van todos juntos o no va nada. Si el pedido cambió desde que se leyó (otro lo cobró o lo canceló), no guarda.
 function _cancelarPedidoWebEjecutar(pedId){
-  if(window._COBRO_ATOMICO===false) return _cancelarPedidoWebEjecutarAntes(pedId);
   var tx=_txNuevo(pedId), ped=null, teniaCobro=false;
   return Promise.all([apiGet("pedidos_catalogo","select=*&id=eq."+pedId), apiGet("financiaciones","select=id,entregado&pedido_id=eq."+pedId+"&limit=5").catch(function(){return [];})]).then(function(_res){
     var data=_res[0];
@@ -10521,170 +9853,6 @@ function _cancelarPedidoWebEjecutar(pedId){
     console.error("[cancelar pedido]",e);
     var _red=(typeof _esFalloDeRed==='function') && _esFalloDeRed(e);
     toast(_red ? "Sin conexión: no se pudo confirmar la cancelación. Mirá en la lista cómo quedó el pedido antes de volver a intentar." : "No se canceló: "+(_txMsg(e)||"probá de nuevo")+" — no se guardó nada","terr",8000);
-    loadPedidosWeb();
-  });
-}
-// Camino anterior (varias escrituras sueltas): queda de respaldo con window._COBRO_ATOMICO=false
-function _cancelarPedidoWebEjecutarAntes(pedId){
-  return Promise.all([apiGet("pedidos_catalogo","select=*&id=eq."+pedId), apiGet("financiaciones","select=id,entregado&pedido_id=eq."+pedId+"&limit=5").catch(function(){return [];})]).then(function(_res){
-    var data=_res[0];
-    // 2026-09-29: si la financiación ya se entregó, el stock está en vendido (no en reserva): se devuelve desde ahí
-    var _finEntregada=(Array.isArray(_res[1])?_res[1]:[]).some(function(f){return f&&f.entregado===true;});
-    if(!Array.isArray(data)||!data.length){ toast("Pedido no encontrado","terr"); return; }
-    var ped=data[0];var items=[];
-    // 2026-10-04: un vendedor no puede cancelar el pedido reservado por otro
-    if(ped.vendedor_id && ped.vendedor_id!==VENDEDOR_ID){ toast("Este pedido lo reservó otro vendedor","twarn"); return; }
-    // 🐛 FIX 2026-08-08: guard contra doble cancelación (dos dispositivos / UI vieja):
-    // si ya está cancelado, no devolver stock de nuevo.
-    if(ped.estado==='cancelado'){ toast('Ese pedido ya estaba cancelado','twarn'); loadPedidosWeb(); return; }
-    try{items=typeof ped.items==="string"?JSON.parse(ped.items):ped.items;}catch(ex){}
-    var nroOrden = ped.nro_orden || ("WEB-"+pedId);
-    // FIX 2026-05-18 BUG #6: detectar si tenía cobro (parcial o total)
-    var teniaCobro = (ped.estado==='cobrado' || ped.estado==='cobrado_parcial' || ped.confirmado_cobro || (parseFloat(ped.cobrado_total)||0) > 0);
-    // 🐛 FIX 2026-08-08: en un cobro PARCIAL solo los items de items_cobrados están en
-    // vendido_X; el resto sigue en reserva. Antes se devolvía TODO desde vendido y la
-    // reserva de los pendientes quedaba inflada para siempre.
-    var _idxCobrados=[];try{_idxCobrados=Array.isArray(ped.items_cobrados)?ped.items_cobrados:(ped.items_cobrados?JSON.parse(ped.items_cobrados):[]);}catch(ex){}
-    // 🐛 FIX 2026-08-08: transferidas creadas SIN reserva (con_reserva=false) y sin cobrar
-    // nunca descontaron stock — al cancelar no hay nada que devolver.
-    // 🐛 FIX 2026-08-11 (CRÍTICO): con_reserva SOLO lo escribe la transferencia (línea ~12292);
-    // en cualquier otro pedido vale false por DEFAULT de la base aunque el stock SÍ esté
-    // reservado. Sin el filtro por transferida_por_id, cancelar NO devolvía nada al inventario
-    // (caso ORD-995806: 3 unidades quedaron fuera del stock). Mismo criterio que los badges.
-    var _sinReservaCanc=_pedSinReserva(ped);   // FIX 2026-09-23: mismo criterio que el cobro (ver _pedSinReserva)
-    // Columna vendido_X = vendedor que COBRÓ (receptor final del dinero y del descuento de stock)
-    var colVendido = 'vendido_david';
-    if(ped.vendedor_id === 2) colVendido = 'vendido_facu';
-
-    var promises=[apiPatch("pedidos_catalogo",{estado:"cancelado"},"id=eq."+pedId)];
-    // FEAT CC v2: cancelar cuotas asociadas
-    promises.push(apiPatch('cc_cuotas',{estado:'cancelada',updated_at:new Date().toISOString()},'pedido_id=eq.'+pedId+'&estado=in.(pendiente,parcial,vencida)').catch(function(){}));
-
-    if(Array.isArray(items)) items.forEach(function(it,_itIdx){
-      // El item se devuelve desde vendido_X SOLO si ese item puntual fue cobrado
-      // (items_cobrados); si el pedido figura cobrado sin detalle, se usa el flag global.
-      // 🐛 FIX 2026-09-23: si no hay detalle por ítem, el stock salió de reserva SOLO si el pedido quedó
-      // saldado (estado cobrado). Un cobro parcial por monto no mueve stock: sigue en reserva.
-      var _itCobrado=_finEntregada||(_idxCobrados.length?(_idxCobrados.indexOf(_itIdx)>=0):(ped.estado==='cobrado'||ped.confirmado_cobro===true));
-      // Sin reserva y sin cobrar → ese item nunca movió stock: no devolver nada.
-      if(_sinReservaCanc && !_itCobrado) return;
-      // Combos
-      var _cid=comboIdDeItem(it);
-      if(_cid){
-        // FIX 2026-06-18: liberar reserva del combo en cualquier estado no-cobrado
-        // (antes salteaba entregado/en_reparto sin cobro y dejaba la reserva trabada).
-        promises.push(
-          _comboComponentes(_cid, it).then(function(ci){
-            if(!Array.isArray(ci))return;
-            return Promise.all(ci.filter(function(cit){return cit.producto_id;}).map(function(cit){
-              var cantTotal=(cit.cantidad||1)*(it.qty||1);
-              return apiGet("productos","select=id,nombre,stock_actual&id=eq."+cit.producto_id).then(function(rows2){
-                var fp2=rows2&&rows2[0];
-                var stockAntes2=fp2?(fp2.stock_actual||0):0;
-                var nombreProd2=fp2?fp2.nombre:("Prod #"+cit.producto_id);
-                // FIX 2026-05-18: devolver desde vendido si estaba cobrado, sino desde reserva
-                var deltaCombo = {stock_actual:+cantTotal};
-                if(_itCobrado){
-                  deltaCombo[colVendido] = -cantTotal;
-                } else {
-                  deltaCombo.reserva = -cantTotal;
-                }
-                return patchStockFresco(cit.producto_id, deltaCombo, 'Cancelación combo web '+(teniaCobro?'cobrado ':'')+nroOrden)
-                  .then(function(){
-                    return apiPost("movimientos_stock",{
-                      producto_id:cit.producto_id,
-                      producto_nombre:nombreProd2,
-                      tipo:"devolucion",
-                      cantidad:cantTotal,
-                      stock_antes:stockAntes2,
-                      stock_despues:stockAntes2+cantTotal,
-                      motivo:"Cancelación combo "+(teniaCobro?'cobrado ':'')+(ped.nro_orden||"#"+pedId)+" — "+(it.nombre||("Combo #"+it.combo_id)),
-                      usuario:VENDEDOR_NOMBRE,
-                      created_at:new Date().toISOString()
-                    }).catch(function(e){console.error("[belle] mov no registrado:",e);});
-                  });
-              });
-            }));
-          })
-        );
-        return;
-      }
-      // Decants/sin producto_id/combo no resoluble: skip
-      var pid=it.producto_id;
-      if(it.isDecan||!_esProductoNumerico(pid))return;
-      pid=parseInt(pid,10);
-      var qty=(it.qty||1)*(it.cajaCant||1);   // 📦 cajas de cosmética: devolver unidades reales
-      // FIX 2026-05-18: si estaba cobrado, devolver desde vendido_X; sino desde reserva
-      // FIX 2026-06-18: liberar reserva en CUALQUIER estado no-cobrado. Antes salteaba
-      // confirmado/asignado/en_preparacion/en_reparto/entregado-sin-cobro y dejaba la reserva trabada.
-      promises.push(
-        apiGet("productos","select=id,nombre,stock_actual,reserva&id=eq."+pid).then(function(rows){
-          var fp=rows&&rows[0];
-          if(!fp){console.warn('[cancelar] producto no encontrado pid='+pid);return;}
-          var stockAntes=fp.stock_actual||0;
-          var delta = {stock_actual:+qty};
-          if(_itCobrado){
-            delta[colVendido] = -qty;
-          } else {
-            // no devolver más reserva de la que existe (evita inflar stock si estaba inconsistente)
-            var _resReal=fp.reserva||0;
-            if(_resReal<qty){ delta.stock_actual=+Math.min(qty,_resReal); delta.reserva=-Math.min(qty,_resReal); if(_resReal<=0) return; }
-            else delta.reserva = -qty;
-          }
-          return patchStockFresco(pid, delta, 'Cancelación pedido web '+(teniaCobro?'cobrado ':'')+nroOrden)
-            .then(function(){
-              return apiPost("movimientos_stock",{
-                producto_id:pid,
-                producto_nombre:it.nombre||fp.nombre||("Prod #"+pid),
-                tipo:"devolucion",
-                cantidad:qty,
-                stock_antes:stockAntes,
-                stock_despues:stockAntes+qty,
-                motivo:"Cancelación pedido "+(teniaCobro?'cobrado ':'')+(ped.nro_orden||"#"+pedId),
-                usuario:VENDEDOR_NOMBRE,
-                created_at:new Date().toISOString()
-              }).catch(function(e){console.error("[belle] mov no registrado:",e);});
-            });
-        })
-      );
-    });
-
-    // FIX 2026-05-18 BUG #6: si tenía cobro, borrar ventas asociadas + limpiar cc_pagos
-    if(teniaCobro){
-      promises.push(apiDelete('ventas','nro_orden=eq.'+encodeURIComponent(nroOrden)).catch(function(e){console.error('[cancelar] borrar ventas:',e);}));
-      promises.push(apiGet('cc_pagos_aplicaciones','select=id,pago_id&pedido_id=eq.'+pedId).then(function(apps){
-        if(!Array.isArray(apps)||!apps.length)return;
-        var pagoIds = Array.from(new Set(apps.map(function(a){return a.pago_id;}).filter(function(x){return x;})));
-        var p1 = apiDelete('cc_pagos_aplicaciones','pedido_id=eq.'+pedId);
-        var p2 = Promise.all(pagoIds.map(function(pid){
-          return apiGet('cc_pagos_aplicaciones','select=id&pago_id=eq.'+pid).then(function(rest){
-            if(!Array.isArray(rest)||!rest.length){
-              return apiDelete('cc_pagos','id=eq.'+pid);
-            }
-          });
-        }));
-        return Promise.all([p1, p2]);
-      }).catch(function(e){console.error('[cancelar] cc_pagos cleanup',e);}));
-    }
-
-    // Log
-    promises.push(apiPost('pedidos_estados_log',{
-      pedido_id: pedId,
-      pedido_tabla: 'pedidos_catalogo',
-      estado: 'cancelado',
-      nota: 'Cancelado por ' + VENDEDOR_NOMBRE + (teniaCobro ? ' (estaba cobrado — ventas y cc_pagos borrados, stock devuelto desde '+colVendido+')' : ' (stock devuelto desde reserva)'),
-      usuario: VENDEDOR_NOMBRE
-    }).catch(function(){}));
-
-    return Promise.all(promises).then(function(){
-      if(ped.cliente_id)_logEstadoPedidoV(pedId,'cancelado','Pedido cancelado');
-      toast("Pedido cancelado — stock devuelto"+(teniaCobro?" + ventas/CC limpiados":""),"twarn");
-      loadPedidosWeb();renderCat();
-      if(typeof loadDineroData==='function') loadDineroData();
-    });
-  }).catch(function(e){
-    console.error("[cancelar pedido]",e);
-    toast("Error al cancelar: "+((e&&e.message)||"ver consola")+" — revisá el pedido en la lista","terr",8000);
     loadPedidosWeb();
   });
 }
@@ -12191,8 +11359,8 @@ function _confirmarReservarPedContinuar(){
     // acá, en seco: si el PATCH fallaba, el siguiente clic creaba un pedido NUEVO duplicado.
   } else {
     // NUEVO pedido
-    _altaUnPaso=(window._COBRO_ATOMICO!==false);
-    if(_altaUnPaso){
+    _altaUnPaso=true;
+    {
       // mismo carrito reintentado (se cortó la señal) → mismo identificador y mismo número: el servidor no lo duplica
       _altaId=_altaIdent('carrito|'+cliente+'|'+tel+'|'+JSON.stringify(itemsData), nroOrden);
       nroOrden=_altaId.nro;
@@ -12214,10 +11382,8 @@ function _confirmarReservarPedContinuar(){
         pedidoData.es_cc=true;
       }
     }
-    var _altaProm=_altaUnPaso
-      ? _altaPlanCarrito(perfs, cosms, items, nroOrden).then(function(pl){ return _pedidoCrearEnviar(pedidoData, pl.ajustes, pl.movs, _altaId.token); })
-          .then(function(res){ return [{ id:res.id, nro_orden:res.nro_orden }]; })
-      : apiPost("pedidos_catalogo",pedidoData);
+    var _altaProm=_altaPlanCarrito(perfs, cosms, items, nroOrden).then(function(pl){ return _pedidoCrearEnviar(pedidoData, pl.ajustes, pl.movs, _altaId.token); })
+          .then(function(res){ return [{ id:res.id, nro_orden:res.nro_orden }]; });
     savePromise=_altaProm.then(function(rows){
       // FEAT CC v2 (2026-05-14): si es CC modalidad cuotas, abrir selector de plan
       var pedCreado = Array.isArray(rows) && rows.length ? rows[0] : null;
@@ -12244,70 +11410,8 @@ function _confirmarReservarPedContinuar(){
     var _motivoRes="Reserva pedido "+(_editId?_ordenEd+" (edición)":nroOrden);
     if(_editId){
       // Edición: el stock ya se apartó/liberó dentro de la transacción de pedido_editar_atomico, nada que hacer acá
-    } else if(_altaUnPaso){
-      // Pedido nuevo en un paso: el stock ya quedó apartado junto con el pedido (pedido_crear_atomico)
     } else {
-      // Pedido nuevo: reservar perfumes (los bonificados también: el regalo sale del stock al entregarse)
-      perfs.forEach(function(item){
-        var pid=item.isBonificado?item.prodId:item.id;
-        if(!pid)return;
-        reservaChain=reservaChain.then(function(){
-          var p=prods.find(function(x){return x.id===pid;});
-          var stockAntes=p?p.stock_actual||0:0;
-          var nuevoStockCalc=Math.max(0,stockAntes-item.qty);
-          return patchStockFresco(pid,{stock_actual:-item.qty,reserva:+item.qty},'Reserva pedido')
-            .then(function(){
-              return apiPost("movimientos_stock",{
-                producto_id:pid,producto_nombre:item.nombre,tipo:"reserva",
-                cantidad:item.qty,stock_antes:stockAntes,stock_despues:nuevoStockCalc,
-                motivo:_motivoRes,
-                usuario:VENDEDOR_NOMBRE||"vendedor",periodo:periodoActual
-              }).catch(function(e){console.error("[belle] error silencioso:",e);});
-            });
-        });
-      });
-      // 🐛 FIX 2026-08-08: reservar también el stock de las CAJAS de cosmética
-      // (unidades = qty × cajaCant) — antes ni se reservaba ni quedaba rastro.
-      cosms.forEach(function(cs){
-        if(!cs.prodId)return;
-        reservaChain=reservaChain.then(function(){
-          var unid=(cs.qty||1)*(cs.cajaCant||1);
-          if(unid<=0)return;
-          return patchStockFresco(cs.prodId,{stock_actual:-unid,reserva:+unid},'Reserva cosmética')
-            .then(function(){
-              return apiPost("movimientos_stock",{
-                producto_id:cs.prodId,producto_nombre:cs.nombre,tipo:"reserva",
-                cantidad:unid,motivo:_motivoRes+" (cajas)",
-                usuario:VENDEDOR_NOMBRE||"vendedor",periodo:periodoActual
-              }).catch(function(e){console.error("[belle] error silencioso:",e);});
-            });
-        });
-      });
-      // Reservar productos dentro de cada combo (foto del carrito o combo_items)
-      items.forEach(function(combo){
-        if(!combo.isCombo||!combo.comboId)return;
-        reservaChain=reservaChain.then(function(){
-          return _comboComponentes(combo.comboId, combo)
-            .then(function(ci){
-              if(!Array.isArray(ci))return;
-              var chain=Promise.resolve();
-              ci.filter(function(it){return it.producto_id;}).forEach(function(it){
-                chain=chain.then(function(){
-                  var cant=(it.cantidad||1)*(combo.qty||1);
-                  return patchStockFresco(it.producto_id,{stock_actual:-cant,reserva:+cant},'Reserva combo')
-                    .then(function(){
-                      return apiPost("movimientos_stock",{
-                        producto_id:it.producto_id,producto_nombre:it.producto_nombre||"",tipo:"reserva",
-                        cantidad:cant,motivo:"Reserva combo "+combo.nombre+" en "+nroOrden,
-                        usuario:VENDEDOR_NOMBRE||"vendedor",periodo:periodoActual
-                      }).catch(function(e){console.error("[belle] error silencioso:",e);});
-                    });
-                });
-              });
-              return chain;
-            });
-        });
-      });
+      // Pedido nuevo: el stock ya quedó apartado junto con el pedido (pedido_crear_atomico)
     }
     document.getElementById("moReservarPed").classList.remove("open");
     cart={};cstate={};decanState={};
@@ -17940,7 +17044,6 @@ function openTransferModal(){
 // van en UNA llamada a pedido_crear_atomico: todo o nada. Antes eran escrituras sueltas (cancelar, 2 por producto,
 // deshacer a mano si faltaba alguno, crear) y un corte de señal en el medio dejaba stock apartado sin pedido o el
 // pedido original cancelado sin el nuevo. El stock lo chequea la base ("exacto"): si no alcanza, no se guarda nada.
-// El camino viejo quedó en ejecutarTransferAntes (window._COBRO_ATOMICO=false lo vuelve a usar).
 function _transferItemsData(items){
   var totalUnits=_totalUnidadesSeg(items);
   return items.map(function(item){
@@ -17962,7 +17065,6 @@ function _transferItemsData(items){
   });
 }
 function ejecutarTransfer(targetId,targetNombre){
-  if(window._COBRO_ATOMICO===false) return ejecutarTransferAntes(targetId,targetNombre);
   var items=Object.values(cart);
   if(!items.length)return;
   var _pedOrigId=window._editandoPedidoId||null;
@@ -18015,170 +17117,6 @@ function ejecutarTransfer(targetId,targetNombre){
   });
 }
 
-function ejecutarTransferAntes(targetId,targetNombre){
-  var items=Object.values(cart);
-  if(!items.length)return;
-  // Si estamos editando un pedido existente, cancelarlo antes de crear la transferencia
-  var _pedOrigId=window._editandoPedidoId||null;
-  // 🐛 FIX 2026-08-08: si venimos de EDITAR un pedido, su stock YA está reservado.
-  // Antes se cancelaba el original SIN devolver la reserva y encima se volvía a
-  // reservar acá → stock descontado dos veces y reserva duplicada.
-  var _reservaHeredada=!!_pedOrigId;
-  var _cancelarOrigProm=Promise.resolve();
-  if(_pedOrigId){
-    // Cancelar el original con nota (la reserva pasa al pedido transferido tal cual)
-    _cancelarOrigProm=apiPatch("pedidos_catalogo",{estado:"cancelado"},"id=eq."+_pedOrigId)
-      .then(function(){ _logEstadoPedidoV(_pedOrigId,'cancelado','Reemplazado por transferencia — la reserva pasó al pedido nuevo'); })
-      .catch(function(e){ console.error('[transfer] no se pudo cancelar el original:',e); throw new Error('No se pudo cancelar el pedido original — transferencia abortada para no duplicarlo'); });
-    window._editandoPedidoId=null;
-    window._editandoPedidoOrden=null;
-    window._editandoPedidoToken=null;
-  }
-  var totalUnits=_totalUnidadesSeg(items);   // 2026-09-29: los combos no cuentan para x3/x10; 2026-10-04: los bonificados tampoco
-  var nroOrden=genOrden();
-  var itemsData=items.map(function(item){
-    // 2026-09-29: el combo viaja como combo (antes salía como producto "combo_N" y la transferencia con reserva abortaba)
-    if(item.isCombo){
-      return{producto_id:null,nombre:item.nombre,qty:item.qty,segmento:"combo",precio:item.price,
-        total:(item.price*item.qty)-(item.descuento||0),isCombo:true,combo_id:item.comboId||null,comboItems:_comboSnapCart(item),
-        isDecan:false,cajaCant:1,isCosm:false,descuento:item.descuento||0,descuento_motivo:item.descMotivo||""};
-    }
-    var p=prods.find(function(x){return x.id===item.id;});
-    var seg,price;
-    if(item.isCosm){
-      seg=_rgVSegItem(item); price=item.price;   // 2026-10-08: regalería → 'Precio lista'/'pack xN'
-    } else if(item.isDecan){
-      seg="decan"; price=item.price;
-    } else {
-      // Precio/segmento por línea: regla única en _calcLineaPrecio (2026-10-04)
-      var lp=_calcLineaPrecio(item,totalUnits,p||null);
-      seg=lp.seg; price=lp.price;
-    }
-    return{producto_id:(item.isDecan||item.isCosm)?(item.prodId||null):item.id,
-      nombre:item.nombre,qty:item.qty,segmento:seg,precio:price,
-      total:(item.isCosm?_rgVTotItem(item):((price*item.qty)-(item.descuento||0))),   // 2026-10-08
-      isDecan:item.isDecan||false,
-        cajaCant:item.cajaCant||1,isCosm:item.isCosm||false,isRegalo:!!item.isRegalo,
-      descuento:item.descuento||0,
-      descuento_motivo:item.descMotivo||""};
-  });
-  // 🐛 FIX 2026-08-08: el total de la transferencia se guarda NETO de descuentos
-  // (= suma de los items). Antes era bruto y el pedido nunca llegaba a "cobrado".
-  var total=itemsData.reduce(function(s,it){return s+(parseFloat(it.total)||0);},0);
-  var conReserva=document.getElementById("transferConReserva")&&document.getElementById("transferConReserva").checked;
-  // 2026-09-25: si venimos de editar un pedido, su stock YA está reservado y pasa al nuevo: el pedido
-  // nace con con_reserva=true aunque se haya destildado (antes quedaba "sin reserva" y al cobrarlo
-  // se descontaba del disponible otra vez, con la reserva original trabada para siempre)
-  if(_reservaHeredada) conReserva=true;
-  var stockPromises=[];
-  var reservasOk=0;
-  var reservasTotal=0;
-  var _reservadosTr=[];   // qué se reservó efectivamente (para deshacer si falta alguno)
-  var reservaEjecutadaOk=false;  // Declarada en scope de la función para ser accesible en todos los .then() encadenados
-  if(conReserva && !_reservaHeredada){
-    items.filter(function(i){return !i.isDecan;}).forEach(function(item){
-      if(!item.id)return;
-      if(item.isCombo){
-        // combo: se reserva cada componente (frascos) por cantidad × unidades
-        stockPromises.push(_comboComponentes(item.comboId, item).then(function(comps){
-          return Promise.all(comps.map(function(c){
-            var q=(c.cantidad||1)*(item.qty||1); reservasTotal++;
-            return apiGet("productos","select=id,stock_actual,reserva&id=eq."+c.producto_id).then(function(rows){
-              var fp=rows&&rows[0];
-              if(!fp){toast("Error: no se encontró el producto del combo","terr");return;}
-              if((fp.stock_actual||0)<q){toast("Stock insuficiente para el combo "+item.nombre+": "+_nomMl(c.producto_nombre, c.producto_id)+" (hay "+(fp.stock_actual||0)+", pide "+q+")","twarn");return;}
-              return patchStockFresco(c.producto_id,{stock_actual:-q,reserva:+q},"Reserva transfer (combo)").then(function(r){ if(r!==null&&r!==undefined){reservasOk++;_reservadosTr.push({pid:c.producto_id,q:q});} else toast("Error reservando el combo","terr"); });
-            });
-          }));
-        }).catch(function(e){toast("Error de red reservando el combo","terr");}));
-        return;
-      }
-      var _tpid=item.isCosm?item.prodId:item.id;
-      var _tq=item.qty*(item.isCosm?(item.cajaCant||1):1);
-      reservasTotal++;
-      stockPromises.push(
-        apiGet("productos","select=id,stock_actual,reserva&id=eq."+_tpid).then(function(rows){
-          var fp=rows&&rows[0];
-          if(!fp){toast("Error: no se encontró el producto","terr");return;}
-          // 🐛 FIX 2026-08-08: validar la cantidad completa, no solo >0 — antes con
-          // stock 1 y pedido de 5 se "reservaban" 5 (4 fantasma).
-          if((fp.stock_actual||0)<_tq){toast("Stock insuficiente para: "+_nomMl(item.nombre, _tpid)+" (hay "+(fp.stock_actual||0)+", pediste "+_tq+")","twarn");return;}
-          return patchStockFresco(_tpid,{stock_actual:-_tq,reserva:+_tq},"Reserva transfer")
-            .then(function(r){
-              if(r!==null&&r!==undefined){reservasOk++;_reservadosTr.push({pid:_tpid,q:_tq});}
-              else toast("Error reservando: "+_nomMl(item.nombre, _tpid),"terr");
-            });
-        }).catch(function(e){toast("Error de red: "+_nomMl(item.nombre, _tpid),"terr");})
-      );
-    });
-  }
-  // Retornar la promesa para que _lockBtn pueda esperarla
-  // (primero se cancela el pedido original si venimos de una edición — si eso falla, se aborta)
-  return _cancelarOrigProm.then(function(){ return Promise.all(stockPromises); }).then(function(){
-    // 2026-09-25: si NO se pudo reservar todo, se deshace lo reservado y se aborta (antes el pedido nacía
-    // con con_reserva=true y productos sin apartar → al cobrar se restaba reserva inexistente y el disponible no bajaba)
-    if(conReserva && !_reservaHeredada && reservasOk!==reservasTotal){
-      return Promise.all(_reservadosTr.map(function(x){ return patchStockFresco(x.pid,{stock_actual:+x.q,reserva:-x.q},"Reserva transfer deshecha"); }))
-        .then(function(){ throw new Error("No se pudo reservar todo el stock: la transferencia no se creó. Revisá las cantidades."); });
-    }
-    // reserva_ejecutada=true solo si TODOS los productos se reservaron
-    // (si la reserva viene HEREDADA del pedido editado, ya está hecha)
-    reservaEjecutadaOk=_reservaHeredada?conReserva:(conReserva&&reservasOk>0&&reservasOk===reservasTotal);
-    // ═══════════════════════════════════════════════════════════════════
-    // UNIFICACIÓN: ahora escribe en pedidos_catalogo en lugar de ventas_transferidas.
-    // ═══════════════════════════════════════════════════════════════════
-    return apiPost("pedidos_catalogo",{
-      nro_orden: nroOrden,
-      items: itemsData,
-      total: total,
-      dedicatoria: _rgVDedic()||null,
-      vendedor_id: targetId,                          // a quién se transfiere
-      transferida_por_id: VENDEDOR_ID,                // quien transfirió
-      transferida_at: new Date().toISOString(),
-      con_reserva: conReserva,
-      reserva_ejecutada: conReserva && reservaEjecutadaOk,
-      estado: 'pendiente',
-      confirmado_cobro: null,
-      origen: 'transferencia',
-      periodo: periodoActual,
-      notas_transferencia: "De "+VENDEDOR_NOMBRE+" para "+targetNombre+(conReserva?" [CON RESERVA]":"")
-    });
-  }).then(function(res){
-    if(!res||res.error){toast("Error al guardar transferencia: "+(res&&res.message?res.message:"intenta de nuevo"),"terr");return;}
-    var pedNew = Array.isArray(res) && res[0];
-    if(pedNew && pedNew.id){
-      apiPost("pedidos_estados_log",{
-        pedido_id: pedNew.id,
-        pedido_tabla: "pedidos_catalogo",
-        estado: "transferido",
-        nota: "Transferido de "+VENDEDOR_NOMBRE+" a "+targetNombre,
-        usuario: VENDEDOR_NOMBRE
-      }).catch(function(e){console.error("[belle] log silencioso:",e);});
-    }
-    document.getElementById("moTransfer").classList.remove("open");
-    cart={};cstate={};decanState={};
-    updateCartBar();closeDrawer();renderCat();
-    loadPedidosWeb();
-    var lineasT = [items.length+' producto'+(items.length!==1?'s':'')+' por '+fmt(total)];
-    lineasT.push('Para: '+targetNombre);
-    if(conReserva){
-      lineasT.push(reservaEjecutadaOk?'✅ Stock reservado':'⚠️ Reserva incompleta');
-    }
-    toastInfo({titulo:'↗️ Transferencia enviada — '+nroOrden, lineas:lineasT}, "tok");
-    // Log persistente
-    _logAct('transferencia_pedido', {
-      nro_orden: nroOrden, monto: total, cant_items: items.length,
-      con_reserva: conReserva, reserva_ejecutada: reservaEjecutadaOk,
-      transferida_por_id: VENDEDOR_ID, transferida_a_id: targetId, transferida_a_nombre: targetNombre,
-      pedido_origen_id: _pedOrigId
-    });
-  }).catch(function(e){
-    toast("Error al transferir: "+(e&&e.message?e.message:""),"terr");
-    _logAct('transferencia_pedido', {
-      nro_orden: nroOrden, monto: total, transferida_a_id: targetId
-    }, { exito:false, error_msg: e&&e.message||String(e) });
-  });
-}
 
 // -- OVERRIDE executeVenta to include forma_cobro and nro_orden --------
 
@@ -18713,8 +17651,7 @@ function enActualizarSaldo(){
 }
 
 function enGuardar(){
-  // 2026-12-05: el encargo y la venta de su seña se guardan juntos en UNA llamada (cobro_atomico). El camino viejo queda en enGuardarAntes.
-  if(!window._COBRO_ATOMICO) return enGuardarAntes();
+  // 2026-12-05: el encargo y la venta de su seña se guardan juntos en UNA llamada (cobro_atomico).
   var nombre=(document.getElementById("enNombre")||{}).value||"";
   var marca=(document.getElementById("enMarca")||{}).value||"";
   var cliente=(document.getElementById("enCliente")||{}).value||"";
@@ -18754,45 +17691,6 @@ function enGuardar(){
   }).catch(function(e){toast("No se guardó el encargo: "+(_txMsg(e)||"probá de nuevo"),"terr");});
 }
 
-// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-function enGuardarAntes(){
-  var nombre=(document.getElementById("enNombre")||{}).value||"";
-  var marca=(document.getElementById("enMarca")||{}).value||"";
-  var cliente=(document.getElementById("enCliente")||{}).value||"";
-  var tel=(document.getElementById("enTel")||{}).value||"";
-  var fecha=(document.getElementById("enFecha")||{}).value||"";
-  var cant=parseInt((document.getElementById("enCant")||{}).value)||1;
-  var precio=parseFloat((document.getElementById("enPrecio")||{}).value)||0;
-  var hasSena=(document.getElementById("enHasSena")||{}).checked;
-  var sena=hasSena?(parseFloat((document.getElementById("enSena")||{}).value)||0):0;
-  var notas=(document.getElementById("enNotas")||{}).value||"";
-  if(!nombre){toast("Ingresa el nombre","twarn");return;}
-  if(!precio){toast("Ingresa el precio","twarn");return;}
-  if(sena>precio*cant){toast("La sena supera el total","twarn");return;}
-  // 🔒 FIX 2026-08-08: doble click creaba el encargo (y la venta de la seña) dos veces
-  if(window._enGuardando)return; window._enGuardando=true;
-  setTimeout(function(){window._enGuardando=false;},4000);
-  var total=precio*cant;
-  var saldo=total-sena;
-  var periodo=document.getElementById("hPeriodo")?document.getElementById("hPeriodo").textContent||"general":"general";
-  var nro="ENC-"+Math.floor(100000+Math.random()*900000);
-  var promesas=[apiPost("encargos",{
-    vendedor_id:VENDEDOR_ID,cliente_nombre:cliente,cliente_tel:tel,
-    producto_nombre:nombre,marca:marca,cantidad:cant,precio_unitario:precio,
-    tipo_precio:"fijo",sena:sena,total:total,saldo:saldo,
-    estado:"pendiente",notas:notas+(fecha?" | Entrega: "+fecha:""),periodo:periodo
-  })];
-  if(sena>0)promesas.push(apiPost("ventas",{
-    vendedor_id:VENDEDOR_ID,producto_id:null,producto_nombre:"Sena encargo: "+nombre,
-    cantidad:1,precio_unitario:sena,segmento:"encargo_sena",total:sena,
-    periodo:periodo,estado:"confirmada",origen:"encargo",nro_orden:nro
-  }));
-  Promise.all(promesas).then(function(){
-    toast("Encargo guardado"+(sena>0?" - Sena "+fmt(sena)+" al pozo":""),"tok");
-    document.getElementById("moEncargo").classList.remove("open");
-    loadPedidosWeb();if(sena>0)loadDineroData();
-  }).catch(function(){toast("Error al guardar","terr");});
-}
 
 
 // (función cobrarParcialPedido eliminada en la auditoría 2026-09-25: no tenía uso y arrastraba errores de stock/ventas)
@@ -22839,8 +21737,7 @@ function _ecPasoConfirmar(){
 
 // Ejecutar: marcar entregado + crear cobro + aplicar a CC si corresponde
 function _ecEjecutar(){
-  // 2026-12-05: entrega + cobro en UNA llamada (cobro_atomico). El camino viejo queda en _ecEjecutarAntes.
-  if(!window._COBRO_ATOMICO) return _ecEjecutarAntes();
+  // 2026-12-05: entrega + cobro en UNA llamada (cobro_atomico).
   var rec = window._ecPedidoActual;
   var forma = window._ecFormaSel;
   if(!rec || !forma){toast('Datos incompletos','terr');return;}
@@ -23101,222 +21998,6 @@ function _txSaldoLocal(clienteId, delta){
   }catch(e){}
 }
 
-// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-function _ecEjecutarAntes(){
-  var rec = window._ecPedidoActual;
-  var forma = window._ecFormaSel;
-  if(!rec || !forma){toast('Datos incompletos','terr');return;}
-  var btn = document.getElementById('_ecBtnConfirmar');
-  if(btn){btn.disabled=true; btn.textContent='Procesando...'; btn.style.opacity='.6';}
-
-  var total = parseFloat(rec.total||0);
-  var cobradoYa = Math.max(parseFloat(rec.cobrado_parcial)||0, parseFloat(rec.cobrado_total)||0);
-  var saldo = Math.max(0, total - cobradoYa);
-  var pedId = rec.id;
-  var nroOrden = rec.nro_orden || ('#'+pedId);
-  var esCC = !!rec.es_cc;
-  var modo = window._ecModoCobro || 'pedido';
-
-  // Monto a cobrar según modo
-  var montoCobrar = (modo === 'a_cuenta') ? parseFloat(window._ecMontoACuenta) || 0 : saldo;
-
-  // 1) Patch del pedido — depende del modo
-  var nuevoCobradoTotal = cobradoYa;
-  var esSaldado = false;
-  var patchPed = {
-    estado_envio: 'entregado',
-    entregado_at: new Date().toISOString()
-  };
-  if(modo === 'pedido' && montoCobrar > 0){
-    // Modo pedido: sumar al cobrado del pedido
-    nuevoCobradoTotal = cobradoYa + montoCobrar;
-    esSaldado = nuevoCobradoTotal >= total - 0.01;
-    patchPed.cobrado_total = nuevoCobradoTotal;
-    patchPed.cobrado_parcial = nuevoCobradoTotal;
-    patchPed.forma_pago = forma;
-    if(esSaldado){
-      patchPed.estado = 'cobrado';
-      patchPed.cobrado_at = new Date().toISOString();
-      // FIX 2026-05-18: si NO es CC y se saldó, marcar confirmado_cobro=true
-      // (este flag lo usan otros lugares para saber que el cobro está completo)
-      if(!esCC){
-        patchPed.confirmado_cobro = true;
-        patchPed.confirmado_at = new Date().toISOString();
-      }
-    }
-  }
-  // Modo a_cuenta: NO se toca cobrado_total del pedido (el monto va a la CC del cliente)
-  // El pedido solo se marca entregado.
-
-  // FIX 2026-05-18: si no tiene vendedor asignado, auto-asignar al que entrega
-  if(!rec.vendedor_id){
-    patchPed.vendedor_id = VENDEDOR_ID;
-  }
-
-  // ─────────────────────────────────────────────────────────────────────
-  // FIX 2026-05-18 CRÍTICO: descontar stock + registrar venta en "mi dinero"
-  // Antes faltaba esto — el dinero no se sumaba y el stock seguía reservado.
-  //
-  // Reglas:
-  // - No CC + cobro: registrar ventas + mover stock (reserva → vendido_david)
-  // - CC modo "pedido": si el pedido quedó saldado, mover stock
-  //   (las ventas en CC se registran cuando se paga cuota a cuota, no acá)
-  // - CC modo "a_cuenta": NO descontar stock (el pedido sigue debiendo,
-  //   el stock se moverá cuando se complete su cobro)
-  // ─────────────────────────────────────────────────────────────────────
-  var debeDescontarStock = false;
-  var debeRegistrarVentas = false;
-  if(!esCC && modo === 'pedido' && montoCobrar > 0 && esSaldado){
-    // Cliente común que paga el pedido completo
-    debeDescontarStock = true;
-    debeRegistrarVentas = true;
-  }
-  // 🐛 FIX 2026-08-08: la rama "CC modo pedido saldado → descontar stock acá" se ELIMINÓ.
-  // Descontaba el stock una vez acá y otra vez en _ccVerificarYConsolidarPedidoCC
-  // (que corre cuando las cuotas quedan pagadas) → reserva negativa y vendido duplicado.
-  // La consolidación de cuotas es el único camino que mueve stock en CC.
-
-  // Parsear items del pedido
-  var items = [];
-  try {
-    items = (typeof rec.items === 'string') ? JSON.parse(rec.items) : (rec.items || []);
-  } catch(e){ items = []; }
-
-  var proms = [
-    apiPatch('pedidos_catalogo', patchPed, 'id=eq.'+pedId)
-  ];
-
-  // ─── Ventas + stock por ítem (2026-09-25): un solo camino, idempotente por items_cobrados ───
-  if(debeRegistrarVentas){
-    proms.push(_pedSaldarItems(pedId, { forma: forma, origen: 'catalogo', motivo: 'Venta pedido '+nroOrden+' (entrega+cobro en ruta)' })
-      .catch(function(e){ console.error('[ec ventas]', e); if(typeof _alertaStock === 'function') _alertaStock('No se pudo registrar la venta/stock de '+nroOrden); }));
-  }
-
-  // 2) Si es CC y hay monto a cobrar → crear cc_pago + aplicar a cuotas
-  var cuotasAfectadasInfo = null;
-  if(esCC && rec.cliente_id && montoCobrar > 0){
-    var notaPago = (modo === 'a_cuenta')
-      ? 'Pago a cuenta en ruta (referencia pedido '+nroOrden+')'
-      : 'Cobro pedido en ruta — '+nroOrden;
-    var ccProm = apiPost('cc_pagos', {
-      cliente_id: rec.cliente_id,
-      monto: montoCobrar,
-      forma_pago: forma,
-      fecha: hoyARG(),   // 2026-12-05: fecha de Argentina (antes UTC: un cobro después de las 21 hs quedaba con fecha de mañana)
-      vendedor_id: VENDEDOR_ID,
-      registrado_por: VENDEDOR_NOMBRE+' (ruta '+modo+')',
-      nota: notaPago,
-      saldo_a_favor: 0
-    }).then(function(rowsP){
-      var pago = Array.isArray(rowsP) && rowsP.length ? rowsP[0] : null;
-      if(!pago || !pago.id) return;
-      // Aplicar a cuotas (FIFO):
-      // - modo 'pedido': solo a cuotas DE ESTE pedido
-      // - modo 'a_cuenta': a TODAS las cuotas del cliente (FIFO global por fecha)
-      var aplicarProm;
-      if(modo === 'pedido'){
-        aplicarProm = (typeof _ccAplicarPagoACuotasPedido === 'function')
-          ? _ccAplicarPagoACuotasPedido(pedId, montoCobrar)
-              .then(function(infoCuotas){return _ecDetectarCuotasPagadas(pedId, cobradoYa, montoCobrar);})
-              .catch(function(e){console.error('[cc cuotas]',e);})
-          : Promise.resolve();
-      } else {
-        // a_cuenta → FIFO global sobre todas las cuotas activas del cliente
-        aplicarProm = _ecAplicarPagoACuentaFIFO(rec.cliente_id, montoCobrar)
-          .catch(function(e){console.error('[cc cuotas a_cuenta]',e);});
-      }
-      return aplicarProm.then(function(info){
-        cuotasAfectadasInfo = info; // {cuotasPagadas, cuotasParciales, sobraACredito, aplicadoPorPedido}
-        // 2026-09-25: en 'a_cuenta' el FIFO reparte entre los pedidos del cliente → una aplicación por pedido
-        // con lo que le tocó a cada uno (antes se anotaba todo contra el pedido entregado, aunque no fuera ahí)
-        var porPed = (modo === 'a_cuenta' && info && info.aplicadoPorPedido) ? info.aplicadoPorPedido : null;
-        if(porPed && Object.keys(porPed).length){
-          return Promise.all(Object.keys(porPed).map(function(pid){
-            var m = parseFloat(porPed[pid])||0; if(m <= 0) return null;
-            return apiPost('cc_pagos_aplicaciones', { pago_id: pago.id, pedido_id: parseInt(pid,10), monto_aplicado: m,
-              cubrio_pedido_completo: !!(info.pedidosSaldados && info.pedidosSaldados[pid]) });
-          }));
-        }
-        if(modo === 'a_cuenta') return null;   // todo fue a saldo a favor: no hay pedido al que aplicarlo
-        return apiPost('cc_pagos_aplicaciones', {
-          pago_id: pago.id,
-          pedido_id: pedId,
-          monto_aplicado: montoCobrar,
-          cubrio_pedido_completo: (modo === 'pedido' && esSaldado)
-        }).then(function(){
-          // 2026-09-25: pedido CC saldado en ruta → venta + stock de lo que falte (idempotente; si la
-          // consolidación de cuotas ya lo hizo, no duplica). Antes un CC sin cuotas quedaba sin venta.
-          if(esCC && modo === 'pedido' && esSaldado) return _pedSaldarItems(pedId, { forma: forma, origen: 'catalogo', motivo: 'Venta pedido '+nroOrden+' (entrega+cobro en ruta)' });
-        });
-      });
-    }).catch(function(e){console.error('[belle] cc_pago:',e);});
-    proms.push(ccProm);
-  }
-
-  // 3) Log de estados
-  var notaLog;
-  if(modo === 'a_cuenta'){
-    notaLog = 'Entregado por '+VENDEDOR_NOMBRE+' + pago a cuenta de '+fmt(montoCobrar)+' ('+forma+')';
-  } else if(montoCobrar > 0){
-    notaLog = 'Entregado y cobrado ('+forma+', '+fmt(montoCobrar)+') por '+VENDEDOR_NOMBRE;
-  } else {
-    notaLog = 'Entregado por '+VENDEDOR_NOMBRE+' (sin cobro)';
-  }
-  proms.push(apiPost('pedidos_estados_log', {
-    pedido_id: pedId,
-    pedido_tabla: 'pedidos_catalogo',
-    estado: 'entregado',
-    nota: notaLog,
-    usuario: VENDEDOR_NOMBRE
-  }).catch(function(e){console.error('[belle] log:',e);}));
-
-  // 4) Actualizar estado en el borrador dueño (la función lo encuentra sola)
-  if(typeof _rbActualizarEstadoPedido === 'function'){
-    proms.push(_rbActualizarEstadoPedido(pedId, 'entregado').catch(function(e){console.warn('[ec entregar] sin borrador:',e&&e.message);}));
-  }
-
-  Promise.all(proms).then(function(){
-    // Mensaje según resultado
-    var msg;
-    if(modo === 'a_cuenta'){
-      msg = 'Entrega + pago a cuenta '+fmt(montoCobrar)+' ✓';
-    } else if(montoCobrar > 0){
-      msg = 'Pedido entregado y cobrado '+fmt(montoCobrar)+' ✓';
-    } else {
-      msg = 'Pedido entregado ✓';
-    }
-    toast(msg,'tok');
-
-    // Si hubo cuotas pagadas, mostrar resumen
-    if(cuotasAfectadasInfo && cuotasAfectadasInfo.cuotasPagadas && cuotasAfectadasInfo.cuotasPagadas.length > 0){
-      setTimeout(function(){
-        var n = cuotasAfectadasInfo.cuotasPagadas.length;
-        toast('💰 '+n+' cuota'+(n>1?'s':'')+' pagada'+(n>1?'s':'')+' por completo','tok');
-      }, 800);
-    }
-    if(cuotasAfectadasInfo && cuotasAfectadasInfo.sobraACredito > 0){
-      setTimeout(function(){
-        toast('🎁 Sobró '+fmt(cuotasAfectadasInfo.sobraACredito)+' — queda a favor del cliente','tok');
-      }, 1500);
-    }
-
-    var mo = document.getElementById('_moEntregarCobrar'); if(mo) mo.remove();
-    window._ecPedidoActual = null;
-    window._ecFormaSel = null;
-    window._ecModoCobro = null;
-    window._ecMontoACuenta = 0;
-    if(typeof _rtRenderSubTab === 'function') _rtRenderSubTab();
-    if(typeof loadRutas === 'function') loadRutas();
-    if(typeof loadDineroData === 'function') loadDineroData();
-    if(typeof loadPedidosWeb === 'function') loadPedidosWeb();
-    if(typeof renderCat === 'function') renderCat();
-    if(typeof _rbVerificarAutoCompletar === 'function' && _rt.borradorActivo) _rbVerificarAutoCompletar();
-  }).catch(function(e){
-    console.error('[belle] _ecEjecutar:',e);
-    toast('Error: '+(e&&e.message||'al procesar'),'terr');
-    if(btn){btn.disabled=false; btn.textContent='✓ Confirmar'; btn.style.opacity='1';}
-  });
-}
 
 // Helper: aplicar pago FIFO GLOBAL a todas las cuotas del cliente (modo a_cuenta)
 // Devuelve {cuotasPagadas:[], cuotasParciales:[], sobraACredito:0}
@@ -23436,16 +22117,6 @@ function _ecGuardarSaldoAFavor(clienteId, monto){
   return _ccSumarSaldo(clienteId, monto).catch(function(e){console.error('[ec saldo favor]',e); toast('⚠️ No se pudo registrar el saldo a favor: '+((e&&e.message)||''),'terr');});
 }
 
-// Helper: detectar qué cuotas se pagaron por completo (modo 'pedido')
-function _ecDetectarCuotasPagadas(pedId, cobradoAntes, montoAplicado){
-  return apiGet('cc_cuotas','select=nro_cuota,total_cuotas,pedido_id,estado,fecha_pago&pedido_id=eq.'+pedId+'&estado=eq.pagada&order=fecha_vencimiento.asc').then(function(cuotas){
-    cuotas = Array.isArray(cuotas) ? cuotas : [];
-    // Filtrar las que se pagaron HOY (fecha_pago=hoy)
-    var hoyStr = hoyARG();
-    var recientes = cuotas.filter(function(c){return c.fecha_pago === hoyStr;});
-    return {cuotasPagadas: recientes, cuotasParciales:[], sobraACredito:0};
-  }).catch(function(){return {cuotasPagadas:[], cuotasParciales:[], sobraACredito:0};});
-}
 
 function _rbMarcarEntregado(pedId){
   bellConfirm("¿Marcar pedido #"+pedId+" como entregado?", function(){
@@ -25426,8 +24097,7 @@ function _vcFIFOActualizarPreview(clienteId){
 // Confirma y registra el pago: crea cc_pagos, cc_pagos_aplicaciones, actualiza pedidos,
 // confirma stock con patchStockFresco si algún pedido se completó.
 function _vcFIFOConfirmarPago(clienteId){
-  // 2026-12-05: el pago entero va en UNA llamada (cobro_atomico). El camino viejo queda en _vcFIFOConfirmarPagoAntes.
-  if(!window._COBRO_ATOMICO) return _vcFIFOConfirmarPagoAntes(clienteId);
+  // 2026-12-05: el pago entero va en UNA llamada (cobro_atomico).
   var monto = parseFloat((document.getElementById("_vcFIFOMonto")||{value:""}).value)||0;
   if(monto <= 0){ toast("Ingresá un monto","twarn"); return; }
   var forma = (document.getElementById("_vcFIFOForma")||{value:"efectivo"}).value;
@@ -25562,197 +24232,6 @@ function _vcFIFOConfirmarPago(clienteId){
 }
 
 // Helper de escape básico para nombres en HTML
-// Camino anterior (escrituras sueltas). Queda solo como respaldo: ver _COBRO_ATOMICO.
-function _vcFIFOConfirmarPagoAntes(clienteId){
-  var monto = parseFloat((document.getElementById("_vcFIFOMonto")||{value:""}).value)||0;
-  if(monto <= 0){ toast("Ingresá un monto","twarn"); return; }
-  var forma = (document.getElementById("_vcFIFOForma")||{value:"efectivo"}).value;
-  var fecha = (document.getElementById("_vcFIFOFecha")||{value:""}).value || hoyARG();
-  var nota = (document.getElementById("_vcFIFONota")||{value:""}).value.trim() || null;
-  var aplicaciones = window._vcFIFOAplicaciones || [];
-  var saldoFavor = window._vcFIFOSaldoFavor || 0;
-  var cliente = window._vcFIFOClienteData;
-  if(!cliente){ toast("Datos del cliente no disponibles","terr"); return; }
-
-  var btn = document.getElementById("_vcFIFOBtnConfirmar");
-  if(btn){ btn.disabled = true; btn.textContent = "Procesando..."; }
-
-  // Paso 1: crear el registro en cc_pagos
-  apiPost("cc_pagos", {
-    cliente_id: clienteId,
-    monto: monto,
-    forma_pago: forma,
-    fecha: fecha,
-    vendedor_id: VENDEDOR_ID,
-    registrado_por: VENDEDOR_NOMBRE || ("Vendedor "+VENDEDOR_ID),
-    nota: nota,
-    saldo_a_favor: saldoFavor
-  }).then(function(rows){
-    var pago = Array.isArray(rows)&&rows.length ? rows[0] : null;
-    if(!pago || !pago.id){
-      // Algunos REST no devuelven la fila, intentar leerla
-      // 🐛 FIX 2026-08-08: el fallback viejo agarraba el ÚLTIMO pago del cliente
-      // (podía ser uno VIEJO ajeno y colgarle las aplicaciones). Ahora solo acepta
-      // un pago idéntico creado en los últimos segundos.
-      var _hace30s=new Date(Date.now()-30000).toISOString();
-      return apiGet("cc_pagos","select=id,monto&cliente_id=eq."+clienteId+"&monto=eq."+monto+"&vendedor_id=eq."+VENDEDOR_ID+"&created_at=gte."+encodeURIComponent(_hace30s)+"&order=created_at.desc&limit=1")
-        .then(function(rows2){ return rows2&&rows2[0] ? rows2[0] : null; });
-    }
-    return pago;
-  }).then(function(pago){
-    if(!pago){ throw new Error("No se pudo registrar el pago"); }
-    // Paso 2: por cada aplicación → registrar fila en cc_pagos_aplicaciones,
-    // actualizar el pedido con cobrado_total nuevo, y si se cubre completo,
-    // marcar pedido como cobrado + descontar stock.
-    var chain = Promise.resolve();
-    var pedidosCobrados = []; // los que quedaron completos en este pago
-    aplicaciones.forEach(function(a){
-      chain = chain.then(function(){
-        // 2a+2b (2026-09-25): se relee el pedido ANTES de registrar la aplicación, así la aplicación
-        // queda por lo realmente aplicado (capeado al saldo fresco) y el estado se escribe antes de las cuotas
-        return apiGet("pedidos_catalogo","select=id,cobrado_total,total,estado,vendedor_id,transferida_por_id,nro_orden,items&id=eq."+a.pedido.id+"&limit=1").then(function(rows){
-          if(!rows||!rows[0]) return null;
-          var fresh = rows[0];
-          var totalPed = parseFloat(fresh.total)||0;
-          // 🐛 FIX 2026-08-08: capear al saldo FRESCO — si alguien cobró este pedido
-          // mientras el modal estaba abierto, no aplicar de más (cobrado > total).
-          var saldoFresh = Math.max(0, totalPed - (parseFloat(fresh.cobrado_total)||0));
-          var aplicaReal = Math.min(a.aplica, saldoFresh);
-          if(aplicaReal < a.aplica - 0.01) console.warn('[fifo] pedido',a.pedido.id,'ya tenía cobros nuevos — se aplicó',aplicaReal,'en vez de',a.aplica);
-          var nuevoCobrado = (parseFloat(fresh.cobrado_total)||0) + aplicaReal;
-          var quedaCompleto = nuevoCobrado >= totalPed - 0.01;
-          var patch = { cobrado_total: nuevoCobrado };
-          if(quedaCompleto){
-            patch.estado = "cobrado";
-            patch.cobrado_at = new Date().toISOString();
-            patch.confirmado_cobro = true;
-            patch.confirmado_at = new Date().toISOString();
-            pedidosCobrados.push(a.pedido);
-            // ───────────────────────────────────────────────────────────
-            // AUTO-TRANSFERENCIA AL COBRAR FIFO (modal):
-            // Si el pedido viejo NO era de quien cobra, transferirlo.
-            // ───────────────────────────────────────────────────────────
-            if(fresh.vendedor_id && fresh.vendedor_id !== VENDEDOR_ID){
-              patch.vendedor_id = VENDEDOR_ID;
-              patch.transferida_por_id = fresh.vendedor_id;
-              patch.transferida_at = new Date().toISOString();
-              var _nA = _vendedorNombre(fresh.vendedor_id) || ("V#"+fresh.vendedor_id);
-              _logEstadoPedidoV(a.pedido.id, "transferido",
-                "Transferencia automática al cobrar (FIFO modal) — de "+_nA+" a "+VENDEDOR_NOMBRE);
-              // Si venía originalmente de Marcela → preservar trazabilidad
-              if(fresh.transferida_por_id === 3){
-                patch.transferida_por_id = 3;
-              }
-            } else if(!fresh.vendedor_id){
-              patch.vendedor_id = VENDEDOR_ID;
-              _logEstadoPedidoV(a.pedido.id, "asignado",
-                "Auto-asignado al cobrar (FIFO modal) por "+VENDEDOR_NOMBRE);
-            }
-            // Comisión Marcela si aplica
-            if(fresh.transferida_por_id === 3 && fresh.nro_orden){
-              var itemsCom = [];
-              try{ itemsCom = typeof fresh.items==='string' ? JSON.parse(fresh.items) : (fresh.items||[]); }catch(e){}
-              _crearComisionMarcelaSiAplica({
-                transferida_por_id: 3,
-                nro_orden: fresh.nro_orden,
-                items: itemsCom
-              });
-            }
-          } else if(fresh.estado !== "cobrado_parcial"){
-            // si todavía no estaba marcado como parcial, marcarlo
-            patch.estado = "cobrado_parcial";
-          }
-          return apiPost("cc_pagos_aplicaciones", { pago_id: pago.id, pedido_id: a.pedido.id, monto_aplicado: aplicaReal, cubrio_pedido_completo: quedaCompleto })
-            .then(function(){ return apiPatch("pedidos_catalogo", patch, "id=eq."+a.pedido.id); })
-            .then(function(){ return _ccAplicarPagoACuotasPedido(a.pedido.id, aplicaReal); });
-        });
-      });
-    });
-
-    // Paso 3: para cada pedido completado → crear ventas + confirmar stock (solo si NO existen aún).
-    // FIX 2026-05-29 (revisado): ESPEJO EXACTO del Paso 3 del admin (_admFIFOConfirmarPago) por REGLA ORO.
-    // Incluye la GUARDA anti-doble-descuento: si el pedido YA tiene ventas (creadas por la consolidación
-    // de cuotas _ccVerificarYConsolidarPedidoCC, o por un cobro parcial previo), NO se vuelve a tocar stock.
-    // - Pedido CC CON cuotas: la consolidación ya creó ventas+stock → esta guarda lo detecta y skipea (evita doble).
-    // - Pedido CC SIN cuotas: la consolidación no corre → acá se crean las ventas y se confirma el stock.
-    chain = chain.then(function(){
-      var stockChain = Promise.resolve();
-      pedidosCobrados.forEach(function(p){
-        var nroOrden = p.nro_orden || ("WEB-"+p.id);
-        stockChain = stockChain.then(function(){
-          // ── PROTECCIÓN CONTRA DOBLE DESCUENTO ──
-          return apiGet("ventas","select=id&nro_orden=eq."+encodeURIComponent(nroOrden)+"&limit=1");
-        }).then(function(ventasExistentes){
-          // 2026-09-23/25: _pedSaldarItems vende solo lo que falta (items_cobrados); si el pedido ya tenía
-          // ventas de un flujo viejo sin detalle por ítem, no duplica. Un CC sin cuotas también queda con venta.
-          return _pedSaldarItems(p.id, { forma: forma, origen: 'catalogo', motivo: 'Cobro CC FIFO '+nroOrden });
-        });
-      });
-      return stockChain;
-    });
-
-    // Paso 4: actualizar saldo_cc del cliente con el saldo a favor (si lo hay)
-    // saldo_a_favor > 0 → sumar al saldo_cc del cliente
-    if(saldoFavor > 0.01){
-      // 2026-10-04: suma atómica en la base (antes GET + PATCH, se pisaba con otro pago simultáneo)
-      chain = chain.then(function(){
-        return _ccSumarSaldo(clienteId, saldoFavor);   // el saldo nuevo ya queda en memoria; el modal CC se reabre con datos frescos
-      });
-    }
-
-    return chain;
-  }).then(function(){
-    var lineasF = ['Monto: '+fmt(monto)+' ('+forma+')'];
-    if(aplicaciones.length){
-      // 🐛 FIX 2026-08-08: acá las aplicaciones son {pedido, aplica, cubre} — el toast
-      // leía a.monto/a.cubrio_completo (propiedades de OTRA variante FIFO) y siempre
-      // decía "Aplicado: $0" sin informar pedidos saldados.
-      var totalAplicado = aplicaciones.reduce(function(s,a){return s+(a.aplica||0);},0);
-      var nSaldados = aplicaciones.filter(function(a){return a.cubre;}).length;
-      lineasF.push('Aplicado a '+aplicaciones.length+' pedido'+(aplicaciones.length!==1?'s':'')+' (FIFO): '+fmt(totalAplicado));
-      if(nSaldados>0) lineasF.push('✅ '+nSaldados+' pedido'+(nSaldados!==1?'s':'')+' saldado'+(nSaldados!==1?'s':''));
-    }
-    if(window._vcFIFOSaldoFavor > 0.01){
-      lineasF.push('💰 Saldo a favor: '+fmt(window._vcFIFOSaldoFavor));
-    }
-    toastInfo({titulo:'🔄 Pago FIFO registrado', lineas:lineasF}, "tok");
-    // Log persistente FIFO
-    _logAct('pago_fifo', {
-      cliente_id: clienteId,
-      monto: monto, forma_pago: forma, fecha: fecha, nota: nota,
-      saldo_favor: window._vcFIFOSaldoFavor || 0,
-      cant_aplicaciones: aplicaciones.length,
-      aplicaciones: aplicaciones.map(function(a){return {pedido_id:a.pedido&&a.pedido.id, nro_orden:a.pedido&&a.pedido.nro_orden, monto:a.aplica, cubrio_completo:a.cubre};})
-    });
-    // Si veníamos desde el modal "Registrar pago" de la ficha, cerrarlo
-    var mo = document.getElementById("_moVcPagoFIFO");
-    if(mo) mo.remove();
-    // Si veníamos desde el modal CC (botón CC de la lista), cerrarlo y reabrirlo refrescado
-    var moCC = document.getElementById("_moVcCC");
-    if(moCC){
-      var nombrePrev = "";
-      var titEl = moCC.querySelector(".mtt");
-      if(titEl){
-        var txt = titEl.textContent || "";
-        // El título es "💳 CC — NOMBRE", extraer el nombre
-        var idx = txt.indexOf("—");
-        if(idx >= 0) nombrePrev = txt.substring(idx+1).trim();
-      }
-      moCC.remove();
-      // Reabrir modal CC con datos frescos
-      setTimeout(function(){
-        if(typeof vcVerCC === "function") vcVerCC(clienteId, nombrePrev);
-      }, 50);
-    }
-    // Refrescar vistas
-    if(typeof loadClientesVendedor === "function") loadClientesVendedor();
-    if(typeof _vcRecargarFichaSiAbierta === "function") _vcRecargarFichaSiAbierta(clienteId);
-  }).catch(function(e){
-    console.error("[belle] _vcFIFOConfirmarPago error:",e);
-    toast("Error al registrar el pago. Revisá la consola.","terr");
-    if(btn){ btn.disabled = false; btn.textContent = "Confirmar pago"; }
-  });
-}
 
 // Helper de escape básico para nombres en HTML
 function _vcEsc(s){
