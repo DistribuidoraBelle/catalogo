@@ -3665,7 +3665,7 @@ function _acIr(sec){
   _acState.sec=sec; if(sec!=="timeline"){} _acRender(); document.getElementById("academiaOverlay").scrollTop=0; }
 // ── Academia nueva (2026-12-12): "El museo y escuela del perfume". Vive en academia/ (academia.js + academia.css +
 // datos/*.js). Se baja la primera vez que se abre; si no carga, queda la Academia anterior (_acRender, acá arriba).
-var _AC2_V="26121301", _ac2Estado=0;   // 0 sin pedir · 1 bajando · 2 lista · 3 falló
+var _AC2_V="26121302", _ac2Estado=0;   // 0 sin pedir · 1 bajando · 2 lista · 3 falló
 function _ac2Cargar(cb){
   if(_ac2Estado===2 || _ac2Estado===3){ cb(); return; }
   if(_ac2Estado===1){ (window._ac2Cola=window._ac2Cola||[]).push(cb); return; }

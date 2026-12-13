@@ -953,9 +953,11 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   contradicciones dentro de una sala, una pregunta con dos respuestas defendibles, una pista de "adiviná la nota" que servía para
   dos opciones y detalles de redacción. Lo de frotar las muñecas quedó como "puede hacer que…" en los tres lugares. **Sala
   "originales": la pieza del código de lote ya no dice que el código del frasco y el de la caja coinciden** (en perfumes árabes no
-  siempre pasa y un cliente lo podía usar como prueba contra un producto). Quedan en esa sala dos piezas que describen señales
-  del envase ("Celofán, caja, tapa y atomizador") y la categoría "inspirados": están matizadas y no hablan de Belle; se le avisó a
-  Ger para que decida si las deja. Versión `_AC2_V="26121301"`.
+  siempre pasa y un cliente lo podía usar como prueba contra un producto). **La pieza con la lista de señales del envase ("Celofán, caja,
+  tapa y atomizador") se SACÓ por pedido de Ger** (2026-12-13: "varía mucho según perfume; capaz usan un sistema de validez para un
+  perfume que tiene otro y piensan que es falso cuando no lo es, simplemente se verifica de otra forma"). En su lugar va "Cada marca
+  hace su envase a su manera" (no existe una lista única; no juzgar un frasco con las señales de otra marca). **Regla: en ningún
+  texto para clientes dar listas o trucos para "detectar" si un perfume es original.** Versión `_AC2_V="26121302"`.
 - **Seguridad "al máximo" (2026-12-12, pedido de Ger). BASE: APLICADA el 2026-12-11** (`docs/sql/2026-12-12-seguridad-endurecer.sql`),
   después de probarla en seco como anónimo, cliente, vendedor y admin (el cliente no puede cambiarse precio / crédito / bloqueo ni
   insertar un pedido directo; un pedido "trucho" queda pendiente, sin cobrar y con el envío sumado por la base; negativo y cuenta
