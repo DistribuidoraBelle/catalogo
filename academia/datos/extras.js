@@ -340,7 +340,6 @@ window.AC2_GLOS = [
   { t: "Bakhoor", d: "Astillas de madera o pastillas embebidas en aceites perfumados, que se queman sobre carbón. En el mundo árabe se usa para perfumar la casa, la ropa y el pelo." },
   { t: "Balsámico", d: "Matiz dulce, cálido y envolvente, propio de resinas y bálsamos como el benjuí o el bálsamo del Perú." },
   { t: "Base", d: "Mezcla ya armada de varias materias que el perfumista usa como si fuera un solo ingrediente. No hay que confundirla con las notas de fondo." },
-  { t: "Batch code", d: "Código impreso o grabado en la caja y en el frasco que identifica la partida de fabricación. Sirve para saber cuándo se produjo ese frasco." },
   { t: "Benjuí", d: "Resina de un árbol del sudeste asiático. Huele dulce, avainillada y algo a caramelo; redondea y fija los fondos cálidos." },
   { t: "Bergamota", d: "Cítrico cultivado sobre todo en Calabria, Italia. Su cáscara da una nota fresca, entre limón y flor, presente en la salida de muchísimos perfumes." },
   { t: "Body mist", d: "Bruma corporal muy liviana, con poca concentración de perfume. Se usa en cantidad, refresca y dura poco." },
