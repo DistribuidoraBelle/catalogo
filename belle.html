@@ -6954,7 +6954,7 @@ function initApp(){
   initMobMenu();
   loadConfig();loadProds();loadBanner();
   try{ _mlCargar(); }catch(e){}
-  if(curRole==="admin"){loadDashRendicion();loadSaldoAcumulado();loadDashMetrics();}   // 2026-12-10: loadPedidos ya no va al entrar (1,6 MB): la pantalla Pedidos los pide al abrirla
+  if(curRole==="admin"){loadDashRendicion();loadSaldoAcumulado();}   // 2026-12-10: loadPedidos ya no va al entrar (1,6 MB): la pantalla Pedidos los pide al abrirla
   if(curRole==="vendedor"){document.querySelectorAll(".admin-only").forEach(function(el){el.style.display="none";});}
   if(curRole==="deposito"){
     // Hide ALL sidebar items and pages first
@@ -7362,7 +7362,9 @@ function loadProds(stState){
       _cargarAcordesPaleta(prods).catch(function(e){console.warn('[acordes] paleta:', e);});
     }
     // 📄 Cargar estado de fichas para pintar el icono de ficha en cada fila (no bloqueante)
-    if(typeof _cargarFichaScores === 'function'){ _cargarFichaScores(); }
+    //    2026-12-13: son ~700 fichas con todo su texto; se piden recién cuando se ve la tabla de Stock (o si ya se habían cargado)
+    if(typeof _cargarFichaScores === 'function'){ var _pgSt=document.getElementById('page-stock');
+      if(window._fichaScoreLoaded || (_pgSt && _pgSt.style.display==='block')) _cargarFichaScores(); else window._fichaScorePend=true; }
     if(stState){
       // Restore filters and scroll position after save
       _restoreStockState(stState);
@@ -7555,8 +7557,8 @@ function loadDashboard(){
     apiGet("pedidos_proveedor","select=id,nro_pedido,proveedor,estado,total_usd,nro_guia,fecha_estimada&estado=eq.pendiente&order=fecha_estimada.asc.nullslast"),
     // [9] Todas las ventas (saldo historico) — solo confirmada, igual que panel vendedor
     apiGetAll("ventas","select=vendedor_id,total,estado&estado=eq.confirmada&limit=10000"),
-    // [10] Ventas HOY propias
-    apiGet("ventas","select=id,estado,created_at,origen&created_at=gte."+hoy+"T00:00:00"),
+    // [10] Ventas HOY propias: solo llenaba casilleros ocultos (dProp*); ya no se pide (2026-12-13)
+    Promise.resolve([]),
     // [11] Cobros CC por vendedor no contados (período actual) — suman al saldo encima
     _loadCobrosCCVend(),
   ]).then(function(res){
@@ -15850,8 +15852,9 @@ function _mlIndexar(lista){
 }
 function _mlCargar(){
   try{
+    // 2026-12-13: usa la lista que ya trae _repProdsCosto para los costos (todos los productos, con ml): al entrar se pide una sola vez
     var fn=(typeof apiGetAll==='function')?apiGetAll:apiGet;
-    return fn("productos","select=id,nombre,ml&limit=5000").then(function(d){ _mlIndexar(d); return d; }).catch(function(){});
+    return ((typeof _repProdsCosto==='function') ? _repProdsCosto() : fn("productos","select=id,nombre,ml&limit=5000")).then(function(d){ _mlIndexar(d); return d; }).catch(function(){});
   }catch(e){ return Promise.resolve(); }
 }
 function _mlDe(id){
@@ -22784,133 +22787,8 @@ function eliminarPestana(id){
 }
 
 
-// -- DASHBOARD TREND CHART ---------------------------------------------
-function loadDashMetrics(){
-  // Sales by week for last 8 weeks
-  var since=new Date();since.setDate(since.getDate()-56);
-  var sinceStr=since.toISOString().slice(0,10);
-  Promise.all([
-    apiGetAll("ventas","select=total,created_at,producto_nombre&estado=eq.confirmada&created_at=gte."+sinceStr+"&order=created_at&limit=10000"),
-    apiGet("ventas","select=total,cantidad,producto_nombre&estado=eq.confirmada&order=total.desc&limit=50")
-  ]).then(function(res){
-    var ventas=Array.isArray(res[0])?res[0]:[];
-    var todas=Array.isArray(res[1])?res[1]:[];
-    renderVentasTrend(ventas);
-    renderTopProds(todas);
-  }).catch(function(e){console.error("[belle] error silencioso:",e);});
 
-  // Proveedor stats for dashboard
-  apiGet("pedidos_proveedor","select=estado,total_usd&order=created_at.desc&limit=200").then(function(peds){
-    if(!Array.isArray(peds))return;
-    var enCamino=peds.filter(function(p){return p.estado==="pendiente";});
-    var totalEnViaje=enCamino.reduce(function(s,p){return s+parseFloat(p.total_usd||0);},0);
-    var controlados=peds.filter(function(p){return p.estado==="controlado";}).length;
-    var recibidos=peds.filter(function(p){return p.estado==="recibido"||p.estado==="parcial";});
-    var totalComprado=recibidos.reduce(function(s,p){return s+parseFloat(p.total_usd||0);},0);
-    var dEl=document.getElementById("dashProvStats");
-    if(dEl)dEl.innerHTML=
-      "<div style='font-size:.62rem;color:var(--tx3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.4rem'>Proveedores</div>"+
-      "<div style='display:flex;gap:.6rem;flex-wrap:wrap;font-size:.78rem'>"+
-        "<span>&#128666; <b style='color:var(--yel)'>"+enCamino.length+"</b> en camino "+
-          "<span style='color:var(--tx3);font-size:.7rem'>(u$d "+totalEnViaje.toFixed(0)+")</span></span>"+
-        (controlados?"<span>&#10004; <b style='color:var(--acc)'>"+controlados+"</b> controlados</span>":"")+
-        "<span>&#128230; <b style='color:var(--green)'>"+recibidos.length+"</b> recibidos "+
-          "<span style='color:var(--tx3);font-size:.7rem'>(u$d "+totalComprado.toFixed(0)+" invertido)</span></span>"+
-      "</div>";
-  });
-}
 
-function renderVentasTrend(ventas){
-  var canvas=document.getElementById("ventasTrendChart");
-  var emptyEl=document.getElementById("ventasTrendEmpty");
-  if(!canvas)return;
-  if(!ventas.length){
-    canvas.style.display="none";
-    if(emptyEl)emptyEl.style.display="block";
-    return;
-  }
-  // Group by week
-  var weeks={};
-  ventas.forEach(function(v){
-    var d=new Date(v.created_at);
-    // Get monday of that week
-    var day=d.getDay();var diff=d.getDate()-day+(day===0?-6:1);
-    var mon=new Date(d.setDate(diff));
-    var key=mon.toISOString().slice(0,10);
-    weeks[key]=(weeks[key]||0)+(v.total||0);
-  });
-  var keys=Object.keys(weeks).sort().slice(-8);
-  var vals=keys.map(function(k){return weeks[k];});
-  var maxV=Math.max.apply(null,vals)||1;
-  var labels=keys.map(function(k){var d=new Date(k);return(d.getDate())+"/"+(d.getMonth()+1);});
-  // Draw bar chart with canvas
-  var ctx=canvas.getContext("2d");
-  var W=canvas.offsetWidth||canvas.parentElement.offsetWidth||300;
-  var H=160;
-  canvas.width=W;canvas.height=H;
-  var pad=30,barW=Math.floor((W-pad*2)/keys.length*0.6);
-  var gap=Math.floor((W-pad*2)/keys.length);
-  ctx.clearRect(0,0,W,H);
-  // Grid lines
-  ctx.strokeStyle="rgba(255,255,255,0.06)";ctx.lineWidth=1;
-  for(var gi=0;gi<=4;gi++){
-    var gy=H-pad-(gi/4)*(H-pad*1.2);
-    ctx.beginPath();ctx.moveTo(pad,gy);ctx.lineTo(W-10,gy);ctx.stroke();
-    ctx.fillStyle="rgba(255,255,255,0.3)";ctx.font="9px sans-serif";
-    ctx.fillText("$"+Math.round(maxV*gi/4/1000)+"k",2,gy+3);
-  }
-  // Bars
-  vals.forEach(function(v,i){
-    var x=pad+i*gap+(gap-barW)/2;
-    var barH=(v/maxV)*(H-pad*1.2);
-    var y=H-pad-barH;
-    // Gradient bar
-    var grad=ctx.createLinearGradient(0,y,0,H-pad);
-    grad.addColorStop(0,"#e8b86d");grad.addColorStop(1,"rgba(232,184,109,0.3)");
-    ctx.fillStyle=grad;
-    ctx.beginPath();
-    var r=3;
-    ctx.moveTo(x+r,y);ctx.lineTo(x+barW-r,y);
-    ctx.quadraticCurveTo(x+barW,y,x+barW,y+r);
-    ctx.lineTo(x+barW,H-pad);ctx.lineTo(x,H-pad);ctx.lineTo(x,y+r);
-    ctx.quadraticCurveTo(x,y,x+r,y);
-    ctx.closePath();ctx.fill();
-    // Label
-    ctx.fillStyle="rgba(255,255,255,0.5)";ctx.font="9px sans-serif";ctx.textAlign="center";
-    ctx.fillText(labels[i],x+barW/2,H-pad+12);
-    // Value on top
-    if(v>0){ctx.fillStyle="rgba(232,184,109,0.9)";ctx.font="8px sans-serif";ctx.fillText("$"+Math.round(v/1000)+"k",x+barW/2,y-3);}
-  });
-  ctx.textAlign="left";
-}
-
-function renderTopProds(ventas){
-  var box=document.getElementById("topProdsBox");if(!box)return;
-  // Aggregate by product name
-  var map={};
-  ventas.forEach(function(v){
-    var k=v.producto_nombre||"?";
-    if(!map[k])map[k]={nombre:k,total:0,unidades:0};
-    map[k].total+=v.total||0;
-    map[k].unidades+=v.cantidad||1;
-  });
-  var sorted=Object.values(map).sort(function(a,b){return b.total-a.total;}).slice(0,5);
-  if(!sorted.length){box.innerHTML="<div class='empty'>Sin ventas todavia</div>";return;}
-  var maxT=sorted[0].total||1;
-  box.innerHTML=sorted.map(function(p,i){
-    var pct=Math.round(p.total/maxT*100);
-    var medalColors=["#f0b429","#9aa0b8","#c8a878","#6dcca0","#6dcca0"];
-    return"<div style='margin-bottom:.7rem'>"+
-      "<div style='display:flex;justify-content:space-between;font-size:.75rem;margin-bottom:.2rem'>"+
-        "<span style='color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%'><span style='color:"+medalColors[i]+";font-weight:700;margin-right:.3rem'>"+(i+1)+".</span>"+_nomMl(p.nombre).split(" - ").pop().slice(0,36)+"</span>"+
-        "<span style='color:var(--acc);font-weight:600'>"+fmt(p.total)+"</span>"+
-      "</div>"+
-      "<div style='height:4px;background:var(--sur3);border-radius:2px'>"+
-        "<div style='height:4px;background:"+medalColors[i]+";border-radius:2px;width:"+pct+"%'></div>"+
-      "</div>"+
-    "</div>";
-  }).join("");
-}
 
 // -- CLIENTES ----------------------------------------------------------
 // ═══════════════════════════════════════════════════════════════
@@ -32686,8 +32564,9 @@ function navTo(pg,el){
   // se quedaba diciendo "Dashboard" en todas las pantallas.
   var ti=document.getElementById("pgTitle");if(ti)ti.textContent=PAGE_TITLES[pg]||pg;
   if(pg==="compras-ia"){if(!drafts.length)draftInit();else draftRenderTabs();if(typeof bcLoadManualMatches==='function')bcLoadManualMatches();if(typeof bcLoadCrossReject==='function')bcLoadCrossReject();bcRenderProvsList();if(typeof bcWarmMatchCache==='function')bcWarmMatchCache();if(typeof _bcRepoRestaurar==='function')setTimeout(_bcRepoRestaurar,700);}else{listaShowFloating(false);}
-  if(pg==="dashboard"){loadDashMetrics();loadDashRendicion();}
+  if(pg==="dashboard"){loadDashRendicion();}
   if(pg==="stock"){
+    if(window._fichaScorePend && typeof _cargarFichaScores==='function'){ window._fichaScorePend=false; _cargarFichaScores(); }
     if(!prods||!prods.length){
       loadProds();
     } else {
@@ -46257,7 +46136,7 @@ function _dashV2Load(){
     Promise.resolve([]),   // gastos: vienen con el resumen de Reportes
     apiGet('movimientos_stock','select=producto_id,tipo,cantidad,stock_despues,created_at&created_at=gte.'+_v2Fecha(hoy,-8)+'T03:00:00&limit=5000').catch(function(){return [];}),
     // 2026-10-10: los combos se costean por sus componentes (antes entraban a costo cero)
-    apiGet('combos','select=id,combo_items(producto_id,cantidad,es_decan)&limit=1000').catch(function(){return [];}),
+    apiGet('combos','select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000').catch(function(){return [];}),   // igual a la de _repResumenRangos: sale una sola
     // los números de cabecera (hoy, semana, mes y sus comparaciones) salen EXACTAMENTE del cálculo de Reportes por período
     pRR ? pRR.then(function(o){ var c={}; if(o) for(var k in o){ if(k!=='r62') c[k]=o[k]; } return c; }) : _dashV2RepPeriodos().catch(function(){return {};})
   ]).then(function(r){
