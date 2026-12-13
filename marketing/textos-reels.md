@@ -979,3 +979,22 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #perfumes #perfume #fragrance #jeanpaulgaultier #perfumesargentina
 ```
+
+## 47. Serie Rayhaan en plastilina · Parte 1 · La primera fila (Wolf, Aquatica, Kiss)
+```
+La estantería de Belle 🧸 Rayhaan en plastilina · Parte 1
+
+Abrimos las primeras tres cajitas 👇
+
+🐺 Wolf · Cardamomo, toffee y maderas ambaradas. Dulce, cálido y bien nocturno. Inspirado en The Most Wanted Intense de Azzaro.
+
+🥥 Aquatica · Lima, leche de coco, caña de azúcar y un toque de ron: un trago caribeño en la piel. Inspirado en Virgin Island Water de Creed.
+
+💋 Kiss · Frutilla, coco, leche condensada, caramelo y vainilla. Dulce y seductora. Creación propia de Rayhaan.
+
+¿Con cuál te quedás? Comentalo 👇
+Seguinos para abrir las próximas cajitas de la estantería.
+Los encontrás en 👉 distribuidorabelle.com
+
+#perfumes #perfume #perfumesarabes #rayhaan #perfumesargentina
+```
