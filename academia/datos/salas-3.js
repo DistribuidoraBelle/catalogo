@@ -18,10 +18,10 @@
       dato: "Si a los diez minutos ya no lo sentís, no agregues más: es tu nariz, que se acostumbró." },
     { e: "Error común",
       t: "No frotes las muñecas",
-      x: "Es un gesto automático: atomizar una muñeca y frotarla contra la otra. No hace falta y no ayuda. La fricción calienta la piel y hace que las notas de salida, las más livianas, se evaporen antes: te perdés el arranque del perfume. Hacé esto en cambio: atomizá, dejá que se seque solo unos segundos y, si querés pasarlo a la otra muñeca, apoyala sin frotar." },
+      x: "Es un gesto automático: atomizar una muñeca y frotarla contra la otra. No hace falta y no ayuda. La fricción calienta la piel y puede hacer que las notas de salida, las más livianas, se evaporen antes: te perdés el arranque del perfume. Hacé esto en cambio: atomizá, dejá que se seque solo unos segundos y, si querés pasarlo a la otra muñeca, apoyala sin frotar." },
     { e: "Piel",
       t: "La piel hidratada retiene más",
-      x: "En piel seca el perfume suele durar menos; en piel hidratada se agarra mejor. El truco es simple: antes de perfumarte, pasate una crema sin perfume en las zonas donde vas a atomizar. Si usás una crema perfumada, que sea de un aroma parecido o bien neutro, para que no compita. Una capa finita de vaselina en los puntos de pulso cumple la misma función." },
+      x: "En piel seca el perfume suele durar menos; en piel hidratada se agarra mejor. El truco es simple: antes de perfumarte, pasate una crema sin perfume en las zonas donde vas a atomizar. Si usás una crema perfumada, que sea de un aroma parecido o bien neutro, para que no compita. Hay quien usa una capa finita de vaselina en los puntos de pulso con la misma idea." },
     { e: "Cuándo",
       t: "Después de bañarte, antes de vestirte",
       x: "El mejor momento es al salir de la ducha, ya seco: la piel está limpia, tibia y sin otros olores que se mezclen. Aplicá el perfume antes de vestirte, esperá unos segundos a que se seque y recién después ponete la ropa. Así no manchás las prendas ni los accesorios, y el perfume queda entre la piel y la tela, que lo va soltando a lo largo del día." },
@@ -62,7 +62,7 @@
   quiz: [
     { p: "¿Por qué conviene no frotar las muñecas después de atomizar?",
       o: ["Porque mancha la piel", "Porque apura la evaporación de la salida", "Porque cambia el color del perfume", "Porque reseca la piel"],
-      ok: 1, x: "La fricción calienta la piel y las notas de salida, las más livianas, se van antes." },
+      ok: 1, x: "La fricción calienta la piel y las notas de salida, las más livianas, se pueden ir antes." },
     { p: "¿Cuál de estos es el peor lugar para guardar un perfume?",
       o: ["Un cajón del placard", "Su caja original", "Una repisa del baño", "Un estante oscuro"],
       ok: 2, x: "En el baño cada ducha lo calienta y lo humedece. Luz, calor y humedad son sus enemigos." },
@@ -87,7 +87,7 @@
   piezas: [
     { e: "Regla",
       t: "Qué es combinar y por qué funciona",
-      x: "En inglés se le dice layering: superponer capas. Un perfume ya es una mezcla de notas; cuando le sumás otro, reforzás algo que tenía o le agregás lo que le faltaba. Uno muy dulce gana frescura con un cítrico; uno que te resulta chato gana cuerpo con una vainilla. No es un invento nuevo: en Medio Oriente es costumbre de siempre perfumar la ropa con sahumerio, la piel con aceite y terminar con el perfume." },
+      x: "En inglés se le dice layering: superponer capas. Un perfume ya es una mezcla de notas; cuando le sumás otro, reforzás algo que tenía o le agregás lo que le faltaba. Uno muy dulce gana frescura con un cítrico; uno que te resulta chato gana cuerpo con una vainilla. No es un invento nuevo: en Medio Oriente perfumarse en varias capas es una costumbre muy antigua." },
     { e: "Regla",
       t: "Uno manda, el otro acompaña",
       x: "Dos perfumes intensos juntos se pelean y el resultado satura. La combinación que funciona es uno con cuerpo y uno liviano: el intenso pone la base y el liviano lo aclara o lo endulza. Aplicá primero el más pesado y encima el más suave, para que no quede tapado. Otra forma, más fácil de controlar: uno en el cuello y el otro en las muñecas, y que se mezclen en el aire." },
@@ -98,10 +98,10 @@
     { e: "Regla",
       t: "Primero en papel, después en piel",
       x: "Antes de salir a la calle con una mezcla, probala. Atomizá cada perfume en una tira de papel, juntalas y abanicalas frente a la nariz: en segundos sabés si van o no. Si te gusta, pasala a la piel con una sola atomización de cada uno y esperá veinte minutos, porque la salida engaña. Anotá las que funcionan: una buena combinación es una receta que vas a querer repetir.",
-      dato: "Empezá siempre con una atomización de cada uno: la suma se siente más que cada perfume por separado." },
+      dato: "Dos perfumes juntos se sienten más que cada uno por separado: por eso conviene arrancar con poco." },
     { e: "Receta",
       t: "Vainilla + cítrico",
-      x: "Qué logra: un dulce luminoso, tipo postre de limón. El cítrico le saca pesadez a la vainilla, y la vainilla le da al cítrico, que solo dura poco, un lugar donde apoyarse. Cómo: dos atomizaciones del avainillado en el pecho y el cuello, y una o dos del cítrico encima. Para quién: quien ama lo dulce pero lo siente demasiado para el día o para el calor.",
+      x: "Qué logra: un dulce luminoso, tipo postre de limón. El cítrico le saca pesadez a la vainilla, y la vainilla le da al cítrico, que por sí solo dura poco, un lugar donde apoyarse. Cómo: dos atomizaciones del avainillado en el pecho y el cuello, y una o dos del cítrico encima. Para quién: quien ama lo dulce pero lo siente demasiado para el día o para el calor.",
       notas: ["vainilla", "limón", "bergamota", "naranja"] },
     { e: "Receta",
       t: "Oud + rosa",
@@ -109,7 +109,7 @@
       notas: ["oud", "rosa"] },
     { e: "Receta",
       t: "Almizcle blanco, la base para todo",
-      x: "Qué logra: el almizcle blanco huele a limpio, a piel y a ropa recién lavada. Es suave y casi no compite con nada, así que funciona como una base que redondea lo que le pongas arriba y, en muchos casos, lo ayuda a sentirse por más tiempo. Cómo: primero el almizcle, generoso; encima, tu perfume de siempre. Para quién: todos. Es la mejor receta para empezar.",
+      x: "Qué logra: el almizcle blanco huele a limpio, a piel y a ropa recién lavada. Es suave y casi no compite con nada, así que funciona como una base que redondea lo que le pongas arriba y, en muchos casos, lo ayuda a sentirse por más tiempo. Cómo: es la excepción al orden de siempre, porque hace de base: primero el almizcle, generoso; encima, tu perfume de siempre. Para quién: todos. Es la mejor receta para empezar.",
       notas: ["almizcle"] },
     { e: "Receta",
       t: "Amaderado + dulce",
@@ -117,7 +117,7 @@
       notas: ["sándalo", "cedro", "vainilla", "caramelo", "haba tonka"] },
     { e: "Receta",
       t: "Floral + frutal",
-      x: "Qué logra: alegría. La fruta le da jugo y juventud a un floral que solo puede sentirse clásico, y la flor le da elegancia a un frutal que solo puede sentirse simple. Jazmín o rosa con durazno, pera o frutos rojos. Cómo: una y una, en el cuello y las muñecas. Para quién: para el día, la primavera y quien quiere algo femenino sin que sea pesado.",
+      x: "Qué logra: alegría. La fruta le da jugo y juventud a un floral que por sí solo puede sentirse clásico, y la flor le da elegancia a un frutal que por sí solo puede sentirse simple. Jazmín o rosa con durazno, pera o frutos rojos. Cómo: una y una, en el cuello y las muñecas. Para quién: para el día, la primavera y quien quiere algo femenino sin que sea pesado.",
       notas: ["jazmín", "rosa", "durazno", "pera", "frutos rojos"] },
     { e: "Receta",
       t: "Café o cacao + vainilla",
@@ -210,7 +210,7 @@
       x: "No hace falta una colección. Con tres ya estás cubierto: uno fresco para el calor y el día; uno versátil y seguro para el trabajo y el uso diario; uno cálido e intenso para la noche y el invierno. El cuarto es el gusto: algo distinto que te represente, un oud, un cuero, un dulce bien marcado. Antes de sumar uno nuevo, preguntate qué lugar vacío viene a llenar." },
     { e: "Sin reglas",
       t: "Edad, estilo y perfumes sin género",
-      x: "No hay perfumes para jóvenes ni para grandes: hay perfumes que van con tu forma de ser. Tampoco las notas tienen género. Que la rosa sea 'de mujer' y la madera 'de hombre' es costumbre y publicidad: en Medio Oriente los hombres usan rosa y oud desde siempre, y cada vez más perfumes se presentan directamente sin género. La única prueba que vale es si te gusta cómo te queda.",
+      x: "No hay perfumes para jóvenes ni para grandes: hay perfumes que van con tu forma de ser. Tampoco las notas tienen género. Que la rosa sea 'de mujer' y la madera 'de hombre' es costumbre y publicidad: en Medio Oriente los hombres usan rosa y oud desde hace siglos, y cada vez más perfumes se presentan directamente sin género. La única prueba que vale es si te gusta cómo te queda.",
       notas: ["rosa", "oud"] }
   ],
   oler: { txt: "Compará un perfume fresco con uno cálido y pensá en qué momento del día usarías cada uno.",
@@ -224,7 +224,7 @@
       "Fijate qué grupo te quedó vacío o con uno solo: ese es el tipo de perfume que te conviene buscar la próxima vez."
     ],
     tip: "Hacé lo mismo con un cliente por WhatsApp: preguntale qué tiene y contale qué le falta." },
-  sabias: "El calor hace que un perfume se evapore más rápido: se siente más fuerte al principio y dura menos. Por eso el mismo frasco parece otro en enero que en julio.",
+  sabias: "El calor hace que un perfume se evapore más rápido: se siente más fuerte al principio y dura menos. Por eso el mismo frasco parece uno en enero y otro en julio.",
   quiz: [
     { p: "¿Por qué un perfume se siente más fuerte con calor?",
       o: ["Porque se evapora más rápido", "Porque la piel lo absorbe más", "Porque el frasco se dilata", "Porque cambia la fórmula"],
@@ -243,7 +243,7 @@
       ok: 2, x: "Con esos tres cubrís el calor, el uso diario y la noche o el invierno." },
     { p: "Según la sala, ¿las notas tienen género?",
       o: ["Sí, la rosa es solo femenina", "No: es costumbre y publicidad", "Sí, las maderas son masculinas", "Depende del color del frasco"],
-      ok: 1, x: "En Medio Oriente los hombres usan rosa y oud desde siempre. Lo que vale es si te gusta cómo te queda." }
+      ok: 1, x: "En Medio Oriente los hombres usan rosa y oud desde hace siglos. Lo que vale es si te gusta cómo te queda." }
   ]
 };
 
@@ -422,7 +422,7 @@
       notas: ["vainilla", "caramelo", "chocolate"] },
     { e: "Palabras",
       t: "Para lo cálido",
-      x: "Cálido, abrigado, envolvente, acogedor, especiado, ambarado, profundo, reconfortante. Imágenes: una manta, una chimenea encendida, un abrazo, una bufanda de lana, una tarde de invierno adentro de casa. Va con el ámbar, las maderas, las resinas, la canela, el cardamomo y la haba tonka. Ejemplo: 'es cálido y especiado, como entrar a una casa donde están cocinando algo con canela'. Cálido no siempre es dulce: aclaralo.",
+      x: "Cálido, abrigado, envolvente, acogedor, especiado, ambarado, profundo, reconfortante. Imágenes: una manta, una chimenea encendida, un abrazo, una bufanda de lana, una tarde de invierno adentro de casa. Va con el ámbar, las maderas, las resinas, la canela, el cardamomo y el haba tonka. Ejemplo: 'es cálido y especiado, como entrar a una casa donde están cocinando algo con canela'. Cálido no siempre es dulce: aclaralo.",
       notas: ["ámbar", "canela", "cardamomo", "haba tonka"] },
     { e: "Palabras",
       t: "Para lo elegante",

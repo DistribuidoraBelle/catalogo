@@ -321,10 +321,10 @@ window.AC2_GLOS = [
   { t: "Ahumado", d: "Matiz que recuerda al humo, la leña o el cuero curtido. Lo dan materias como el abedul, el guayaco o ciertos inciensos." },
   { t: "Alambique", d: "Aparato para destilar: calienta la planta con agua o vapor y después enfría ese vapor para separar el aceite esencial." },
   { t: "Alcohol", d: "El solvente de casi todos los perfumes en spray. Diluye el concentrado, lo ayuda a difundirse y se evapora en segundos." },
-  { t: "Aldehídos", d: "Familia de moléculas de laboratorio. Las más famosas dan un efecto chispeante, jabonoso y limpio, típico de los grandes florales clásicos del siglo XX." },
+  { t: "Aldehídos", d: "Familia de moléculas; las que usa la perfumería se fabrican en laboratorio. Las más famosas dan un efecto chispeante, jabonoso y limpio, típico de los grandes florales clásicos del siglo XX." },
   { t: "Almizcle", d: "Nota cálida y sensual, parecida al olor de la piel. Antes salía de una glándula del ciervo almizclero; hoy se usa en versiones sintéticas." },
   { t: "Almizcle blanco", d: "Grupo de almizcles sintéticos de olor limpio, suave y algodonoso, como ropa recién lavada. Está en el fondo de muchísimos perfumes actuales." },
-  { t: "Amaderado", d: "Familia donde mandan las maderas: cedro, sándalo, vetiver, pachulí. Da perfumes secos, cálidos o cremosos según la madera." },
+  { t: "Amaderado", d: "Familia donde mandan las maderas y las notas que se les parecen: cedro, sándalo, vetiver, pachulí. Da perfumes secos, cálidos o cremosos según la madera." },
   { t: "Ámbar", d: "Acorde cálido, dulce y resinoso que se arma sobre todo con ládano, benjuí y vainilla. No viene de la piedra de ámbar ni es lo mismo que el ámbar gris." },
   { t: "Ámbar gris", d: "Sustancia que se forma en el intestino del cachalote y se cura flotando en el mar. Huele salino, dulce y animal; hoy casi siempre se reemplaza por moléculas." },
   { t: "Ambreta", d: "Semilla de una planta de la familia del hibisco. Da uno de los pocos almizcles de origen vegetal, suave y delicado." },
@@ -362,7 +362,7 @@ window.AC2_GLOS = [
   { t: "Concentración", d: "Cuánta materia aromática lleva un perfume respecto del alcohol. De menor a mayor: eau de cologne, eau de toilette, eau de parfum y extrait." },
   { t: "Concreto", d: "Pasta cerosa y perfumada que queda al extraer flores o plantas con un solvente. Lavándola con alcohol se obtiene el absoluto." },
   { t: "Cuero", d: "Acorde seco, ahumado y animal que recuerda a una campera o a una montura. No sale del cuero: se arma con abedul, resinas y moléculas." },
-  { t: "Cumarina", d: "Molécula con olor a heno recién cortado y almendra, presente en el haba tonka. Fue una de las primeras que se fabricó en laboratorio, en el siglo XIX." },
+  { t: "Cumarina", d: "Molécula con olor a heno recién cortado y almendra, presente en el haba tonka. Fue una de las primeras que se fabricaron en laboratorio, en el siglo XIX." },
 
   { t: "Decant", d: "Porción de perfume que se trasvasa del frasco original a uno más chico. Sirve para probar un perfume varios días antes de decidirse por el frasco entero." },
   { t: "Dehn al oud", d: "Aceite puro de oud, destilado de la madera resinosa. Es una de las materias más valoradas de la perfumería árabe y se usa de a una gota." },
@@ -465,7 +465,7 @@ window.AC2_GLOS = [
   { t: "Ozónico", d: "Matiz que recuerda al aire después de una tormenta o a la ropa tendida al viento. Se logra con moléculas de laboratorio." },
 
   { t: "Pachulí", d: "Hoja de un arbusto de Asia tropical que se seca antes de destilar. Huele terroso, húmedo y oscuro, con algo de cacao." },
-  { t: "Parfum", d: "En la etiqueta indica la concentración más alta, lo mismo que extrait. En el habla diaria, 'perfume' se usa para cualquier fragancia." },
+  { t: "Parfum", d: "En la etiqueta suele indicar la concentración más alta, como el extrait, aunque cada marca lo usa a su manera. En el habla diaria, 'perfume' se usa para cualquier fragancia." },
   { t: "Perfume en aceite", d: "Perfume cuyo vehículo es un aceite en lugar de alcohol. No hace nube: queda cerca de la piel y suele durar bastante." },
   { t: "Perfume sólido", d: "Perfume en una base de cera o manteca, que se aplica con el dedo. Es discreto y práctico para llevar." },
   { t: "Perfumista", d: "Profesional que crea la fórmula de un perfume. Trabaja combinando materias en proporciones exactas hasta lograr el olor que busca." },
@@ -516,7 +516,7 @@ window.AC2_GLOS = [
 /* ───────────── ¿Verdadero o falso? · 24 afirmaciones (12 y 12) ───────────── */
 window.AC2_MITOS = [
   { m: "Frotarse las muñecas después de perfumarse hace que dure más.", v: false,
-    x: "El roce calienta la piel y hace que las notas de salida se evaporen antes. Mejor rociar y dejar que seque solo." },
+    x: "El roce calienta la piel y puede hacer que las notas de salida se evaporen antes. Mejor rociar y dejar que seque solo." },
   { m: "La piel hidratada retiene mejor el perfume.", v: true,
     x: "En piel seca el perfume se evapora más rápido. Una crema sin olor antes de aplicarlo le da dónde agarrarse." },
   { m: "Oler granos de café limpia la nariz entre un perfume y otro.", v: false,
@@ -536,7 +536,7 @@ window.AC2_MITOS = [
   { m: "Si dejé de sentir mi perfume, es porque ya se fue.", v: false,
     x: "Muchas veces es fatiga olfativa: la nariz se acostumbra y deja de avisarte. Antes de volver a rociarte, preguntale a alguien si lo sigue sintiendo." },
   { m: "La ropa suele retener el perfume más tiempo que la piel.", v: true,
-    x: "La tela no tiene el calor ni la grasitud de la piel, así que el perfume se evapora más despacio. Cuidado con las prendas claras o delicadas: puede manchar." },
+    x: "La tela no tiene el calor de la piel y sus fibras retienen el perfume, así que se evapora más despacio. Cuidado con las prendas claras o delicadas: puede manchar." },
   { m: "La vainilla sale de una orquídea.", v: true,
     x: "Es el fruto, una vaina, de una orquídea trepadora. Recién después de un curado de meses toma su olor característico." },
   { m: "El ámbar gris viene del cachalote.", v: true,
@@ -576,7 +576,7 @@ window.AC2_PREG = [
   { p: "¿Cómo sé si me va a gustar sin olerlo?",
     r: "Seguro del todo no se puede saber, pero podés acercarte mucho. Fijate en la familia y en las notas, y comparalas con las de perfumes que ya te gustan. Si los que usás son dulces y avainillados, uno con esas notas tiene buenas chances. Y si podés, empezá por un tamaño chico." },
   { p: "¿Se vence un perfume?",
-    r: "No tiene una fecha exacta como un alimento. Bien guardado, lejos de la luz y el calor, puede durar años. Te das cuenta de que se pasó si cambió mucho de color o si al principio huele agrio o avinagrado." },
+    r: "No tiene una fecha exacta como un alimento. Bien guardado, lejos de la luz y el calor, puede durar años. Te das cuenta de que se pasó si cambió mucho de color o si al rociarlo huele agrio o avinagrado." },
   { p: "¿Cuántas veces me lo pongo?",
     r: "A la mayoría le alcanza con dos a cuatro rociadas, entre cuello, pecho y muñecas. Si es muy intenso, con una o dos sobra; si es una colonia liviana, podés poner más. Mejor quedarse corto y sumar que saturar a los que tenés cerca." },
   { p: "¿Por qué huele distinto que en la tienda?",
@@ -630,7 +630,7 @@ window.AC2_ADIV = [
     ok: "Neroli", o: ["Petitgrain", "Jazmín", "Bergamota", "Neroli"] },
 
   /* flores */
-  { pista: "La flor más usada de la perfumería. Fresca, algo alimonada y con fondo de miel; la variedad damascena se cultiva en Bulgaria y Turquía.",
+  { pista: "Una de las flores más usadas de la perfumería. Fresca, algo alimonada y con fondo de miel; la variedad damascena se cultiva en Bulgaria y Turquía.",
     ok: "Rosa", o: ["Peonía", "Geranio", "Rosa", "Jazmín"] },
   { pista: "Flor blanca y pequeña que se cosecha al amanecer. Dulce y embriagadora, con un fondo cálido, casi animal.",
     ok: "Jazmín", o: ["Jazmín", "Nardo", "Gardenia", "Ylang-ylang"] },
@@ -696,7 +696,7 @@ window.AC2_ADIV = [
     ok: "Miel", o: ["Caramelo", "Dátil", "Jarabe de arce", "Miel"] },
 
   /* almizcles, animales y acordes árabes */
-  { pista: "Grupo de moléculas de laboratorio. Huele a ropa limpia y a piel recién bañada; es suave, algodonoso, y alarga la vida del perfume.",
+  { pista: "Grupo de moléculas de laboratorio que queda en el fondo del perfume. Huele a ropa limpia y a piel recién bañada; es suave, algodonoso, y alarga la vida del perfume.",
     ok: "Almizcle blanco", o: ["Aldehídos", "Iris", "Almizcle blanco", "Ámbar gris"] },
   { pista: "Se forma dentro del cachalote y madura años flotando en el mar. Salino, dulce y animal, hoy casi siempre se recrea.",
     ok: "Ámbar gris", o: ["Castóreo", "Ámbar gris", "Civeta", "Almizcle"] },
