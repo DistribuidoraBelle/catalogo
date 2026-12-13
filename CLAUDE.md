@@ -668,8 +668,8 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `_pedSaldarItems` (lo usan todos los flujos), `_mgConfirmarCobro` (Gestionar → cobrar), `_cobrarProductosCC`, `_confirmarCobrarCC`,
     `_ecEjecutar` (entrega + cobro en ruta; `_ecFifoPlan` = reparto entre cuotas del cliente) y `_vcFIFOConfirmarPago` (pago de cuenta
     corriente repartido entre pedidos: el que falló el 24/11). Cuando un pedido se consolida por cuotas, la comisión de Marcela se crea
-    después de guardar (`_txComision`). El camino viejo quedó en `*Antes` y se vuelve con `window._COBRO_ATOMICO=false`.
-    **Si cambia una regla de cobro, se cambia en el flujo NUEVO** (los `*Antes` son solo respaldo).
+    después de guardar (`_txComision`). **El camino viejo (`*Antes` + `window._COBRO_ATOMICO`) se BORRÓ el 2026-12-13: ya no hay vuelta atrás por interruptor.**
+    Si cambia una regla de cobro, se cambia en el único flujo que queda.
     **Agregados (`docs/sql/2026-12-05-cobro-atomico-extras.sql`, aplicado):** `cobro_atomico` llama a `_cobro_pre` (después de las guardas) y
     `_cobro_post` (al final) y el lote puede llevar además: `anular {pedido_id, nro_orden}` (SOLO admin: borra ventas del pedido, sus
     aplicaciones de pago —y el pago si queda sin aplicaciones— y deja las cuotas en pendiente), `guardas_fin [{cuota_id, monto}]` +
@@ -701,7 +701,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     de siempre. En los paneles: `ventas.html › _cancelarPedidoWebEjecutar`, `belle.html › _adminCancelarPedido` / `_adminReactivarPedido` /
     `_adminEliminarPedido` (comparten `_devolverStockPlan`) y `_admBorrarPago` (+ `_ccRedistribuirPlan`), `marcela.html › cancelarPedidoWeb`
     (`_cancelarPedidoLote`; ahora usa las reglas del panel de ventas —por producto, cajas, sin reserva— y deja anotación; antes ni esperaba
-    los ajustes de stock). Los caminos viejos quedan en `*Antes`. **Cambio a propósito:** reactivar deja el pedido SIN nada cobrado
+    los ajustes de stock). (Los caminos viejos `*Antes` se borraron el 2026-12-13.) **Cambio a propósito:** reactivar deja el pedido SIN nada cobrado
     (`cobrado_parcial:0`, `items_cobrados:'[]'`, fechas de cobro en nulo); antes quedaban marcados los productos del cobro anterior y al
     cobrarlo de nuevo se salteaban. El control de la noche suma `cancelado_con_restos` (pedido cancelado con ventas, pagos o cuotas vivas).
     **Alta de pedido en un solo paso (2026-12-05, `docs/sql/2026-12-05-pedido-crear-atomico.sql`, aplicado y probado en seco):** tabla
@@ -710,7 +710,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `_altaPlanCarrito` (qué apartar: perfumes, cajas, frascos de combos) y `_altaIdent` (mientras el carrito sea el mismo se reusa el
     identificador y el número de orden: si se corta la señal y se toca "Reservar" otra vez, no se duplica). Lo usan reservar desde el
     carrito (`_confirmarReservarPedContinuar`, antes 1 + 2 escrituras por producto) y el pedido desde Mis Clientes (`_vcContinuarPedido`).
-    Editar un pedido ya era atómico (`pedido_editar_atomico`). Con `window._COBRO_ATOMICO=false` vuelve el camino viejo.
+    Editar un pedido ya era atómico (`pedido_editar_atomico`).
     **Las dos que quedaban en pasos sueltos, ya en una llamada (2026-12-07, `docs/sql/2026-12-07-transferir-y-borrar-venta-atomico.sql`,
     aplicado y probado en seco):** (1) **pasarle el carrito a otro vendedor** (`ventas.html › ejecutarTransfer`, helper
     `_transferItemsData`) usa `pedido_crear_atomico`, que ahora acepta los campos de transferencia (`transferida_por_id`, `transferida_at`,
@@ -720,8 +720,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     columnas. El modo edición se limpia recién cuando salió bien. (2) **borrar una venta desde el admin** (`belle.html ›
     adminConfirmarDelVenta`) → `venta_eliminar_admin(p_venta_id, p_motivo, p_accion)` (SOLO admin; `stock` devuelve stock + baja el
     vendido de quien la hizo + anota el movimiento, `incidencia` crea el reclamo, `no` solo la marca; si ya estaba eliminada contesta
-    `repetida` y no toca nada). Los caminos viejos quedan en `ejecutarTransferAntes` / `adminConfirmarDelVentaAntes`
-    (`window._COBRO_ATOMICO=false`). Editar una venta ya era una sola escritura. "Tomar" y "transferir" un pedido ya armado
+    `repetida` y no toca nada). (Los caminos viejos se borraron el 2026-12-13.) Editar una venta ya era una sola escritura. "Tomar" y "transferir" un pedido ya armado
     (`tomarPedido` / `_confirmarTransferirPedido`) son un solo cambio del pedido + su anotación: no mueven stock. La pantalla de Devoluciones de `marcela.html` **se quitó** (2026-12-05, pedido de
     Ger): nunca se usó y fallaba (mandaba `venta_original_id`, columna que no existe en `ventas`); pestaña, página y código fuera.
     **Auditoría de campos (2026-12-05):** se comparó todo lo que los paneles mandan en `apiPost` / `apiPatch` con objeto escrito a mano
@@ -917,13 +916,46 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     suspendido (`_cliente_acceso`: `auth.users.banned_until` + cierra sesiones), candado `trg_pedido_incobrable` (nadie le puede
     cargar un pedido), `trg_cliente_incobrable` (si se registra de nuevo con el mismo mail o teléfono queda suspendido y avisa) y
     el catálogo cierra la sesión (`mi_acceso()` → `_catChequearAcceso`). El texto que ve el cliente es neutro ("cuenta suspendida").
-- **Auditoría del panel admin · segunda vuelta (2026-12-12).** `belle.html` 3,16 MB (778 KB comprimido), 43 consultas al entrar
-  (ventas 7 veces, pedidos 5, productos / gastos / combos / configuración 3). Pendiente de decidir con Ger: (1) Reportes (280 KB de
-  código, se usa en una sola pantalla) a un archivo aparte que se baje al abrirla; (2) juntar las consultas repetidas del arranque;
-  (3) borrar las 8 funciones `*Antes` del admin (39 KB) y las de `ventas.html` cuando Ger lo confirme (respaldo del cobro en un
-  paso, estable desde el 5/12); (4) `supabase-js` se baja de un servidor externo y frena la carga; (5) en la base, dos tablas con
-  aire (`cron.job_run_details` 67 MB con 25.000 renglones, `net._http_response` 26 MB con 4) → `vacuum full`.
-  El agujero de la ficha del cliente quedó dentro del cambio de seguridad de abajo.
+- **Auditoría del panel admin · segunda vuelta (2026-12-12) y lo que se hizo el 2026-12-13 (Ger: "hacé todo eso").**
+  Punto de partida: `belle.html` 3,16 MB, 43 consultas al entrar. Hecho el 13/12, todo sin cambiar un número:
+  - **Fuera el camino viejo de los cobros.** Se borraron las 22 funciones `*Antes` (9 en `belle.html`, 12 en `ventas.html`, 1 en
+    `marcela.html`), el interruptor `window._COBRO_ATOMICO` y las ramas viejas que quedaban en línea (`_vcContinuarPedido`,
+    `_confirmarReservarPedContinuar`, `finGuardar` → `_finGuardarLote`, `_finEntregarAhora`). **Ya no hay vuelta atrás por
+    interruptor: el flujo en un paso es el único.** Probado corriendo los 11 bancos de cobros contra la versión anterior y la
+    nueva: escriben lo mismo (195 escrituras).
+  - **Reportes en dos partes.** `js/adm-reportes.js` (262 KB) = las 15 pestañas (`_repCargar*`, `_repRenderTab`, `_repInit`…), las
+    estadísticas de un producto (`_prodStats*`) y la liquidación (`_liq*`). **No se carga al entrar**: lo baja `window._repArchivo(cb)`
+    la primera vez que se abre algo de eso, o solo a los 12 s con el panel en reposo. En `belle.html` quedaron "stubs" de las 7
+    entradas (`_repInit`, `_repCambiarPeriodo`, `_repAplicarCustom`, `_repCambiarTab`, `_repRenderTab`, `_liqAbrir`,
+    `_prodStatsAbrir`: llevan `._diferido`) y el **núcleo** (64 KB) que también usan el dashboard, Cobranzas, las estadísticas de
+    campaña, `adm-incobrables.js` y `reportes-pro.js`: `_repCaja`, `_repCostoFactory`, `_repProdsCosto`, `_repGastos`, `_repAparte`,
+    `_repResumenRango(s)`, `_repCalcRango`, los gráficos viejos (`_repChartXY` / `Barras` / `Dona`, `_repKPI`, `_repPanoKpi`),
+    `_segCanon` / `_segNombre`, `_stkTipoDe`. **Regla: lo que se defina en `adm-reportes.js` no existe hasta que se baja; si otra
+    pantalla lo necesita, o se pasa al núcleo o se llama dentro de `_repArchivo(function(){…})`. Y nada que `reportes-pro.js`
+    reemplace puede vivir ahí (al bajarse pisaría el reemplazo).** Para subir la versión: `V` en el bloque de stubs.
+  - **Arranque: 49 → 42 consultas** (con la base de prueba). Se borró `loadDashMetrics` (pedía ventas de 8 semanas, los 50 más
+    vendidos y pedidos a proveedor para un gráfico y dos recuadros que ya no existen; además corría en cada vuelta al inicio); las
+    ventas de hoy (llenaban casilleros ocultos, `dProp*`); `_mlCargar` usa `_repProdsCosto()`; los combos del pulso usan la misma
+    consulta que Reportes; y las **fichas de perfume** (~700 con todo su texto, solo pintan el ícono de la tabla de Stock) se piden
+    al abrir Stock (`window._fichaScorePend`). Quedan sin tocar, a propósito: `configuracion` ×3, `rendiciones` ×2, `gastos` ×3
+    (consultas chicas con filtros distintos).
+  - **Base compactada** (`vacuum full`): `cron.job_run_details` 67 MB → 5,7 MB y `net._http_response` 27 MB → 0,2 MB. Los 22 relojes
+    siguieron corriendo. Si vuelven a crecer, repetir (el dueño es `supabase_admin`, pero `postgres` puede).
+  - Tamaños hoy: `belle.html` 2,85 MB (728 KB comprimido), `ventas.html` 1,70 MB, `marcela.html` 0,32 MB.
+  - **Cómo se probó (y cómo probar el próximo cambio del panel): `docs/herramientas/panel-pruebas/`** (leer su `LEEME.md`):
+    `pags.js` entra con una base de mentira, anota las consultas y recorre las 42 pantallas; se corre contra lo publicado
+    (`git archive HEAD … | tar -x`) y contra lo nuevo, y `pagscmp.js` tiene que dar 0 pantallas distintas. `huerf.js` lista
+    funciones que quedaron sin uso; `chk.js` pasa `node --check` por todos los `<script>` en línea.
+  - Sigue pendiente de la auditoría: nada de lo que se había listado. Ideas sueltas si Ger pide más: el `select=*` de productos al
+    entrar, y que la tabla de Stock se arme recién al abrirla.
+- **Academia · repaso del contenido (2026-12-13).** Cuatro lecturas completas (una por archivo de `academia/datos/`): no había
+  errores graves ni preguntas mal marcadas. Se corrigieron afirmaciones demasiado absolutas ("el primero", "desde siempre"), dos
+  contradicciones dentro de una sala, una pregunta con dos respuestas defendibles, una pista de "adiviná la nota" que servía para
+  dos opciones y detalles de redacción. Lo de frotar las muñecas quedó como "puede hacer que…" en los tres lugares. **Sala
+  "originales": la pieza del código de lote ya no dice que el código del frasco y el de la caja coinciden** (en perfumes árabes no
+  siempre pasa y un cliente lo podía usar como prueba contra un producto). Quedan en esa sala dos piezas que describen señales
+  del envase ("Celofán, caja, tapa y atomizador") y la categoría "inspirados": están matizadas y no hablan de Belle; se le avisó a
+  Ger para que decida si las deja. Versión `_AC2_V="26121301"`.
 - **Seguridad "al máximo" (2026-12-12, pedido de Ger). BASE: APLICADA el 2026-12-11** (`docs/sql/2026-12-12-seguridad-endurecer.sql`),
   después de probarla en seco como anónimo, cliente, vendedor y admin (el cliente no puede cambiarse precio / crédito / bloqueo ni
   insertar un pedido directo; un pedido "trucho" queda pendiente, sin cobrar y con el envío sumado por la base; negativo y cuenta
