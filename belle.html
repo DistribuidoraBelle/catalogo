@@ -15392,15 +15392,19 @@ function _pedStockResumen(ok,res,alCerrar){
 // entró por pedidos en las últimas 48 hs y todavía no se avisó (se saca de pedidos_stock_log menos lo que ya figura en
 // una campaña 'ingreso_stock'), y se pregunta: "Avisar ahora" o "Después, junto con otros pedidos".
 // No se guarda nada aparte: lo pendiente se recalcula cada vez, así que elegir "Después" no pierde nada.
+// 2026-12-15: también entran los FALTANTES que llegaron (Reclamos → "Agregar faltante" o llegada parcial). Salen de stock_historial
+// (lo escribe la base). Un faltante se da por avisado si el producto salió en un aviso después de entrar o en las 48 hs anteriores.
 var _PED_AVISO_HS=48;
 function _pedStockPendientes(delPedido){
-  var desde=new Date(Date.now()-_PED_AVISO_HS*3600*1000).toISOString();
+  var hs=_PED_AVISO_HS*3600*1000;
+  var desde=new Date(Date.now()-hs).toISOString(), desde2=new Date(Date.now()-2*hs).toISOString();
   var f="created_at=gte."+encodeURIComponent(desde)+"&order=created_at.desc&limit=80";
   return Promise.all([
     apiGet("pedidos_stock_log","select=resultado,created_at&tipo=eq.agregado&ok=is.true&"+f),
-    apiGet("notif_campanias","select=productos,created_at&tipo=eq.ingreso_stock&"+f)
+    apiGet("notif_campanias","select=productos,created_at&tipo=eq.ingreso_stock&created_at=gte."+encodeURIComponent(desde2)+"&order=created_at.desc&limit=160"),
+    apiGet("stock_historial","select=producto_id,created_at&motivo=like.Agregar*faltante&d_stock=gt.0&created_at=gte."+encodeURIComponent(desde)+"&order=created_at.desc&limit=200").catch(function(){ return []; })
   ]).then(function(r){
-    var visto={}, orden=[], recien={};
+    var visto={}, orden=[], recien={}, falt={}, ult={}, tDesde=Date.parse(desde);
     function sumar(pid,esDeAhora){ pid=parseInt(pid,10); if(!pid) return; if(esDeAhora) recien[pid]=1; if(!visto[pid]){ visto[pid]=1; orden.push(pid); } }
     (delPedido||[]).forEach(function(p){ sumar(p&&p.id,true); });
     (Array.isArray(r[0])?r[0]:[]).forEach(function(l){
@@ -15408,19 +15412,31 @@ function _pedStockPendientes(delPedido){
       if(!res) return;
       (res.agregados||[]).concat(res.ya_procesados||[]).forEach(function(x){ sumar(x&&x.producto_id,false); });
     });
-    var ya={};
+    var ya={};   // avisado en las últimas 48 hs (regla de siempre para lo de pedidos)
     (Array.isArray(r[1])?r[1]:[]).forEach(function(c){
+      var tc=Date.parse(c.created_at)||0;
       var ps=c.productos; if(typeof ps==='string'){ try{ ps=JSON.parse(ps); }catch(e){ ps=[]; } }
-      (Array.isArray(ps)?ps:[]).forEach(function(p){ if(p&&p.id!=null) ya[parseInt(p.id,10)]=1; });
+      (Array.isArray(ps)?ps:[]).forEach(function(p){ if(!p||p.id==null) return; var k=parseInt(p.id,10);
+        if(tc>=tDesde) ya[k]=1; if(!ult[k]||tc>ult[k]) ult[k]=tc; });
+    });
+    // faltantes que llegaron y no salieron en ningún aviso (ni después de entrar ni en las 48 hs de antes)
+    (Array.isArray(r[2])?r[2]:[]).forEach(function(h){
+      var pid=parseInt(h&&h.producto_id,10), t=Date.parse(h&&h.created_at)||0; if(!pid||!t) return;
+      if(!falt[pid]||t>falt[pid]) falt[pid]=t;
+    });
+    Object.keys(falt).forEach(function(k){ var pid=parseInt(k,10);
+      if(visto[pid]) return;                               // ya viene por un pedido
+      if(ult[pid] && ult[pid]>=falt[pid]-hs) return;       // ya se avisó
+      visto[pid]=1; orden.push(pid); falt[pid]=-1;         // -1 = va como faltante
     });
     var out=[];
     orden.forEach(function(pid){
       if(ya[pid]) return;
       var pp=prods.find(function(p){return p.id===pid;});
       if(!pp) return;
-      // lo de pedidos anteriores solo se ofrece si sigue habiendo stock (lo de recién acaba de entrar)
+      // lo de pedidos anteriores (y los faltantes) solo se ofrece si sigue habiendo stock (lo de recién acaba de entrar)
       if(!recien[pid] && !((pp.stock_actual||0)>0)) return;
-      out.push({id:pp.id,nombre:pp.nombre,imagen:pp.imagen_url||null,_recien:!!recien[pid]});
+      out.push({id:pp.id,nombre:pp.nombre,imagen:pp.imagen_url||null,_recien:!!recien[pid],_falt:falt[pid]===-1});
     });
     return out;
   });
@@ -15449,10 +15465,10 @@ function _pedStockDialogoAviso(pend){
   var nRec=pend.filter(function(p){return p._recien;}).length, nAnt=pend.length-nRec;
   var h="<div style='background:var(--sur);border:1px solid var(--acc);border-radius:16px;max-width:520px;width:100%;max-height:86vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.55)'>";
   h+="<div style='padding:1.1rem 1.2rem .8rem;border-bottom:1px solid var(--bd)'><div style='font-size:1.02rem;font-weight:800;color:var(--acc)'>📢 ¿Avisamos a los clientes?</div>";
-  h+="<div style='font-size:.78rem;color:var(--tx2);margin-top:.3rem;line-height:1.45'>Hay <b style='color:var(--tx)'>"+pend.length+" producto"+(pend.length===1?'':'s')+"</b> que entraron y todavía no se avisaron"
-    +((nRec&&nAnt)?" ("+nRec+" de este pedido y "+nAnt+" de pedidos anteriores)":"")+".</div></div>";
+  h+="<div style='font-size:.78rem;color:var(--tx2);margin-top:.3rem;line-height:1.45'>Hay <b style='color:var(--tx)'>"+pend.length+" producto"+(pend.length===1?'':'s')+"</b> "+(pend.length===1?'que entró y todavía no se avisó':'que entraron y todavía no se avisaron')
+    +((nRec&&nAnt)?" ("+nRec+" de este pedido y "+nAnt+" de antes)":"")+".</div></div>";
   h+="<div style='padding:.7rem 1.2rem;overflow:auto;font-size:.78rem;line-height:1.55'>";
-  pend.slice(0,10).forEach(function(p){ h+="<div>• "+E((typeof _prodMl==='function'&&_prodMl(p))||p.nombre)+(p._recien?"":" <span style='color:var(--tx3);font-size:.7rem'>· de un pedido anterior</span>")+"</div>"; });
+  pend.slice(0,10).forEach(function(p){ h+="<div>• "+E((typeof _prodMl==='function'&&_prodMl(p))||p.nombre)+(p._recien?"":" <span style='color:var(--tx3);font-size:.7rem'>· "+(p._falt?"faltante que llegó":"de un pedido anterior")+"</span>")+"</div>"; });
   if(pend.length>10) h+="<div style='color:var(--tx3)'>… y "+(pend.length-10)+" más</div>";
   h+="<div style='margin-top:.7rem;background:var(--sur2);border-radius:10px;padding:.55rem .7rem;color:var(--tx2);font-size:.74rem'>Si vas a cargar más pedidos, elegí <b>Después</b>: cuando termines sale <b>un solo aviso</b> con todo junto, en vez de uno por pedido.</div></div>";
   h+="<div style='padding:.8rem 1.2rem 1rem;border-top:1px solid var(--bd);display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap'>"
@@ -15483,16 +15499,20 @@ function _pedStockEnviarAviso(lista,intento){
   _avisarIngresoStockMasivo(lista,{sinPreguntar:true,alTerminar:function(){ _pedStockCartelPend(); }});
 }
 
-// Cartel arriba de "Pedidos en viaje" mientras haya productos que entraron y no se avisaron.
-function _pedStockCartelPend(pendYa){
+// Cartel arriba de "Pedidos en viaje" y de "Reclamos" mientras haya productos que entraron (por un pedido o como faltante) y no se avisaron.
+// conToast: después de cargar un faltante, avisa abajo que quedó algo para avisar (el cartel puede quedar fuera de la vista).
+function _pedStockCartelPend(pendYa,conToast){
   function pintar(pend){
-    var pg=document.getElementById('page-pedidos-proveedor'); if(!pg) return;
-    var c=document.getElementById('pedStockPend');
-    if(!pend||!pend.length){ if(c&&c.parentNode) c.parentNode.removeChild(c); return; }
-    if(!c){ c=document.createElement('div'); c.id='pedStockPend'; pg.insertBefore(c,pg.firstChild); }
-    c.style.cssText='display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;background:var(--adim);border:1px solid var(--acc);border-radius:12px;padding:.6rem .8rem;margin-bottom:.8rem;font-size:.78rem;color:var(--tx)';
-    c.innerHTML="<span>📢 Hay <b>"+pend.length+" producto"+(pend.length===1?'':'s')+"</b> que entraron por pedidos y todavía no se avisaron a los clientes.</span>"
-      +"<button class='btn btn-a' style='font-size:.74rem;font-weight:700' onclick='_pedStockOfrecerAviso()'>Avisar</button>";
+    ['pedidos-proveedor','reclamos'].forEach(function(pgId,i){
+      var pg=document.getElementById('page-'+pgId); if(!pg) return;
+      var id='pedStockPend'+(i?('_'+pgId):''), c=document.getElementById(id);
+      if(!pend||!pend.length){ if(c&&c.parentNode) c.parentNode.removeChild(c); return; }
+      if(!c){ c=document.createElement('div'); c.id=id; pg.insertBefore(c,pg.firstChild); }
+      c.style.cssText='display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;background:var(--adim);border:1px solid var(--acc);border-radius:12px;padding:.6rem .8rem;margin-bottom:.8rem;font-size:.78rem;color:var(--tx)';
+      c.innerHTML="<span>📢 Hay <b>"+pend.length+" producto"+(pend.length===1?'':'s')+"</b> "+(pend.length===1?'que entró y todavía no se avisó':'que entraron y todavía no se avisaron')+" a los clientes.</span>"
+        +"<button class='btn btn-a' style='font-size:.74rem;font-weight:700' onclick='_pedStockOfrecerAviso()'>Avisar</button>";
+    });
+    if(conToast && pend && pend.length && typeof toast==='function') toast("📢 "+pend.length+" producto"+(pend.length===1?'':'s')+" sin avisar a los clientes: botón Avisar, arriba de Reclamos","tok");
   }
   if(Array.isArray(pendYa)){ pintar(pendYa); return; }
   _pedStockPendientes([]).then(pintar).catch(function(e){ console.error('[aviso ingreso] cartel',e); });
@@ -32582,7 +32602,7 @@ function navTo(pg,el){
   if(pg==="movimientos")loadMovimientos();
   if(pg==="avisos-stock")loadAvisosStock();
   if(pg==="auditoria-stock")loadAuditoriaStock();
-  if(pg==="reclamos")loadReclamos();
+  if(pg==="reclamos"){loadReclamos();try{_pedStockCartelPend();}catch(_eR){}}
   if(pg==="registros")loadRegistros();
   if(pg==="combos")loadCombos();
   if(pg==="ofertas")loadOfertasAdmin();
@@ -33329,6 +33349,7 @@ function recAgregarFaltante(itemId,prodId,cant,prodNom,itemNom){
         toast(cant+'u de '+_nomMl(prodNom,prodId)+' agregadas al stock ✅','tok');
         _logAct('agregar_faltante_resuelto',{item_id:itemId,producto_id:prodId,cantidad:cant});
         loadReclamos();
+        try{ setTimeout(function(){ _pedStockCartelPend(undefined,true); },900); }catch(_eC){}
         if(typeof renderStock==='function')renderStock();
       });
     });
@@ -33430,6 +33451,7 @@ function _recAgregarParcialConfirmar(itemId,prodId,cantMax){
       _logAct('agregar_faltante_parcial',{item_id:itemId,cantidad:cant,quedan:quedanFaltando});
       var _m=document.getElementById('_moRecParcial');if(_m)_m.remove();
       loadReclamos();
+      try{ setTimeout(function(){ _pedStockCartelPend(undefined,true); },900); }catch(_eC){}
       if(typeof renderStock==='function')renderStock();
     });
   }).catch(function(e){

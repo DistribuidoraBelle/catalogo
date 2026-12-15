@@ -613,7 +613,15 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (clave pública + `x-belle-secret` de `configuracion_privada.push_secret`, sin mostrarla). La respuesta queda en `net._http_response`
   (`{"sent":45,…}`: push tienen ~45 aparatos; el aviso dentro de la app les llega a los 527 con cuenta). **Antes de mandar: sacar lo que
   ya salió en un aviso de las últimas 48 hs** (regla del panel) y preguntarle a Ger qué productos van. Para ver qué faltantes entraron:
-  `stock_historial` con `motivo = 'Agregar faltante'`. Pendiente si Ger lo pide: que los faltantes entren solos al cartel de "sin avisar".
+  `stock_historial` con `motivo = 'Agregar faltante'`.
+  **Arreglado el mismo día (Ger: "sí, agregalo"): los faltantes entran solos al cartel de "sin avisar".** `_pedStockPendientes` suma lo que
+  entró por Reclamos en 48 hs (`stock_historial`, `motivo=like.Agregar*faltante` → "Agregar faltante" y "Agregar parcial faltante",
+  `d_stock>0`); un faltante se da por avisado si el producto salió en un aviso **después de entrar o en las 48 hs anteriores** (por eso
+  los avisos se piden 96 hs atrás; para lo de pedidos la regla sigue igual: avisado = salió en las últimas 48 hs). Si esa consulta
+  falla, lo de pedidos sigue andando. `_pedStockCartelPend(pend, conToast)` pinta el cartel arriba de **Pedidos en viaje y de Reclamos**
+  (`#pedStockPend` y `#pedStockPend_reclamos`); después de cargar un faltante (entero o parcial) se refresca y avisa abajo. No abre la
+  ventana sola (se suelen cargar varios seguidos): el botón "Avisar" del cartel junta todo en UN aviso. En la ventana cada renglón
+  dice "· faltante que llegó" o "· de un pedido anterior". Prueba: `scratchpad/aviso/t.js` (efímera; 7 casos + cartel + envío).
 - **Reportes PRO** (2026-12-05, `js/reportes-pro.js`, archivo aparte a propósito): motor de gráficos nuevo + pestaña **Resumen** (la que abre
   por defecto). El archivo **reemplaza** `_repChartXY` / `_repChartBarras` / `_repChartDona` / `_repKPI` de `belle.html` guardando la versión
   vieja: si una función nueva tira error se usa la vieja, y si el archivo no carga Reportes abre en Financiero como siempre. Los gráficos se
