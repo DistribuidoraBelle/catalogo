@@ -604,6 +604,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   UN solo aviso; mientras quede algo sin avisar hay un cartel arriba de Pedidos en viaje. Errores y agregados quedan en `pedidos_stock_log`; `pedidos_stock_vigia()` (cron cada 15 min) avisa si un
   pedido quedó controlado sin agregarse o a medias; el chequeo diario suma los controles 16 (`en_viaje_no_coincide`) y 17
   (`pedido_sin_agregar`). **Si cambia una regla de la recepción, se cambia en `_pedido_stock_aplicar`, no en el panel.**
+- **Aviso "📦 ¡Llegó mercadería nueva!" mandado desde la base (2026-12-15).** "Agregar faltante" (Reclamos pendientes →
+  `ajustar_stock` con motivo `Agregar faltante`) **NO ofrece el aviso a clientes**: solo lo ofrece la recepción de un pedido
+  (`_pedStockPendientes` mira `pedidos_stock_log`). Ger cargó 5 faltantes y pidió el aviso; se mandó a mano igual que lo hace el panel
+  (`_avisarIngresoStockMasivo`): fila en `notif_campanias` (tipo `ingreso_stock`, `mensaje` nulo, `productos` = `[{id,nombre,imagen}]`,
+  segmento `todos_cuenta`, estado `enviada`) + una fila por cliente en `notificaciones_cliente` (`fn_segmento_clientes('todos_cuenta','{}')`)
+  + `net.http_post` a `send-push` con `mensaje` = "Llegó: …" y los mismos encabezados que usa `fn_enviar_campanias_programadas`
+  (clave pública + `x-belle-secret` de `configuracion_privada.push_secret`, sin mostrarla). La respuesta queda en `net._http_response`
+  (`{"sent":45,…}`: push tienen ~45 aparatos; el aviso dentro de la app les llega a los 527 con cuenta). **Antes de mandar: sacar lo que
+  ya salió en un aviso de las últimas 48 hs** (regla del panel) y preguntarle a Ger qué productos van. Para ver qué faltantes entraron:
+  `stock_historial` con `motivo = 'Agregar faltante'`. Pendiente si Ger lo pide: que los faltantes entren solos al cartel de "sin avisar".
 - **Reportes PRO** (2026-12-05, `js/reportes-pro.js`, archivo aparte a propósito): motor de gráficos nuevo + pestaña **Resumen** (la que abre
   por defecto). El archivo **reemplaza** `_repChartXY` / `_repChartBarras` / `_repChartDona` / `_repKPI` de `belle.html` guardando la versión
   vieja: si una función nueva tira error se usa la vieja, y si el archivo no carga Reportes abre en Financiero como siempre. Los gráficos se
