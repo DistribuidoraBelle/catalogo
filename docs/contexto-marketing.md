@@ -309,3 +309,12 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
   la foto de Fragrantica) y después Kling lo anima; se compara detalle por detalle con el original (medallón, letras, tapa) antes de usarlo.
   Para una pose final precisa (ej. el lobo aullando: cabeza arriba, trompa a la luna, boca en "O") se genera la imagen del final y se le
   pasa a Kling como `end_frame`. Movimientos rápidos (caminar): generar el clip largo a velocidad real, no estirarlo con interpolación.
+
+## Rayhaan en plastilina · estado al 2026-12-16 (seguir cuando haya créditos de ElevenLabs, se renuevan el 20/12)
+- Filas 1 (Wolf / Aquatica / Kiss, video v5) y 2 (Pharaoh / Lion / Valhalla, video v3, portada y texto 48) TERMINADAS. Los videos los tiene Ger.
+- Todo lo generado (escenas, clips de Kling, hojas de notas, estantería, letras RAYHAAN, B.) está en el flujo de ElevenLabs
+  `uP3r5VShUFKUqBbz7Fnd`. Las voces / música / efectos NO quedan guardados en ningún lado: guardarlos en el repo NO (son media),
+  pero sí anotar el texto exacto de cada locución en el repo apenas se genere.
+- **Fila 3 (pendiente):** cajitas de la estantería = selva, cueva de noche, calle italiana. Propuesta sin confirmar: Jungle Vibe,
+  Obsidian, Imperia. Preguntarle a Ger antes de arrancar. Reglas: ver `marketing/videos/series/rayhaan/movimiento/LEEME.md`
+  (personajes siempre en movimiento, nunca un gesto en bucle, `minterpolate` y no `fps=30`).
