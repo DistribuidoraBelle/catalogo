@@ -998,3 +998,22 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #perfumes #perfume #perfumesarabes #rayhaan #perfumesargentina
 ```
+
+## 48. Serie Rayhaan en plastilina · Parte 2 · La segunda fila (Pharaoh, Lion, Valhalla)
+```
+La estantería de Belle 🧸 Rayhaan en plastilina · Parte 2
+
+Abrimos tres cajitas más 👇
+
+👑 Pharaoh · Azafrán, cardamomo, café y gamuza sobre vainilla y ámbar. Intenso, misterioso y de larga duración. Inspirado en Caden de Omanluxury.
+
+🦁 Lion · Lavanda, pera, menta y canela con vainilla y ámbar. Dulce, especiado y seductor. Inspirado en Ultra Male de Jean Paul Gaultier.
+
+🛡️ Valhalla · Frambuesa, coñac, rosa y haba tonka, con roble y praliné. Un brindis digno de vikingos. Inspirado en Angels' Share Paradis de Kilian.
+
+¿Con cuál te quedás? Comentalo 👇
+Seguinos para abrir las próximas cajitas de la estantería.
+Los encontrás en 👉 distribuidorabelle.com
+
+#perfumes #perfume #perfumesarabes #rayhaan #perfumesargentina
+```
