@@ -13,10 +13,16 @@ for n in range(N):
   t=n/30;R=F;tag='orig'
   if n<117: R=cv2.imread('as/intro/%05d.png'%n);tag='intro'
   elif row=='1':
-    if 390<=n<540:
+    if 158<=n<540:
+      # wolf: smooth 30 fps (no duplicated frames) up to the held howl, then ONE slow head-lowering until the box changes
       fo=min(358,int(math.floor((t-5.0)*30+1e-6)))+1
-      fn=int(round(232+14*math.cos(2*math.pi*(t-13.0)/2.5)))
-      R=delta(F,'kl/out_w',fo,fn);tag='wolf'
+      if n<420: R=comp(F,load('kl/out_w',fo),load('kl/mw',min(359,fo)))[0]
+      else: R=comp(F,load('kl/out_w',fo),load('kl/low',min(125,n-419)))[0]
+      tag='wolf'
+    elif 540<=n<546:
+      a=1-((t-18.0)/0.9)/0.2
+      if a>0: R=np.clip(F.astype(np.float32)+a*(load('kl/low',min(125,n-419))-load('kl/out_w',359)),0,255).astype(np.uint8)
+      tag='wolfT'
     elif 940<=n<957:
       k=n-939;fn=min(372,372-(8-abs(k-8)))
       O=load('kl/out_a',372);Nf=load('kl/out_a',fn);Ff=F.astype(np.float32)
