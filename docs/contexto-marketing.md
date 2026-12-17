@@ -318,3 +318,8 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
 - **Fila 3 (pendiente):** cajitas de la estantería = selva, cueva de noche, calle italiana. Propuesta sin confirmar: Jungle Vibe,
   Obsidian, Imperia. Preguntarle a Ger antes de arrancar. Reglas: ver `marketing/videos/series/rayhaan/movimiento/LEEME.md`
   (personajes siempre en movimiento, nunca un gesto en bucle, `minterpolate` y no `fps=30`).
+- **Papá Noel (pendiente para el 20/12, decidido por Ger el 2026-12-17):** video de Papá Noel hablando a cámara (12 s, 720×1280) que
+  mandó Ger. Cambiarle voz y texto a: "¡Vos! Sí, ¡vos! Aprovechá las ofertas de Navidad en Belle. ¡Jo, jo, jo! ¡Feliz Navidad!".
+  Voz nueva ≈ 44 créditos (voz grave y bonachona, NO la de Dante) + sincronización de labios (`sync-lipsync-v3`) ≈ 2.400–4.700.
+  Ger eligió esperar a la renovación de créditos para hacerlo con la boca sincronizada (sin sincronizar queda trucho).
+  **El archivo del video no queda guardado: pedírselo de nuevo a Ger si no está en la sesión.**
