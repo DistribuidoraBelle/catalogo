@@ -11,6 +11,8 @@ Usan Playwright (ya instalado) y el analizador de TypeScript que viene con Node 
 | `huerf.js` | Lista las funciones que antes tenían usos y ahora solo quedó su definición (compara contra `head/<archivo>`, que hay que dejar con `git show HEAD:<archivo>`). |
 | `quitar2.js <archivo.html> <función> …` | Borra funciones de primer nivel por nombre (sin tocar el resto). |
 | `lib.js` | Lo común: ubicar los `<script>` en línea y sus funciones de primer nivel. |
+| `viaje.js <carpeta del sitio>` | **Pedidos en viaje, panel admin**: arma un pedido de mentira (7 renglones: uno cancelado, uno sin producto, dos del mismo producto) y prueba fecha de llegada, rastrear con dos guías, la lupa del control, guardar el control, re-controlar, "Editar matches", el editor de Items y eliminar. Después de cada paso compara el "en viaje" de cada producto con lo que dicen los pedidos (misma cuenta que el chequeo diario): tiene que decir `OK`. Con `FALLA=1` un renglón no se guarda: el pedido NO tiene que quedar controlado. |
+| `viaje-vend.js <carpeta del sitio>` | Lo mismo para el control del **panel del vendedor** (`ventas.html`); con `FALLA=1` además reintenta y tiene que quedar todo bien. |
 
 Receta para comparar contra lo publicado:
 

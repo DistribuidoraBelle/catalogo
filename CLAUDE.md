@@ -622,6 +622,38 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (`#pedStockPend` y `#pedStockPend_reclamos`); después de cargar un faltante (entero o parcial) se refresca y avisa abajo. No abre la
   ventana sola (se suelen cargar varios seguidos): el botón "Avisar" del cartel junta todo en UN aviso. En la ventana cada renglón
   dice "· faltante que llegó" o "· de un pedido anterior". Prueba: `scratchpad/aviso/t.js` (efímera; 7 casos + cartel + envío).
+- **Pedidos en viaje · auditoría del 2026-12-17** (Ger: "Facu puso que llegan el 18 y el sistema pone el 17"). La fecha estaba
+  bien guardada; el error era al mostrarla. **Regla: una fecha SIN hora (`fecha_estimada`, `fecha_pedido`: columnas `date`) nunca se
+  pasa por `new Date()`** (la lee como medianoche de Londres = 21 hs del día anterior acá): se arma del texto. Ayudantes:
+  `belle.html › _ppFecha(s)` / `_ppDias(s)` (días de calendario de Argentina: 0 = hoy, 1 = mañana), `ventas.html › _ppFechaV` /
+  `_ppDiasV` / `_ppLlegaV`. La fecha del pedido en las listas sale de `created_at`. Arreglado además (los tres paneles):
+  - **"En viaje" con UNA regla, la del chequeo diario (control 16):** en un pedido abierto, todo renglón con producto tiene sumado lo
+    pedido, salvo `en_stock` / `cancelado` (0) y `parcial` (lo que falta); en un pedido recibido solo queda lo que falta de los
+    parciales. `_ppEnViajeDe(estado, pedidas, recibidas, pedidoCerrado)` en `belle.html` (`_ppEnViajeDeV` en `ventas.html`). La usan
+    guardar el control (admin y vendedor: si cambia a qué producto apunta el renglón, se saca del de antes y se suma al de ahora),
+    "Editar matches" y eliminar pedido. Antes cada uno tenía su lista de estados y quedaban huecos: re-controlar un renglón "agregar
+    después" o hacer "Editar matches" con un faltante sumaba dos veces; eliminar un pedido controlado sin agregar dejaba "en viaje"
+    los faltantes; el control del vendedor no movía nada al cambiar el match. **Si aparece otro camino que cambie el producto de un
+    renglón, usar esa función, no una lista de estados nueva.**
+  - `_pvAjustarEnViaje` va por `ajustar_stock` (la base suma o resta con la fila trabada; queda en el historial con su motivo). Antes
+    leía y volvía a escribir (dos renglones del mismo producto se pisaban) y fallaba en silencio.
+  - **Guardar el control, en orden:** primero los renglones (cada uno con su ajuste de "en viaje" cuando quedó guardado) y recién al
+    final el pedido pasa a `controlado`. Si un renglón no se guarda, el pedido NO queda controlado y se avisa para reintentar
+    (reintentar no duplica: se relee de la base). Antes, sobre todo en el panel del vendedor, seguía de largo y ese renglón entraba
+    después como "no llegó".
+  - Los renglones **cancelados** (quitados desde "Items") ya no aparecen en el control, en "Ver items", en "Editar matches" ni en el
+    editor de Items (`&estado_item=neq.cancelado`). Antes volvían a aparecer en el control como si hubieran llegado.
+  - La lupa 🔍 del control no andaba (comillas mal puestas) y el buscador pide todas las palabras; "Rastrear" con varias guías deja
+    elegir cuál (abría solo la primera); la fecha estimada se puede borrar; el asistente de producto nuevo espera a que el renglón quede
+    vinculado antes de agregar al stock. Marcela: las guías se ven y se guardan como lista y "Seguir" abre Vía Cargo (abría Correo
+    Argentino con el texto crudo).
+  - **Pendiente, del lado de la base (falta el visto bueno de Ger):** en `_pedido_stock_aplicar`, un renglón al que le llegó TODO
+    fallado (recibidas = falladas) se saltea: no baja de "en viaje", no genera el reclamo y no aparece en Reclamos. Y lo de fondo:
+    guardar el control sigue siendo varias escrituras desde el navegador (3 copias: admin, vendedor, Marcela sin entrada); lo prolijo
+    es una función del servidor como `pedido_agregar_al_stock`.
+  - Diferencia que quedó a propósito: en el panel admin el primer control arranca con "llegó todo"; en el del vendedor arranca en 0
+    (hay que cargar cada cantidad). Falta que Ger diga si lo quiere igual en los dos.
+  - Bancos de prueba: `docs/herramientas/panel-pruebas/viaje.js` (admin) y `viaje-vend.js` (vendedor).
 - **Reportes PRO** (2026-12-05, `js/reportes-pro.js`, archivo aparte a propósito): motor de gráficos nuevo + pestaña **Resumen** (la que abre
   por defecto). El archivo **reemplaza** `_repChartXY` / `_repChartBarras` / `_repChartDona` / `_repKPI` de `belle.html` guardando la versión
   vieja: si una función nueva tira error se usa la vieja, y si el archivo no carga Reportes abre en Financiero como siempre. Los gráficos se

@@ -7796,11 +7796,11 @@ function loadDashboard(){
           });
           dvEl.innerHTML=pedProv.map(function(p){
             var unid=itemsByPed[p.id]||0;
-            var fechaStr=p.fecha_estimada?new Date(p.fecha_estimada).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"America/Argentina/Buenos_Aires"}):"Sin fecha";
+            var fechaStr=_ppFecha(p.fecha_estimada)||"Sin fecha";
             var diasStr="";
             if(p.fecha_estimada){
-              var dias=Math.ceil((new Date(p.fecha_estimada)-new Date())/(1000*60*60*24));
-              diasStr=dias>0?" (en "+dias+"d)":dias===0?" (HOY)":"";
+              var dias=_ppDias(p.fecha_estimada);
+              diasStr=dias>1?" (en "+dias+" d&iacute;as)":dias===1?" (ma&ntilde;ana)":dias===0?" (HOY)":" (atrasado "+(-dias)+"d)";
             }
             return "<div style='background:var(--sur3);border:1px solid var(--bd);border-radius:8px;padding:.6rem .8rem'>"+
               "<div style='display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.3rem'>"+
@@ -15146,7 +15146,7 @@ var _controlDecisions={};  // {itemId: {accion:'match'|'nuevo'|'pendiente'|'falt
 // -- AGREGAR AL STOCK -----------------------------------------
 function agregarControlAlStock(pedidoId){
   // Retornar la promesa para que _lockClick pueda esperarla
-  return apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId).then(function(items){
+  return apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId+"&estado_item=neq.cancelado").then(function(items){
     if(!items||!items.length){toast("Sin items en este pedido","twarn");return;}
 
     // Items marked as 'nuevo' (new product) - need attention regardless of product_id
@@ -15199,6 +15199,11 @@ function agregarControlAlStock(pedidoId){
         var fixes=nuevosSinConfig.map(function(it){
           return apiPatch("pedidos_proveedor_items",{estado_item:"pendiente_catalogo",producto_id:null},"id=eq."+it.id);
         });
+        // 2026-12-17: un renglón "nuevo" que venía con producto (lo deja así el control del vendedor) tiene sumado su
+        // "en viaje": al quitarle el producto hay que sacárselo, si no queda en viaje para siempre.
+        var _evNuevo={};
+        nuevosSinConfig.forEach(function(it){ if(it.producto_id&&(it.cantidad_pedida||0)>0)_evNuevo[it.producto_id]=(_evNuevo[it.producto_id]||0)+(it.cantidad_pedida||0); });
+        Object.keys(_evNuevo).forEach(function(pid){ fixes.push(_pvAjustarEnViaje(parseInt(pid),-_evNuevo[pid],'Producto nuevo a Reclamos (pedido '+pedidoId+')')); });
         Promise.all(fixes).then(function(){
           cerrarModal("moStockAlert");
           toast(nuevosSinConfig.length+" producto(s) movidos a Reclamos","tok");
@@ -16176,7 +16181,8 @@ function abrirControlPedido(pedidoId){
 
   // Load everything — siempre leer items frescos de BD
   Promise.all([
-    apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId),
+    // sin los renglones cancelados (los que se quitaron desde "Items"): antes aparecían en el control como si hubieran llegado
+    apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId+"&estado_item=neq.cancelado&order=id"),
     apiGet("pedidos_proveedor","select=id,nro_pedido,proveedor,estado,controlado_por,controlado_at&id=eq."+pedidoId+"&limit=1"),
     apiGet("productos","select=id,nombre,empresa,ml,stock_actual,en_viaje&activo=is.true&order=empresa,nombre&limit=2000")
   ]).then(function(res){
@@ -16287,7 +16293,7 @@ function renderControlItems(){
           "<button data-accion='match' onclick='ctrlSetCatalogoAccion("+it.id+",\"match\")' style='font-size:.68rem;padding:.25rem .55rem;border-radius:4px;cursor:pointer;border:1px solid var(--bd);background:"+(d.catalogoAccion==="match"?"var(--green)":"var(--sur3)")+";color:"+(d.catalogoAccion==="match"?"#000":"var(--tx3)")+";font-weight:"+(d.catalogoAccion==="match"?"700":"400")+"'>&#10003; Machear catalogo</button>"+
           "<button data-accion='nuevo' onclick='ctrlSetCatalogoAccion("+it.id+",\"nuevo\")' style='font-size:.68rem;padding:.25rem .55rem;border-radius:4px;cursor:pointer;border:1px solid var(--bd);background:"+(d.catalogoAccion==="nuevo"?"var(--cyan)":"var(--sur3)")+";color:"+(d.catalogoAccion==="nuevo"?"#000":"var(--tx3)")+";font-weight:"+(d.catalogoAccion==="nuevo"?"700":"400")+"'>&#10024; Producto nuevo</button>"+
           "<button data-accion='pendiente_catalogo' onclick='ctrlSetCatalogoAccion("+it.id+",\"pendiente_catalogo\")' style='font-size:.68rem;padding:.25rem .55rem;border-radius:4px;cursor:pointer;border:1px solid var(--bd);background:"+(d.catalogoAccion==="pendiente_catalogo"?"var(--yel)":"var(--sur3)")+";color:"+(d.catalogoAccion==="pendiente_catalogo"?"#000":"var(--tx3)")+";font-weight:"+(d.catalogoAccion==="pendiente_catalogo"?"700":"400")+"'>&#9203; Agregar despues</button>"+
-        "<button onclick='ctrlAbrirBuscador('+it.id+')' style='font-size:.9rem;background:none;border:1px solid var(--bd);border-radius:4px;cursor:pointer;padding:.2rem .35rem' title='Buscar manualmente'>🔍</button>"+
+        "<button onclick='ctrlAbrirBuscador("+it.id+")' style='font-size:.9rem;background:none;border:1px solid var(--bd);border-radius:4px;cursor:pointer;padding:.2rem .35rem' title='Buscar manualmente'>🔍</button>"+
         "</div>"+
         // Match dropdown
         "<div id='ctrlmatch-"+it.id+"' style='display:"+(d.catalogoAccion==="match"?"block":"none")+"'>"+
@@ -16403,11 +16409,14 @@ function ctrlBuscRender(q){
     });
     return;
   }
-  var ws=q.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(' ').filter(function(w){return w.length>1;});
+  // 2026-12-17: tienen que estar TODAS las palabras (antes alcanzaba con una: "club de nuit" traía todo lo que tuviera "de")
+  var _sinAc=function(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ');};
+  var ws=_sinAc(q).split(' ').filter(function(w){return w.length>1;});
+  if(!ws.length){el.innerHTML='<div class="empty">Escribí para buscar</div>';return;}
   var matches=allProds.filter(function(p){
-    var h=(p.nombre+' '+(p.empresa||'')).toLowerCase();
-    return ws.some(function(w){return h.indexOf(w)>=0;});
-  }).slice(0,15);
+    var h=_sinAc(p.nombre+' '+(p.empresa||''));
+    return ws.every(function(w){return h.indexOf(w)>=0;});
+  }).slice(0,30);
   if(!matches.length){el.innerHTML='<div class="empty">Sin resultados</div>';return;}
   el.innerHTML=matches.map(function(p){
     return '<div style="display:flex;justify-content:space-between;align-items:center;padding:.35rem .5rem;border-bottom:1px solid var(--bd)">'
@@ -16624,14 +16633,25 @@ function guardarNuevoProdFromModal(){
   var _pNP=apiPost("productos",data); _pNP.then(function(){ window._saveProdEnCurso=false; },function(){ window._saveProdEnCurso=false; });
   _pNP.then(function(res){
     var newId=res&&res[0]?res[0].id:null;
+    var _pItemNP=Promise.resolve();
     if(newId&&window._currNewProdItem){
       var itemId=window._currNewProdItem.item.id;
       var itemQty=window._currNewProdItem.recibido||qty||1;
       // Solo macheamos el item — el stock se agrega después en _doAgregarAlStock
-      apiPatch("pedidos_proveedor_items",{
+      // 2026-12-17: se ESPERA a que quede guardado antes de seguir (antes seguía a los 0,3 s: si este era el último
+      // producto nuevo, "Agregar al stock" podía correr antes y saltearlo por "no tiene producto asignado").
+      var _itNP=window._currNewProdItem.item;
+      _pItemNP=apiPatch("pedidos_proveedor_items",{
         producto_id:newId,es_nuevo:false,
         estado_item:"macheado",cantidad_recibida:itemQty
-      },"id=eq."+itemId);
+      },"id=eq."+itemId).then(function(){
+        // si el renglón venía apuntando a otro producto (control del vendedor), ese tenía sumado el "en viaje"
+        if(_itNP&&_itNP._originalProdId&&(_itNP.cantidad_pedida||0)>0)
+          return _pvAjustarEnViaje(_itNP._originalProdId,-(_itNP.cantidad_pedida||0),'Renglón pasó a producto nuevo (item '+itemId+')');
+      }).catch(function(e){
+        console.error('[nuevo prod] vincular renglón:',e);
+        toast('⚠️ El producto se creó pero NO quedó vinculado al pedido. Abrí "Editar matches" y elegilo a mano.','terr');
+      });
     }
     toast("Producto agregado al catalogo","tok");
     // Hide banner
@@ -16644,7 +16664,7 @@ function guardarNuevoProdFromModal(){
     } else if(window._pendingStockPedidoId){
       var pid=window._pendingStockPedidoId;
       window._pendingStockPedidoId=null;window._pendingStockItems=null;
-      setTimeout(function(){
+      _pItemNP.then(function(){
         toast("Todos configurados. Agregando al stock...","tok");
         apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pid).then(function(fi){
           if(Array.isArray(fi)&&fi.length){
@@ -16652,7 +16672,7 @@ function guardarNuevoProdFromModal(){
             _doAgregarAlStock(pid,fi);
           }
         });
-      },300);
+      });
     }
   }).catch(function(e){
     console.error(e);
@@ -28608,6 +28628,21 @@ var _listaScrollPos=0;
 
 // -- PEDIDOS PROVEEDOR PAGE --------------------------------------------
 
+// 2026-12-17 · Las fechas SIN hora ("2026-12-18") no se pasan por new Date(): eso las lee como medianoche de Londres,
+// que acá son las 21 hs del día ANTERIOR (el pedido que llega el 18 se mostraba "17"). Se arman del texto.
+function _ppFecha(s){ var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||"")); return m?(m[3]+"/"+m[2]+"/"+m[1]):""; }
+// Días de calendario (Argentina) de hoy a esa fecha: 0 = hoy, 1 = mañana, negativo = atrasado. null si no hay fecha.
+function _ppDias(s){
+  var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||"")); if(!m)return null;
+  var h=_hoyAR().split("-");
+  return Math.round((Date.UTC(+m[1],+m[2]-1,+m[3])-Date.UTC(+h[0],+h[1]-1,+h[2]))/864e5);
+}
+function _ppGuias(raw){
+  if(!raw)return [];
+  var a;try{var g=JSON.parse(raw);a=Array.isArray(g)?g:[raw];}catch(e){a=[raw];}
+  return a.map(function(x){return _limpiarGuia(String(x));}).filter(Boolean);
+}
+
 function guardarGuia(pedidoId){
   apiGet("pedidos_proveedor","select=nro_guia,fecha_estimada&id=eq."+pedidoId+"&limit=1").then(function(res){
     var pedido=Array.isArray(res)&&res[0]?res[0]:{};
@@ -28640,7 +28675,7 @@ function guardarGuiasDesdeModal(pedidoId){
   var texto=document.getElementById("guiasList").value;
   var guias=texto.split("\n").map(function(g){return g.trim();}).filter(function(g){return g.length>0;});
   var patchData={nro_guia:guias.length?JSON.stringify(guias):null};
-  if(fecha)patchData.fecha_estimada=fecha;
+  patchData.fecha_estimada=fecha||null;   // vacía = sin fecha (antes no se podía borrar)
   apiPatch("pedidos_proveedor",patchData,"id=eq."+pedidoId).then(function(){
     toast(guias.length?guias.length+" guia(s) guardadas":"Guias eliminadas","tok");
     cerrarModal("moGuias");
@@ -28658,9 +28693,20 @@ function _limpiarGuia(raw){
 function abrirTracking(pedidoId){
   var pedido=(window._ppData||[]).find(function(x){return x.id===pedidoId;})
     ||(window._pedidosData||[]).find(function(x){return x.id===pedidoId;})||{};
-  var nroGuia=_limpiarGuia(pedido.nro_guia||'');
-  if(!nroGuia){toast('Sin número de guía','twarn');return;}
-  window.open('https://viacargo.com.ar/seguimiento-de-envio/'+nroGuia+'/','_blank');
+  var guias=_ppGuias(pedido.nro_guia);
+  if(!guias.length){toast('Sin número de guía','twarn');return;}
+  if(guias.length===1){window.open('https://viacargo.com.ar/seguimiento-de-envio/'+guias[0]+'/','_blank');return;}
+  // Varias guías: antes abría solo la primera. Ahora se elige cuál.
+  var mo=document.getElementById("moGuiasRastrear");
+  if(!mo){mo=document.createElement("div");mo.id="moGuiasRastrear";mo.className="mo";document.body.appendChild(mo);}
+  mo.innerHTML="<div class='md' style='max-width:380px'>"+
+    "<div class='mh'><div class='mtt'>&#128666; Rastrear "+_admEsc(pedido.nro_pedido||"")+"</div>"+
+    "<button class='btn btn-g' onclick='cerrarModal(\"moGuiasRastrear\")' style='padding:.2rem .5rem'>X</button></div>"+
+    "<div class='mb' style='display:flex;flex-direction:column;gap:.45rem'>"+
+      "<div style='font-size:.72rem;color:var(--tx3)'>Este pedido tiene "+guias.length+" guías. Tocá la que quieras seguir:</div>"+
+      guias.map(function(g){return "<button class='btn btn-g' data-guia='"+_admEsc(g)+"' onclick='abrirTrackingGuia(this.getAttribute(\"data-guia\"))' style='justify-content:space-between;font-family:monospace;font-size:.8rem'>"+_admEsc(g)+" <span style='color:var(--green);font-family:inherit;font-size:.7rem'>rastrear &#8599;</span></button>";}).join("")+
+    "</div></div>";
+  abrirModal("moGuiasRastrear");
 }
 
 function loadPedidosProveedor(){
@@ -28773,13 +28819,13 @@ function renderPedidosProveedor(){
         var guiasArr=[];try{var gp=JSON.parse(p.nro_guia||"null");guiasArr=Array.isArray(gp)?gp:(p.nro_guia?[p.nro_guia]:[]);}catch(e){guiasArr=p.nro_guia?[p.nro_guia]:[];}
         var guiaLabel=guiasArr.length?guiasArr.length+" guia(s) &#128279;":"+ Agregar guia";
         var btnGuia='<button class="btn btn-g" onclick="guardarGuia('+p.id+')" style="font-size:.7rem;color:var(--cyan);border-color:var(--cyan)">'+guiaLabel+'</button>';
-        var fechaEst=p.fecha_estimada?new Date(p.fecha_estimada).toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric",timeZone:"America/Argentina/Buenos_Aires"}):"Sin fecha estimada";
+        var fechaEst=_ppFecha(p.fecha_estimada)||"Sin fecha estimada";
         // Días en viaje / llegada, con color segun urgencia
         var diasTxt="",diasColor="var(--tx3)";
         if(p.fecha_estimada){
-          var dE=Math.ceil((new Date(p.fecha_estimada)-new Date())/864e5);
-          if(dE>1){diasTxt="en "+dE+" dias";diasColor=dE<=7?"var(--yel)":"var(--green)";}
-          else if(dE===1){diasTxt="manana";diasColor="var(--yel)";}
+          var dE=_ppDias(p.fecha_estimada);
+          if(dE>1){diasTxt="en "+dE+" d&iacute;as";diasColor=dE<=7?"var(--yel)":"var(--green)";}
+          else if(dE===1){diasTxt="ma&ntilde;ana";diasColor="var(--yel)";}
           else if(dE===0){diasTxt="HOY";diasColor="var(--acc)";}
           else{diasTxt="atrasado "+(-dE)+"d";diasColor="var(--red)";}
         }
@@ -28904,7 +28950,7 @@ function verDetallePedido(id){
     }).catch(function(){window._cotizActual=cotizActual||1520;});
   }
   Promise.all([
-    apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+id),
+    apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+id+"&estado_item=neq.cancelado&order=id"),
     apiGet("pedidos_proveedor","select=id,nro_pedido,proveedor,controlado_por,controlado_at,created_at,estado&id=eq."+id+"&limit=1")
   ]).then(function(res){
     var items=Array.isArray(res[0])?res[0]:[];
@@ -29254,7 +29300,7 @@ function editarMatchesPedido(pedidoId){
     return;
   }
   var loadingToast=toast("Cargando items del pedido...","tok");
-  apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId).then(function(items){
+  apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId+"&estado_item=neq.cancelado&order=id").then(function(items){
     if(!items||!items.length){toast("Sin items en este pedido","twarn");return;}
     // Convert items to the sel format expected by abrirModalConfirmarPedido
     var sel=items.map(function(it){
@@ -29322,9 +29368,10 @@ function cpGuardarMatchesExistente(){
       var qty=itemBd.cantidad_pedida||item.qty||0;
       var estadoBd=itemBd.estado_item;
 
-      // Estados donde el en_viaje YA fue sumado (hay que ajustar si cambia el match)
-      var EN_VIAJE_SUMADO=['macheado','controlado','borrador_match'];
-      var teniaEnViaje=EN_VIAJE_SUMADO.indexOf(estadoBd)>=0&&matchAnterior;
+      // ¿El renglón ya tenía sumado su "en viaje"? Misma regla que el chequeo diario: en un pedido abierto, todo renglón
+      // con producto lo tiene (también los "faltante" y "agregar después" de un pedido ya controlado: antes se les
+      // volvía a sumar al tocar "Editar matches").
+      var teniaEnViaje=!!matchAnterior&&_ppEnViajeDe(estadoBd,1,0,false)>0;
 
       // Determinar nuevo estado: si tiene match → 'macheado', si no → 'pendiente'
       var nuevoEstado=nuevoMatchId?'macheado':'pendiente';
@@ -29375,21 +29422,16 @@ function cpGuardarMatchesExistente(){
   });
 }
 
-// Helper: ajusta en_viaje de forma segura (lee fresco, evita negativos)
+// Ajusta el "en viaje" de un producto. 2026-12-17: va por ajustar_stock (la base suma o resta con la fila trabada y
+// no baja de 0). Antes leía el valor y lo volvía a escribir: dos ajustes seguidos del mismo producto se pisaban.
+// Queda en el historial de stock con su motivo. Si falla avisa en pantalla (antes fallaba en silencio).
 function _pvAjustarEnViaje(prodId,delta,motivo){
-  return apiGet('productos','select=id,nombre,en_viaje&id=eq.'+prodId).then(function(rows){
-    var p=rows&&rows[0];
-    if(!p)return;
-    var actual=parseInt(p.en_viaje)||0;
-    var nuevo=Math.max(0,actual+delta);
-    return apiPatch('productos',{en_viaje:nuevo},'id=eq.'+prodId).then(function(){
-      // FIX 3 (2026-05-11): loguear ajuste de en_viaje
-      _logMovStock({pid:prodId,nombre:p.nombre||('Prod #'+prodId),
-        tipo:'ajuste',cantidad:Math.abs(delta),
-        stockAntes:actual,stockDespues:nuevo,
-        motivo:'En_viaje '+(delta>0?'+':'')+delta+' — '+(motivo||'sin motivo')});
-    });
-  }).catch(function(e){console.error('[pvEnViaje] err motivo='+motivo,e);});
+  var d=parseInt(delta)||0;
+  if(!prodId||!d)return Promise.resolve();
+  return patchStockFresco(prodId,{en_viaje:d},'En viaje '+(d>0?'+':'')+d+' — '+(motivo||'sin motivo')).catch(function(e){
+    console.error('[pvEnViaje] err motivo='+motivo,e);
+    toast('⚠️ No se pudo actualizar "en viaje" del producto #'+prodId+' — revisalo','terr');
+  });
 }
 
 
@@ -30401,8 +30443,8 @@ function editarItemsPedidoProveedor(pedidoId){
   apiGet("pedidos_proveedor","select=*&id=eq."+pedidoId+"&limit=1").then(function(pd){
     if(!Array.isArray(pd)||!pd.length)return;
     var pedido=pd[0];
-    apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId+"&order=id").then(function(items){
-      items=Array.isArray(items)?items:[];
+    apiGet("pedidos_proveedor_items","select=*&pedido_id=eq."+pedidoId+"&estado_item=neq.cancelado&order=id").then(function(items){
+      items=Array.isArray(items)?items:[];   // sin los que ya se quitaron (volvían a aparecer y a sumar en el total)
       var mo=document.getElementById("moEditPedProv");
       if(!mo){
         mo=document.createElement("div");
@@ -30694,57 +30736,42 @@ function eliminarPedidoProveedor(id){
     _eliminarPedidoProveedorConf(id,msg);
   });
 }
+// Lo que un renglón tiene sumado en "en viaje" (misma regla que belle_chequeo_diario, control 16).
+function _ppEnViajeDe(estadoItem,qPed,qRec,pedidoCerrado){
+  var falta=Math.max(0,(qPed||0)-(qRec||0));
+  if(estadoItem==='parcial')return falta;
+  if(pedidoCerrado)return 0;
+  if(estadoItem==='en_stock'||estadoItem==='cancelado'||estadoItem==='recibido')return 0;
+  return qPed||0;
+}
 function _eliminarPedidoProveedorConf(id,msg){
   bellConfirm(msg, function(){
 
-  // Leer items con todos los campos relevantes
-  apiGet('pedidos_proveedor_items','select=producto_id,cantidad_pedida,cantidad_recibida,estado_item&pedido_id=eq.'+id).then(function(items){
-    var proms=[];
+  // 2026-12-17 · Cuánto "en viaje" hay que sacar: la MISMA cuenta que el chequeo diario (control 16).
+  //   pedido abierto (en camino / controlado): cada renglón con producto tiene sumado lo pedido, salvo lo que ya entró
+  //     (en_stock → 0, parcial → lo que falta). Antes un renglón "faltante" o "agregar después" de un pedido controlado
+  //     que todavía NO se había agregado al stock no se descontaba y quedaba "en viaje" para siempre.
+  //   pedido ya recibido: solo queda en viaje lo que falta de los parciales.
+  Promise.all([
+    apiGet('pedidos_proveedor_items','select=producto_id,cantidad_pedida,cantidad_recibida,estado_item&pedido_id=eq.'+id),
+    apiGet('pedidos_proveedor','select=estado&id=eq.'+id+'&limit=1')
+  ]).then(function(rr){
+    var items=rr[0];
+    var cerrado=!!(Array.isArray(rr[1])&&rr[1][0]&&rr[1][0].estado==='recibido');
+    var porProd={};
     if(Array.isArray(items)){
       items.forEach(function(it){
         if(!it.producto_id)return; // sin match → no tocar nada
-
         var qPed=parseInt(it.cantidad_pedida)||0;
         var qRec=parseInt(it.cantidad_recibida)||0;
-        var enViajeAjuste=0;
-
-        // Decidir cuánto descontar de en_viaje según el estado actual del item
-        switch(it.estado_item){
-          case 'macheado':
-          case 'controlado':
-          case 'borrador_match':
-            // El item tiene en_viaje sumado completo → descontar todo
-            enViajeAjuste=-qPed;
-            break;
-          case 'parcial':
-            // Llegó algo, pero todavía hay pendiente en viaje → descontar el pendiente
-            enViajeAjuste=-(qPed-qRec);
-            if(enViajeAjuste>0)enViajeAjuste=0; // por si recibido > pedido
-            break;
-          case 'faltante':
-            // FIX 2026-05-18 BUG #24: el estado 'faltante' significa que ya pasó por
-            // _doAgregarAlStock (rama toDiscount) y el en_viaje YA fue bajado allí.
-            // NO volver a bajarlo (causaría doble-resta).
-            enViajeAjuste=0;
-            break;
-          case 'en_stock':
-          case 'recibido':
-          case 'cancelado':
-          case 'pendiente_catalogo':
-          case 'nuevo':
-          case 'pendiente':
-            // No tocar en_viaje (no fue sumado o ya fue descontado)
-            enViajeAjuste=0;
-            break;
-          default:
-            enViajeAjuste=0;
-        }
-
-        if(enViajeAjuste!==0){
-          proms.push(_pvAjustarEnViaje(it.producto_id,enViajeAjuste,'Eliminar pedido '+id));
-        }
+        var q=_ppEnViajeDe(it.estado_item,qPed,qRec,cerrado);
+        if(q>0)porProd[it.producto_id]=(porProd[it.producto_id]||0)+q;
       });
     }
+    // un ajuste por producto (dos renglones del mismo producto se pisaban al ir en paralelo)
+    var proms=Object.keys(porProd).map(function(pid){
+      return _pvAjustarEnViaje(parseInt(pid),-porProd[pid],'Eliminar pedido '+id);
+    });
     return Promise.all(proms);
   }).then(function(){
     return apiDelete('pedidos_proveedor_items','pedido_id=eq.'+id);
@@ -30778,8 +30805,8 @@ function guardarControlPedido(){
   // FIX 2026-05-16: releer items frescos de BD para no duplicar si ya están "controlado"/"recibido"/"en_stock"
   apiGet('pedidos_proveedor_items','select=id,producto_id,cantidad_pedida,estado_item,nombre_proveedor,precio_usd&pedido_id=eq.'+pedidoIdLocal).then(function(freshItems){
     if(!Array.isArray(freshItems)){_liberarCtrl();toast('Error leyendo items','terr');return;}
-    var estadoPorId={};
-    freshItems.forEach(function(it){estadoPorId[it.id]=it.estado_item;});
+    var estadoPorId={}, prodAntesPorId={};
+    freshItems.forEach(function(it){estadoPorId[it.id]=it.estado_item;prodAntesPorId[it.id]=it.producto_id||null;});
 
     var decisions=_controlDecisions;
     var proms=[];
@@ -30839,78 +30866,27 @@ function guardarControlPedido(){
       if(noLlego && !patch.observacion){
         patch.observacion='Producto NO llegó (faltante total)';
       }
-      // PATCH con filtro de estado — solo si el item NO está en estados ya procesados
-      proms.push(apiPatch('pedidos_proveedor_items',patch,'id=eq.'+itemId+'&estado_item=not.in.(controlado,recibido,en_stock)'));
+      // (el PATCH del renglón va más abajo, junto con su ajuste de "en viaje")
 
-      // ── Manejar en_viaje y stock ────────────────────────────────────
-      // ════════════════════════════════════════════════════════════════
-      // 🐛 FIX BUG #18 (2026-05-18) — PED-881343 MEGA: doble suma
-      // ANTES: si el item venía 'macheado' o 'borrador_match', al confirmar
-      // CONTROL ya se SUMABA stock_actual. Después al apretar "Agregar al
-      // stock", `_doAgregarAlStock` también sumaba → DUPLICACIÓN.
-      //
-      // AHORA: el control SOLO valida cantidades y cambia estado_item.
-      // El stock se suma EXCLUSIVAMENTE desde `_doAgregarAlStock` (botón
-      // "Agregar al stock"). Esa función ya tiene locks anti-duplicación.
-      //
-      // El en_viaje también se maneja allá. Acá solo lo bajamos cuando
-      // un item macheado se convierte en NUEVO (porque su en_viaje viejo
-      // quedaría huérfano).
-      // ════════════════════════════════════════════════════════════════
-
-      // CASO 1: acción=nuevo y el item YA ESTABA macheado en BD
-      // → el en_viaje fue sumado previamente → hay que bajarlo
-      if(d.catalogoAccion==='nuevo'&&itemOrig.producto_id&&
-         (estadoActual==='macheado'||estadoActual==='borrador_match')){
-        var pidViejo=itemOrig.producto_id;
-        proms.push(
-          apiGet('productos','select=id,en_viaje&id=eq.'+pidViejo).then(function(rows){
-            var p=rows&&rows[0];if(!p)return;
-            var nv=Math.max(0,(p.en_viaje||0)-cantPedida);
-            return apiPatch('productos',{en_viaje:nv},'id=eq.'+pidViejo);
-          }).catch(function(e){console.error('[belle] error silencioso:',e);})
-        );
-      }
-
-      // ════════════════════════════════════════════════════════════════
-      // 🐛 FIX BUG #32 (2026-05-18): subir en_viaje cuando se confirma
-      // un item que venía de 'pendiente' o 'pendiente_catalogo' con auto-match.
-      // Sin esto, `_doAgregarAlStock` bajaría en_viaje que nunca subió y se
-      // comería en_viaje legítimo de otros pedidos del mismo producto.
-      // ════════════════════════════════════════════════════════════════
-      // 🛠️ 2026-08 AUDITORÍA: 'faltante' NO va en esta lista — un item que quedó faltante en
-      // el control TIENE su en_viaje todavía sumado (se descuenta recién en _doAgregarAlStock).
-      // Al re-controlarlo como macheado se le volvía a sumar cantidad_pedida (doble carga).
-      var EN_VIAJE_NO_SUMADO=['pendiente','pendiente_catalogo','nuevo','borrador','borrador_nuevo'];
-      var ahoraEstaMacheado=(estadoItem==='macheado');
-      var antesNoTeniaEnViaje=EN_VIAJE_NO_SUMADO.indexOf(estadoActual)>=0;
-      if(ahoraEstaMacheado && antesNoTeniaEnViaje && d.prodId){
-        var pidSubir=d.prodId;
-        proms.push(
-          apiGet('productos','select=id,en_viaje&id=eq.'+pidSubir).then(function(rows){
-            var p=rows&&rows[0];if(!p)return;
-            var nv=(p.en_viaje||0)+cantPedida;
-            return apiPatch('productos',{en_viaje:nv},'id=eq.'+pidSubir);
-          }).catch(function(e){console.error('[belle] error silencioso:',e);})
-        );
-      }
-
-      // ════════════════════════════════════════════════════════════════
-      // 🐛 FIX (2026-07): CAMBIO de match sobre un item que YA tenía en_viaje.
-      // Si el item venía 'macheado'/'borrador_match' (en_viaje sumado al producto
-      // VIEJO) y el admin lo re-machea a OTRO producto → mover el en_viaje del
-      // viejo al nuevo. Sin esto, el viejo quedaba con en_viaje fantasma y el
-      // nuevo sin él (bug reportado: cambiar el macheo no modificaba el en viaje).
-      // ════════════════════════════════════════════════════════════════
-      var _estabaSumado=(estadoActual==='macheado'||estadoActual==='borrador_match') && itemOrig.producto_id;
-      if(ahoraEstaMacheado && _estabaSumado && d.prodId && d.prodId!==itemOrig.producto_id){
-        proms.push(_pvAjustarEnViaje(itemOrig.producto_id,-cantPedida,'Cambio match en control (item '+itemId+')'));
-        proms.push(_pvAjustarEnViaje(d.prodId,+cantPedida,'Cambio match en control (item '+itemId+')'));
-      }
-
-      // CASO 2 ELIMINADO (era el bug): control NO suma stock_actual.
-      // El stock se agrega cuando el admin pulsa "Agregar al stock"
-      // (función _doAgregarAlStock).
+      // ── "En viaje" (2026-12-17, rehecho) ──────────────────────────────
+      // El control NO suma stock (eso es "Agregar al stock"). Lo único que mueve es el "en viaje" cuando cambia
+      // a qué producto apunta el renglón. Regla única, la misma del chequeo diario: en un pedido abierto, todo
+      // renglón con producto tiene sumado lo pedido. Entonces: si el producto guardado cambia, se saca del de
+      // antes y se suma al de ahora. Reemplaza a los tres casos sueltos de antes, que dejaban huecos (un renglón
+      // "agregar después" o "faltante" que volvía a machearse sumaba dos veces; uno que pasaba a "nuevo" desde
+      // esos estados no se descontaba).
+      var pidAntes=(_ppEnViajeDe(estadoActual,1,0,false)>0)?(prodAntesPorId[itemId]||null):null;
+      var pidAhora=prodIdFinal||null;
+      // PATCH con filtro de estado — solo si el item NO está en estados ya procesados. El "en viaje" se ajusta
+      // recién cuando ese renglón quedó guardado (si el renglón falla, no se mueve nada de él).
+      proms.push(apiPatch('pedidos_proveedor_items',patch,'id=eq.'+itemId+'&estado_item=not.in.(controlado,recibido,en_stock)').then(function(){
+        if(pidAntes===pidAhora || !(cantPedida>0))return;
+        var mot='Control del pedido '+pedidoIdLocal+' (renglón '+itemId+')';
+        return Promise.all([
+          pidAntes?_pvAjustarEnViaje(pidAntes,-cantPedida,mot):null,
+          pidAhora?_pvAjustarEnViaje(pidAhora,+cantPedida,mot):null
+        ]);
+      }));
     });
 
     if(procesadosSkip > 0 && proms.length === 0){
@@ -30921,18 +30897,20 @@ function guardarControlPedido(){
       return;
     }
 
-    // Mark pedido as controlado
+    // 2026-12-17: EN ORDEN. Primero los renglones; si uno falla, el pedido NO se marca "controlado" (antes iba todo
+    // a la vez: con un renglón sin guardar el pedido quedaba controlado igual, y ese renglón entraba como "no llegó").
     var userName=(document.getElementById('sbUser')||{}).textContent||'Admin';
-    proms.push(apiPatch('pedidos_proveedor',{
-      estado:'controlado',
-      controlado_por: userName.trim(),
-      controlado_at: new Date().toISOString()
-    },'id=eq.'+pedidoIdLocal));
-
+    var nItems=proms.length;
     Promise.all(proms).then(function(){
+      return apiPatch('pedidos_proveedor',{
+        estado:'controlado',
+        controlado_por: userName.trim(),
+        controlado_at: new Date().toISOString()
+      },'id=eq.'+pedidoIdLocal);
+    }).then(function(){
       _liberarCtrl();
       toast('Control guardado correctamente'+(procesadosSkip>0?' ('+procesadosSkip+' items ya estaban procesados)':''),'tok');
-      _logAct('control_pedido',{pedido_id:pedidoIdLocal,items_procesados:proms.length-1,saltados:procesadosSkip});
+      _logAct('control_pedido',{pedido_id:pedidoIdLocal,items_procesados:nItems,saltados:procesadosSkip});
       cerrarModal('moControlPedido');
       loadPedidosProveedor();
     }).catch(function(e){
