@@ -680,7 +680,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   el botón de abajo dice "Ver en el catálogo" (abre `index.html?ir=pestana&p=regaleria`). Sin género, notas, acordes ni decant. Estilos en
   `#cardRgCss` (clase `da rg`). En el catálogo: botón de compartir en cada producto de la pestaña de packaging (`.rg-share` en `_rgCardHTML`) y
   `compartirProducto` reconoce packaging (`_rgHermanos` / `_rgNombreFam` en `catalogo-4.js`; el mensaje de WhatsApp lleva tamaño, colores y
-  precios por pack). **Pie de TODAS las tarjetas (perfumes también): la B del logo** (`belle-icon-192.png`, clase `.flogo`) + "Distribuidora
+  precios por pack). **Pie de TODAS las tarjetas (perfumes también): la B del logo** (`img/belle-b.png`: cuadrado dorado LISO, sin esquinas redondeadas ni margen transparente —el redondeo y el borde los pone el CSS; con el ícono de la app quedaba un filete blanco—, clase `.flogo`) + "Distribuidora
   Belle": antes iba la palabra "Belle" con letras degradadas, que en la imagen descargada salía como un rectángulo dorado (la librería que
   arma la imagen no dibuja texto con degradé: **no usar `background-clip:text` dentro de `#shareCard`**). Probar: abrir `card.html?id=…` con
   Playwright sirviendo el sitio con `ctx.route` y llamar a `descargarImg()` (la descarga tiene que traer las fotos y la B).
