@@ -662,6 +662,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `pendiente` + `es_nuevo`) + `ajustar_stock(pid,0,0,0,0,+cantidad,'Pedido PED-… — en viaje (Ayudante)')` por cada macheado. Todo en
     un `DO` (si algo falla no queda nada), verificando que el total dé igual que la nota y que "en viaje" coincida con los pedidos.
     Los que no están en el catálogo se dan de alta al controlar el pedido (asistente de producto nuevo).
+    **Productos nuevos de un pedido, "así nomás" (Ger, mismo día: "creámelos y dejalos ocultos, después les cargamos bien los
+    datos"):** fila en `productos_priv` con `activo = true`, **`oculto = true`** (no sale en el catálogo; en Stock se ve con el
+    botón de oculto), nombre `MARCA - Nombre` (con `| EDP` solo si se sabe la concentración), costo de la nota, `costo_log` 2,5,
+    `cat` '3', márgenes PROVISORIOS copiados de productos de costo parecido (los precios x10 / x3 los calcula la base; la lista se
+    deja en x3 × 1,16 porque sin precio de Mercado Libre la base no la calcula), sin foto ni notas. Después se engancha el renglón
+    del pedido (`producto_id`, `es_nuevo = false`, `borrador_match`) y se suma su "en viaje". Avisarle a Ger qué quedó provisorio.
   - Diferencia que quedó a propósito: en el panel admin el primer control arranca con "llegó todo"; en el del vendedor arranca en 0
     (hay que cargar cada cantidad). Falta que Ger diga si lo quiere igual en los dos.
   - Bancos de prueba: `docs/herramientas/panel-pruebas/viaje.js` (admin) y `viaje-vend.js` (vendedor).
