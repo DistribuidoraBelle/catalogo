@@ -647,10 +647,21 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     elegir cuál (abría solo la primera); la fecha estimada se puede borrar; el asistente de producto nuevo espera a que el renglón quede
     vinculado antes de agregar al stock. Marcela: las guías se ven y se guardan como lista y "Seguir" abre Vía Cargo (abría Correo
     Argentino con el texto crudo).
-  - **Pendiente, del lado de la base (falta el visto bueno de Ger):** en `_pedido_stock_aplicar`, un renglón al que le llegó TODO
-    fallado (recibidas = falladas) se saltea: no baja de "en viaje", no genera el reclamo y no aparece en Reclamos. Y lo de fondo:
-    guardar el control sigue siendo varias escrituras desde el navegador (3 copias: admin, vendedor, Marcela sin entrada); lo prolijo
-    es una función del servidor como `pedido_agregar_al_stock`.
+  - **Renglón al que le llega TODO fallado (aplicado en la base el 2026-12-17, `docs/sql/2026-12-17-pedido-stock-todo-fallado.sql`):**
+    antes `_pedido_stock_aplicar` lo salteaba (no bajaba de "en viaje", sin reclamo, no aparecía en Reclamos). Ahora pasa a
+    `fallado`, baja de "en viaje" todo lo pedido, deja el reclamo "Producto fallado…" (alta) y va en `descontados` con
+    `motivo: 'llegó todo fallado'` (el resumen del panel lo muestra aparte). No suma stock. En Reclamos → Fallados el botón
+    "Descontar del stock" no aparece si no entró ninguna (las falladas nunca entran al stock: el servidor suma solo las buenas).
+    La migración cambia SOLO ese tramo del texto actual de la función (con control de huella): **para tocar esa función, mismo método.**
+  - **Sigue pendiente lo de fondo:** guardar el control son varias escrituras desde el navegador (3 copias: admin, vendedor,
+    Marcela sin entrada); lo prolijo es una función del servidor como `pedido_agregar_al_stock`.
+  - **Cargar un pedido desde una nota del proveedor (2026-12-17, Ger mandó la foto de una nota de Supreme: "armame el pedido"):**
+    se crea directo como lo deja "Confirmar pedido" del Ayudante: fila en `pedidos_proveedor` (`PED-` + 6 dígitos, proveedor en
+    mayúsculas como los otros, estado `pendiente`, la nota en `notas`) + un renglón por producto en `pedidos_proveedor_items`
+    (`marca` = el proveedor, `codigo_proveedor` = código de la nota, con producto → `borrador_match`; sin producto en el catálogo →
+    `pendiente` + `es_nuevo`) + `ajustar_stock(pid,0,0,0,0,+cantidad,'Pedido PED-… — en viaje (Ayudante)')` por cada macheado. Todo en
+    un `DO` (si algo falla no queda nada), verificando que el total dé igual que la nota y que "en viaje" coincida con los pedidos.
+    Los que no están en el catálogo se dan de alta al controlar el pedido (asistente de producto nuevo).
   - Diferencia que quedó a propósito: en el panel admin el primer control arranca con "llegó todo"; en el del vendedor arranca en 0
     (hay que cargar cada cantidad). Falta que Ger diga si lo quiere igual en los dos.
   - Bancos de prueba: `docs/herramientas/panel-pruebas/viaje.js` (admin) y `viaje-vend.js` (vendedor).
