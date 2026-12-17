@@ -671,6 +671,19 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   - Diferencia que quedó a propósito: en el panel admin el primer control arranca con "llegó todo"; en el del vendedor arranca en 0
     (hay que cargar cada cantidad). Falta que Ger diga si lo quiere igual en los dos.
   - Bancos de prueba: `docs/herramientas/panel-pruebas/viaje.js` (admin) y `viaje-vend.js` (vendedor).
+- **Tarjeta para compartir de PACKAGING / regalería (2026-12-17, pedido de Ger; aprobó la muestra en imagen).** `card.html?id=<producto>`
+  con `tipo = 'regaleria'` ya no usa la tarjeta de perfume (salía "UNISEX", "10 o más / 3 o más / lista" y "Decant 5ml"): `cargarRegaleria(p)`
+  trae los hermanos del grupo (`grupo_id`, activos, no ocultos, con stock) y `renderCardRegaleria(p, lista)` arma: fotos de TODOS los colores
+  disponibles del mismo tamaño con su etiqueta (`.rg-cols` / `.rg-col`; un producto solo con varias `fotos` las muestra todas, sin etiqueta),
+  nombre de la familia sin el color (`_rgcNombre`: lo que tienen en común los nombres del grupo), tamaño (`medidas`) y cantidad de colores,
+  precios por unidad y por pack (`_rgcTiers` = mismos tramos que `_rgTiers` del catálogo, con "c/u" y "Ahorrás N%"), la descripción si hay, y
+  el botón de abajo dice "Ver en el catálogo" (abre `index.html?ir=pestana&p=regaleria`). Sin género, notas, acordes ni decant. Estilos en
+  `#cardRgCss` (clase `da rg`). En el catálogo: botón de compartir en cada producto de la pestaña de packaging (`.rg-share` en `_rgCardHTML`) y
+  `compartirProducto` reconoce packaging (`_rgHermanos` / `_rgNombreFam` en `catalogo-4.js`; el mensaje de WhatsApp lleva tamaño, colores y
+  precios por pack). **Pie de TODAS las tarjetas (perfumes también): la B del logo** (`belle-icon-192.png`, clase `.flogo`) + "Distribuidora
+  Belle": antes iba la palabra "Belle" con letras degradadas, que en la imagen descargada salía como un rectángulo dorado (la librería que
+  arma la imagen no dibuja texto con degradé: **no usar `background-clip:text` dentro de `#shareCard`**). Probar: abrir `card.html?id=…` con
+  Playwright sirviendo el sitio con `ctx.route` y llamar a `descargarImg()` (la descarga tiene que traer las fotos y la B).
 - **Reportes PRO** (2026-12-05, `js/reportes-pro.js`, archivo aparte a propósito): motor de gráficos nuevo + pestaña **Resumen** (la que abre
   por defecto). El archivo **reemplaza** `_repChartXY` / `_repChartBarras` / `_repChartDona` / `_repKPI` de `belle.html` guardando la versión
   vieja: si una función nueva tira error se usa la vieja, y si el archivo no carga Reportes abre en Financiero como siempre. Los gráficos se

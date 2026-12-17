@@ -117,6 +117,20 @@ function _rgTiersHTML(p,idx){
   }).join('')+"</div>";
 }
 // fotos del producto: principal (o la de la familia) + fotos extra cargadas en Belle
+// 2026-12-17 · Para la tarjeta de compartir (card.html): los colores disponibles del mismo grupo y el nombre sin el color.
+function _rgHermanos(p){
+  if(!p) return [];
+  var l=p.grupo_id?(allProds||[]).filter(function(x){ return _rgEsReg(x)&&x.grupo_id===p.grupo_id&&!_rgOcultoCat(x)&&(x.stock_actual||0)>0; }):[];
+  if(!l.some(function(x){ return x.id===p.id; })) l.push(p);
+  return l.sort(function(a,b){ return (a.regaleria_orden||0)-(b.regaleria_orden||0)||a.id-b.id; });
+}
+function _rgNombreFam(p){   // "Bolsa Carterita Negra / Roja" → "Bolsa Carterita" (lo que tienen en común los nombres)
+  var l=_rgHermanos(p); if(l.length<2) return (p&&(p.nombre||p.familia))||'';
+  var ns=l.map(function(x){ return String(x.nombre||'').trim().split(/\s+/); }), out=[];
+  for(var i=0;i<ns[0].length;i++){ var w=ns[0][i]; if(ns.every(function(a){ return (a[i]||'').toLowerCase()===w.toLowerCase(); })) out.push(w); else break; }
+  var n=out.join(' ').replace(/[\s·\-–|,]+$/,'');
+  return n.length>=5?n:(p.familia||p.nombre||'');
+}
 function _rgFotosDe(p){
   var out=[]; var f=_rgFoto(p); if(f) out.push(f);
   (Array.isArray(p.fotos)?p.fotos:[]).forEach(function(u){ if(u&&out.indexOf(u)<0) out.push(u); });
@@ -188,7 +202,9 @@ function _rgCardHTML(f,idx){
   var fotos=_rgFotosDe(p);
   return "<div class='rg-card' id='rgc_"+idx+"'>"+
     "<div class='rg-img"+(fotos.length>1?" rg-gal ef-"+_catEsc(p.fotos_efecto||'fundido'):"")+"' data-pid='"+p.id+"' data-seg='"+(parseFloat(p.fotos_seg)||3.5)+"'>"+(fotos.length?fotos.map(function(u,i){ return "<img src='"+_catEsc(u)+"' alt='"+_catEsc(f.nombre)+"' loading='lazy' class='"+(i===0?'act':'')+"'>"; }).join('')+(fotos.length>1?"<span class='rg-dots'>"+fotos.map(function(_,i){ return "<i class='"+(i===0?'act':'')+"'></i>"; }).join('')+"</span><button type='button' class='rg-gal-n' onclick='_rgGalPaso(this,1)' aria-label='Siguiente foto'>›</button>":""):"<span class='rg-ph'>"+(gl?gl[2]:'🎁')+"</span>")+
-      (gl?"<span class='rg-tag'>"+gl[1].replace(/s$/,'')+"</span>":'')+"</div>"+
+      (gl?"<span class='rg-tag'>"+gl[1].replace(/s$/,'')+"</span>":'')+
+      "<button type='button' class='rg-share' onclick='event.stopPropagation();compartirProducto("+p.id+")' title='Compartir' aria-label='Compartir'><svg width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='18' cy='5' r='2.6'/><circle cx='6' cy='12' r='2.6'/><circle cx='18' cy='19' r='2.6'/><path d='M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4'/></svg></button>"+
+      "</div>"+
     "<div class='rg-body'>"+
       "<div class='rg-name'>"+_catEsc(f.nombre)+"</div>"+
       (p.medidas?"<span class='rg-tam' title='Tamaño'><i>📐</i>"+_catEsc(p.medidas)+"</span>":'')+

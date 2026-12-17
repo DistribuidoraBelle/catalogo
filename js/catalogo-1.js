@@ -10715,6 +10715,8 @@ function compartirProducto(prodId){
   if(!p)return;
   var base=location.href.split('/').slice(0,-1).join('/')+'/';
   var link=base+'card.html?id='+prodId;
+  // 2026-12-17: packaging (bolsas, tarjetas…) → su tarjeta muestra todos los colores, el tamaño y los precios por pack
+  var _esRg=(p.tipo==='regaleria' && typeof _rgNombreFam==='function');
 
   // Remove existing modal if any
   var old=document.getElementById('moCompartirCat');
@@ -10731,7 +10733,7 @@ function compartirProducto(prodId){
         "<span style='font-size:.95rem;font-weight:600;color:#5a4a30;letter-spacing:.01em'>Compartir producto</span>"+
         "<button onclick='_moCompartirCatCerrar()' style='background:transparent;border:none;font-size:1.2rem;cursor:pointer;color:#b89e6e;line-height:1;padding:0;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%' onmouseover='this.style.background=\"rgba(184,158,110,.12)\"' onmouseout='this.style.background=\"transparent\"'>&times;</button>"+
       "</div>"+
-      "<div style='padding:.8rem 1.2rem .9rem;font-size:.72rem;color:#9a8870;font-style:italic'>"+_prodMl(p.nombre, p.ml)+"</div>"+
+      "<div style='padding:.8rem 1.2rem .9rem;font-size:.72rem;color:#9a8870;font-style:italic'>"+(_esRg?_catEsc(_rgNombreFam(p)):_prodMl(p.nombre, p.ml))+"</div>"+
       "<div style='padding:0 1.2rem 1.2rem;display:flex;flex-direction:column;gap:.55rem'>"+
         // Botón 0: WhatsApp (mensaje armado con nombre + precio + dupe + link)
         "<button id='_btnCpWsp' style='display:flex;align-items:center;gap:.7rem;background:#25D366;color:#fff;border:none;border-radius:12px;padding:.9rem 1rem;cursor:pointer;font-size:.78rem;font-weight:600;text-align:left;width:100%;box-shadow:0 4px 14px rgba(37,211,102,.3);transition:all .2s' onmouseover='this.style.transform=\"translateY(-1px)\"' onmouseout='this.style.transform=\"translateY(0)\"'>"+
@@ -10759,6 +10761,18 @@ function compartirProducto(prodId){
 
   var _btnWsp=document.getElementById('_btnCpWsp');
   if(_btnWsp) _btnWsp.onclick=function(){
+    if(_esRg){
+      var _f2=function(v){return "$"+Math.round(v||0).toLocaleString('es-AR');};
+      var _her=_rgHermanos(p), _dat=[];
+      if(p.medidas) _dat.push(String(p.medidas).replace(/\s*x\s*/gi,' × '));
+      if(_her.length>1) _dat.push(_her.length+" colores: "+_her.map(function(x){ return x.color||''; }).filter(Boolean).join(', '));
+      else if(p.color) _dat.push(p.color);
+      var _ts=_rgTiers(p).map(function(t){ return t.cant>1?("pack x"+t.cant+" "+_f2(t.precio)):(_f2(t.precio)+" c/u"); }).join(" · ");
+      var _m="\uD83C\uDF81 "+_rgNombreFam(p)+"\n"+(_dat.length?(_dat.join(" · ")+"\n"):"")+_ts+"\n\nMir\u00e1 las fotos: "+link+"\n\nDistribuidora Belle \uD83C\uDF38";
+      window.open("https://wa.me/?text="+encodeURIComponent(_m),"_blank");
+      setTimeout(_moCompartirCatCerrar,400);
+      return;
+    }
     var precioTxt=""; try{var r=_slVista(calcP(p)); if(r){ function _f(v){return "$"+Math.round(v||0).toLocaleString('es-AR');}
       if(p.precio_pestana>0){ precioTxt=_f(p.precio_pestana); }
       else { var ps=[]; if(r.pi>0)ps.push("lista "+_f(r.pi)); if(r.pe>0)ps.push("x3 "+_f(r.pe)); if(r.pm>0)ps.push("x10 "+_f(r.pm)); precioTxt=ps.join(" · "); }
