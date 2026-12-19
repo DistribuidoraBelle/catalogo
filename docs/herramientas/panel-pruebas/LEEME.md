@@ -25,3 +25,21 @@ node pagscmp.js /tmp/p-head.json /tmp/p-nuevo.json     # tiene que dar 0 pantall
 Notas: la base de mentira usa la hora del momento, así que las dos corridas van a la par. Hay que cortar
 `**/js/vendor/supabase-*` (ya lo hace `pags.js`): si no, el panel vuelve a la pantalla de ingreso.
 Los bancos de cobros (nuevo contra viejo, pedido por pedido) vivían en el scratchpad y no se guardaron.
+
+## Auditoría completa del panel (`auditoria/`, 2026-12-19)
+
+Lo que se usó para auditar `belle.html` entero. Sirve para repetirla después de un cambio grande.
+
+| Archivo | Para qué |
+|---|---|
+| `ext.js [carpeta] > /dev/null` → `q.json` | Saca TODAS las llamadas a la base que hace el panel (tabla, columnas, filtros, orden, campos que escribe, funciones y sus parámetros). |
+| `val.js q.json` | Las compara con el esquema real (`schema.json`): tiene que dar `PROBLEMAS 0`. Encuentra columnas y tablas que no existen. |
+| `schema.json` / `tipos.json` | Tablas y columnas reales (83 tablas). **Se rehacen con SQL** (`information_schema.columns`) cuando cambia la base. |
+| `cat.js` + `eslint.config.js` + `lrep.js` | Une todos los scripts del panel y les pasa ESLint (`no-undef`): variables y funciones que no existen. Hace falta `npm i eslint` en una carpeta temporal. |
+| `hand.js` | Botones (`onclick`, `onchange`…) que llaman a funciones que no existen. |
+| `mock2.js` | Base de mentira ESTRICTA: armada con el esquema real; una consulta a una columna que no existe falla igual que en la base. |
+| `mono.js <carpeta> <salida.json> <pantallas \| i/n>` + `mrep.js` | Entra a cada pantalla y toca cada botón (una vez por tipo de acción, también dentro de las ventanas que se abren). Anota errores y consultas inválidas. |
+| `casos.js <carpeta>` y `casos-2.js <carpeta>` | Casos puntuales de plata y stock (reclamos, ajuste rápido, editar venta, cobro con seña, pedido financiado, borrador del control, producto nuevo desde un pedido, pedido sin nada que llegó, cliente con pagos, ficha sin cargar). Tienen que terminar en `TODO OK`. |
+
+Orden recomendado después de tocar el panel: `chk.js` → `ext.js` + `val.js` → `pags.js` contra lo publicado → `casos.js` / `casos-2.js` → `viaje.js`.
+Ojo: en este entorno los procesos de fondo solo avanzan mientras corre un comando en primer plano.

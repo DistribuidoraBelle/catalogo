@@ -7837,7 +7837,7 @@ function loadDashboard(){
       } else {
         // Fetch items count per pedido
         var pedIds=pedProv.map(function(p){return p.id;});
-        apiGet("pedidos_proveedor_items","select=pedido_id,cantidad_pedida&pedido_id=in.("+pedIds.join(",")+")").then(function(items){
+        apiGet("pedidos_proveedor_items","select=pedido_id,cantidad_pedida&estado_item=neq.cancelado&pedido_id=in.("+pedIds.join(",")+")").then(function(items){
           var itemsByPed={};
           (Array.isArray(items)?items:[]).forEach(function(it){
             itemsByPed[it.pedido_id]=(itemsByPed[it.pedido_id]||0)+(it.cantidad_pedida||0);
@@ -12769,7 +12769,7 @@ function _adminReactivarPedido(id){
     if(!Array.isArray(data)||!data.length) return null;
     var p=data[0];
     if(p.estado!=='cancelado'){toast('El pedido no está cancelado','twarn');return null;}
-    return bellConfirmP('Reactivar este pedido?\n\n• Vuelve a estado "pendiente"\n• Se RE-RESERVA el stock de los items (descuenta stock_actual y suma a reserva)\n• Si no hay stock suficiente puede dar error\n\n¿Continuar?').then(function(_ok){ if(!_ok) return null;
+    return bellConfirmP('Reactivar este pedido?\n\n• Vuelve a estado "pendiente"\n• Se vuelve a APARTAR la mercadería de los productos\n• Si no alcanza el stock de alguno, no se reactiva y te avisa cuál\n\n¿Continuar?').then(function(_ok){ if(!_ok) return null;
       var nro=p.nro_orden||('WEB-'+id);
       var tx=_txNuevo(id, p.vendedor_id);
       tx.deshacer={ tipo:'reactivar', pedido_id:id, nro_orden:nro, estado:'cancelado' };
@@ -12795,6 +12795,22 @@ function _adminReactivarPedido(id){
         tx.ajustes.push({ pid:parseInt(it.producto_id,10), stock_actual:-qty, reserva:+qty, motivo:'Reactivar pedido '+nro });
       });
       return cadena.then(function(){
+        // 2026-12-19: antes de reactivar se mira que HAYA mercadería (lectura fresca). El cartel decía "si no hay stock
+        // puede dar error", pero no daba: la base dejaba el disponible en 0 y apartaba igual, o sea unidades que no existen.
+        var _nec={}; tx.ajustes.forEach(function(a){ if(a.pid && a.stock_actual<0) _nec[a.pid]=(_nec[a.pid]||0)-a.stock_actual; });
+        var _ids=Object.keys(_nec); if(!_ids.length) return true;
+        return apiGet('productos','select=id,nombre,stock_actual&id=in.('+_ids.join(',')+')').then(function(ps){
+          if(!Array.isArray(ps)) throw new Error('no se pudo leer el stock');
+          var _d={}; ps.forEach(function(x){ _d[x.id]=x; });
+          var _faltan=_ids.filter(function(k){ return !_d[k] || (parseInt(_d[k].stock_actual)||0) < _nec[k]; });
+          if(_faltan.length){
+            bellConfirm('No se puede reactivar: no alcanza el stock de\n\n'+_faltan.slice(0,8).map(function(k){ return '• '+((_d[k]&&_d[k].nombre)||('producto '+k))+' — hacen falta '+_nec[k]+', hay '+((_d[k]&&_d[k].stock_actual)||0); }).join('\n')+(_faltan.length>8?'\n…':'')+'\n\nNo se cambió nada. Si igual querés el pedido, armalo de nuevo con lo que hay.', function(){});
+            return false;
+          }
+          return true;
+        });
+      }).then(function(_puede){
+        if(!_puede) return null;
         _txLog(tx, id, 'pendiente', 'Reactivado por admin (stock re-reservado)', curUser||'admin');
         return _txEnviar(tx, _txToken('react'));
       });
@@ -14324,6 +14340,9 @@ function loadRegistros(){
   var ventasFilters="select=*&order=created_at.desc&limit=2000";
   // Estados de ventas vs pedidos son distintos. Mapear:
   var estVentas=estados.filter(function(e){return ['confirmada','devolucion','dev_parcial','cancelada','pendiente'].indexOf(e)>=0;});
+  // 2026-12-19: las ventas de períodos ya cerrados quedan como "archivada_periodo": son ventas confirmadas, van con ellas
+  // (antes Registros históricos no mostraba ninguna venta de un período cerrado).
+  if(estVentas.indexOf('confirmada')>=0 && estVentas.indexOf('archivada_periodo')<0) estVentas.push('archivada_periodo');
   if(estVentas.length) ventasFilters+="&estado=in.("+estVentas.join(',')+")";
   if(desde) ventasFilters+="&created_at=gte."+desde+"T00:00:00-03:00";
   if(hasta) ventasFilters+="&created_at=lte."+hasta+"T23:59:59-03:00";
@@ -14983,8 +15002,10 @@ function saveCuenta(){
   var editUid=document.getElementById("cEditUid").value;
   if(!nombre){toast("Nombre obligatorio","terr");return;}
   if(editUid){
+    // 2026-12-19: la contraseña se valida ANTES de guardar (antes se guardaba nombre / rol y recién después saltaba el error)
+    if(pass && pass.length<6){toast("La contraseña debe tener al menos 6 caracteres","terr");return;}
     _adminUsuariosCall({accion:"editar",auth_user_id:editUid,nombre:nombre,rol:rol,vendedor_id:vid}).then(function(){
-      if(pass){ if(pass.length<6){throw new Error("La contraseña debe tener al menos 6 caracteres");} return _adminUsuariosCall({accion:"resetpass",auth_user_id:editUid,password:pass}); }
+      if(pass){ return _adminUsuariosCall({accion:"resetpass",auth_user_id:editUid,password:pass}); }
     }).then(function(){toast("Cuenta actualizada ✓","tok");clearCuentaForm();loadCuentas();}).catch(function(e){toast("Error: "+(e.message||""),"terr");});
   } else {
     if(!email){toast("El email es obligatorio para crear","terr");return;}

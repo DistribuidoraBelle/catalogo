@@ -24,7 +24,7 @@ el código**: alcanza con preparar la base y activarla.
 | Rotación (tablas, funciones, reloj) | `docs/sql/2026-12-06-navidad-rotacion.sql` |
 | Configuración de la base (campaña, pestaña, oferta, reglas, llave, reloj) | `base.sql` (esta carpeta) |
 | Fotos de perfil de Instagram navideñas (20 opciones) | `marketing/instagram/perfil-navidad/` |
-| La versión exacta del código de 2026 | la versión `62a8667` del historial (`git checkout 62a8667 -- navidad index.html js`) |
+| La versión exacta del código de 2026 | **lo que quedó en `main` al terminar la campaña es la versión buena** (la carpeta `navidad/` siguió recibiendo arreglos después del lanzamiento: recortes rehechos, cartel del inicio, tarjeta al subir la cantidad, arranque más rápido; el último que la tocó fue `e6a8e27`). La del día del lanzamiento es `62a8667` (`git checkout 62a8667 -- navidad index.html js`), sirve solo como referencia. |
 | Cómo se armó, decisiones y gustos de Ger | `CLAUDE.md`, secciones "Navidad 2026" |
 
 ## Cómo relanzarla (≈ 15 minutos)
@@ -46,3 +46,10 @@ el código**: alcanza con preparar la base y activarla.
 
 ## Resultados de 2026
 Se completan cuando termine la campaña (ver `resultados.md`, se agrega el 26/12).
+
+## Verificado el 2026-12-19
+
+- En el repo: esta carpeta (`README.md` + `base.sql`), el código en `navidad/` y los 298 recortes de fotos (`navidad/botellas/` y `fotos/recortes/`).
+- En la base: la campaña `navidad` (activa hasta el 26/12 00:00), su pestaña (id 14), las 9 reglas de `navidad_plan`, 125 renglones publicados en `navidad_rotacion`, la llave `navidad_rotacion = on`, el reloj `belle-navidad-tick` y las 5 funciones (`_navidad_candidatos`, `_navidad_elegir`, `navidad_simular`, `navidad_rotar`, `navidad_tick`). Las funciones de la base coinciden con `docs/sql/2026-12-06-navidad-rotacion.sql` (solo difieren comentarios).
+- Respaldo diario de la base: salió bien del 14 al 18/12.
+- Lo único que falta es `resultados.md`, que se completa el 26/12 cuando termine.
