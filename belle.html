@@ -5909,7 +5909,13 @@ document.addEventListener('keydown', function(e){
 // ════════════════════════════════════════════════════════════════════
 
 // Columnas que se exportan e importan. id es obligatorio.
-var _CSV_COLS = ['id','nombre','empresa','precio_usd_x10','precio_usd_x3','precio_usd_x1','precio_decan','stock_actual','en_viaje','categoria','genero','ml','activo'];
+// 2026-12-19: columnas REALES de productos. Antes la lista tenía cuatro que no existen (precio_usd_x10 / x3 / x1 y categoria:
+// con un valor ahí fallaba el guardado entero de ese producto) y además stock_actual / en_viaje, que se escribían como número
+// fijo del archivo: pisaban lo vendido o recibido entre que se armó el archivo y se importó. El stock NO se importa por archivo
+// (se ajusta desde la tabla o la ficha, que dejan motivo e historial). Los precios x10 / x3 / lista los calcula la base a partir
+// de costo, ganancias y precio de Mercado Libre.
+var _CSV_COLS = ['id','nombre','empresa','costo_ind','gan_usd_may','gan_usd_med','precio_ml','precio_decan','cat','genero','ml','activo'];
+var _CSV_NUM = ['costo_ind','gan_usd_may','gan_usd_med','precio_ml','precio_decan','ml'];
 
 function _csvEscape(s){
   s = String(s==null?'':s);
@@ -5948,7 +5954,7 @@ function _csvParse(text){
 function _csvExportProds(){
   // Usa los productos VISIBLES (filtrados) en la pestaña actual
   // Para eso lee window._stockFiltrado si existe, sino prods completo
-  var data = window._stockFiltrado && window._stockFiltrado.length ? window._stockFiltrado : (prods || []);
+  var data = (function(){ try{ var f=stFiltered(); if(Array.isArray(f)&&f.length) return f; }catch(e){} return prods||[]; })();   // 2026-12-19: lo que está a la vista con los filtros (antes salía siempre todo)
   if(!data.length){ toast('Sin productos para exportar','twarn'); return; }
   // Modal propio en vez de confirm() (en la app instalada el nativo no se muestra)
   var _exportar=function(){
@@ -5981,12 +5987,13 @@ function _csvExportProds(){
 // que en Excel en español puede quedar todo junto en una sola columna por el separador).
 // Reutiliza la librería XLSX (SheetJS) que ya usa el resto del sistema.
 function _xlsxExportProds(){
-  var data = window._stockFiltrado && window._stockFiltrado.length ? window._stockFiltrado : (prods || []);
+  var data = (function(){ try{ var f=stFiltered(); if(Array.isArray(f)&&f.length) return f; }catch(e){} return prods||[]; })();   // 2026-12-19: lo que está a la vista con los filtros (antes salía siempre todo)
   if(!data.length){ toast('Sin productos para exportar','twarn'); return; }
   var _arrancar=function(){
   var doExport=function(){
     // Encabezados amigables (cada uno cae en su propia columna)
-    var headers=['ID','Nombre','Empresa','Precio x10 (u$d)','Precio x3 (u$d)','Precio de lista (u$d)','Precio decant (u$d)','Stock','En viaje','Categoría','Género','ML','Activo'];
+    // 2026-12-19: precios en pesos, los mismos de la tabla (calcP). Antes leía columnas que no existen y salían en blanco.
+    var headers=['ID','Nombre','Empresa','Precio x10 ($)','Precio x3 ($)','Precio de lista ($)','Precio decant ($)','Stock','En viaje','Categoría','Género','ML','Activo'];
     var rows=[headers];
     // Columnas numéricas: se empujan como número real para que Excel las trate como números.
     var num=function(v){ var n=parseFloat(v); return isNaN(n)?'':n; };
@@ -5995,13 +6002,13 @@ function _xlsxExportProds(){
         num(p.id),
         p.nombre||'',
         p.empresa||'',
-        num(p.precio_usd_x10),
-        num(p.precio_usd_x3),
-        num(p.precio_usd_x1),
-        num(p.precio_decan),
+        num((function(){ try{ return calcP(p).pm; }catch(e){ return p.precio_may_ars; } })()),
+        num((function(){ try{ return calcP(p).pe; }catch(e){ return p.precio_med_ars; } })()),
+        num((function(){ try{ return calcP(p).pi; }catch(e){ return p.precio_min_ars; } })()),
+        (parseFloat(p.precio_decan)>0?num(p.precio_decan):''),
         num(p.stock_actual),
         num(p.en_viaje),
-        (p.categoria!=null?String(p.categoria).replace('.0',''):''),
+        (p.cat!=null?String(p.cat).replace('.0',''):''),
         p.genero||'',
         num(p.ml),
         (p.activo===false?'No':'Sí')
@@ -6127,14 +6134,23 @@ function _csvImportProdsLeer(input){
         if(val === '' || val == null) return;
         // Convertir tipos
         var newVal = val;
-        if(['precio_usd_x10','precio_usd_x3','precio_usd_x1','precio_decan','stock_actual','en_viaje','ml'].indexOf(h)>=0){
-          newVal = parseFloat(val);
+        if(_CSV_NUM.indexOf(h)>=0){
+          newVal = parseFloat(String(val).replace(',','.'));
           if(isNaN(newVal)) return;
+          if(Math.abs(newVal-(parseFloat(origVal)||0))<0.0001 && origVal!=null) return;      // mismo número: no es un cambio
         } else if(h === 'activo'){
-          newVal = (val === 'true' || val === '1' || val === 'TRUE');
+          // acepta sí / no como los escribe Excel en español; cualquier otra cosa se ignora (antes "Sí" o "VERDADERO" desactivaban el producto)
+          var _b=String(val).trim().toLowerCase();
+          if(['true','1','si','sí','verdadero','x'].indexOf(_b)>=0) newVal=true;
+          else if(['false','0','no','falso'].indexOf(_b)>=0) newVal=false;
+          else return;
+          if(newVal === (origVal!==false)) return;
+        } else if(h === 'cat'){
+          newVal=String(val).trim().toUpperCase().replace('.0','');
+          if(['S','1','2','3','N'].indexOf(newVal)<0) return;
         }
         // Comparar
-        if(String(newVal) !== String(origVal||'')){
+        if(String(newVal) !== String(origVal==null?'':origVal)){
           diffs[h] = {from: origVal, to: newVal};
         }
       });
@@ -6196,7 +6212,7 @@ function _csvImportProdsEjecutar(){
   var ok = 0, fail = 0;
   function _proc(i){
     if(i >= cambios.length){
-      toast('Importación completa: '+ok+' OK · '+fail+' errores','tok');
+      toast('Importación terminada: '+ok+' guardados'+(fail?' · '+fail+' con ERROR (no se guardaron)':''), fail?'terr':'tok', fail?9000:undefined);
       _logAct('csv_import_productos', {
         cant_total: cambios.length, ok:ok, fail:fail,
         ids: cambios.map(function(c){return c.id;}).slice(0,50)
@@ -6737,6 +6753,7 @@ function _loginError(msg){
   if(le){ le.textContent = msg || "Usuario o contrasena incorrectos"; le.style.display="block"; }
 }
 function _entrarStaff(perfil){
+  try{ _sesionVencidaAvisada=false; }catch(e){}   // 2026-12-19: si la sesión vence otra vez, vuelve a mostrarse la pantalla de ingreso
   curUser = perfil.nombre || "Admin";
   curRole = perfil.rol || "admin";
   if(perfil.vendedor_id) VENDEDOR_ID = perfil.vendedor_id;
@@ -7050,10 +7067,17 @@ function saveBackupEmail(){
 }
 
 function saveCotiz(){
-  cotizActual=parseFloat(document.getElementById("cotizInput").value)||1520;
-  apiPatch("configuracion",{valor:String(cotizActual)},"clave=eq.cotizacion_usd");
-  renderStockPage();updateDashStats();
-  toast("Cotizacion guardada","tok");
+  // 2026-12-19: un campo vacío o con algo que no es un número guardaba 1520 como cotización (y recalculaba todo con eso), y el
+  // cartel "guardada" salía antes de saber si había entrado. Ahora un valor inválido no se guarda y vuelve el anterior.
+  var _inp=document.getElementById("cotizInput"), _nueva=parseFloat(String(_inp.value).replace(',','.')), _ant=cotizActual;
+  if(!(_nueva>0)){ _inp.value=_ant; toast("Cotización inválida: no se cambió","twarn"); return; }
+  if(_ant>0 && (_nueva>_ant*1.5 || _nueva<_ant*0.67)){
+    if(!window.confirm("La cotización pasa de $"+_ant+" a $"+_nueva+". Es un cambio muy grande: ¿está bien escrita?")){ _inp.value=_ant; return; }
+  }
+  apiPatch("configuracion",{valor:String(_nueva)},"clave=eq.cotizacion_usd").then(function(){
+    cotizActual=_nueva; renderStockPage();updateDashStats();
+    toast("Cotizacion guardada","tok");
+  }).catch(function(e){ _inp.value=_ant; toast("No se guardó la cotización: "+((e&&e.message)||e),"terr"); });
 }
 
 // Fecha de HOY en Argentina (AAAA-MM-DD), sin depender del huso del dispositivo. 2026-12-05: las fechas de cobro se armaban con
@@ -7562,7 +7586,7 @@ function loadDashboard(){
 
   Promise.all([
     // [0] Ventas semana propias (presenciales, sin origen catalogo) — IGUAL QUE VENDEDORES (línea 12120)
-    apiGetAll("ventas","select=vendedor_id,total,cantidad,producto_nombre,producto_id,segmento,estado,created_at,origen,descuento,forma_cobro&estado=in.(confirmada,dev_parcial,devuelta)&created_at=gte."+desde+"T00:00:00&created_at=lte."+hasta+"T23:59:59&order=created_at.desc&limit=10000"),
+    apiGetAll("ventas","select=vendedor_id,total,cantidad,producto_nombre,producto_id,segmento,estado,created_at,origen,descuento,forma_cobro&estado=in.(confirmada,dev_parcial,devuelta)&created_at=gte."+desde+"T00:00:00-03:00&created_at=lte."+hasta+"T23:59:59-03:00&order=created_at.desc&limit=10000"),
     // [1] Rendiciones pendientes
     apiGet("rendiciones",_DASH_Q_REND),
     // [2] Gastos pendientes
@@ -7572,9 +7596,9 @@ function loadDashboard(){
     // [4] Gastos aprobados del período actual (de TODOS los vendedores) — IGUAL QUE VENDEDORES (línea 12117)
     apiGet("gastos_vendedor","select=vendedor_id,monto,aprobado&aprobado=eq.true&periodo_cerrado=eq.false"),
     // [5] Pedidos web HOY
-    apiGet("pedidos_catalogo","select=id,estado,confirmado_cobro,created_at&created_at=gte."+hoy+"T00:00:00"),
+    apiGet("pedidos_catalogo","select=id,estado,confirmado_cobro,created_at&created_at=gte."+hoy+"T00:00:00-03:00"),
     // [6] Pedidos web SEMANA
-    apiGet("pedidos_catalogo","select=id,estado,confirmado_cobro,created_at&created_at=gte."+desde+"T00:00:00&created_at=lte."+hasta+"T23:59:59"),
+    apiGet("pedidos_catalogo","select=id,estado,confirmado_cobro,created_at&created_at=gte."+desde+"T00:00:00-03:00&created_at=lte."+hasta+"T23:59:59-03:00"),
     // [7] Stock productos (perfumes = cat != perfumero, activo)
     _prodsActivos("id,nombre,empresa,stock_actual,reserva,deposito_m,cat,cat_catalogo,costo_ind,costo_log,costo_ars,gan_usd_may,gan_usd_med,precio_ml,precio_may_ars,precio_med_ars,precio_min_ars"),
     // [8] Pedidos proveedor en camino
@@ -8309,7 +8333,7 @@ function stFiltered(){
   // Fallback: orden por click en columna (legacy)
   return filtered.sort(function(a,b){
     var va=a[stSC],vb=b[stSC];
-    if(stSC==="cat"){var o={"S":0,"1":1,"2":2,"3":3,"N":4};va=o[String(va||"").replace(".0","")]||9;vb=o[String(vb||"").replace(".0","")]||9;}
+    if(stSC==="cat"){var o={"S":1,"1":2,"2":3,"3":4,"N":5};va=o[String(va||"").replace(".0","")]||9;vb=o[String(vb||"").replace(".0","")]||9;}
     if(typeof va==="string")va=va.toLowerCase();if(typeof vb==="string")vb=vb.toLowerCase();
     va=va||0;vb=vb||0;
     return va<vb?-stSD:va>vb?stSD:0;
@@ -8458,12 +8482,12 @@ function _renderStockStats(){
       "<div style='font-size:1.25rem;font-weight:700;color:var(--tx)'>"+totalProd+"</div>"+
       "<div style='font-size:.62rem;color:var(--tx3)'>activos en catálogo</div>"+
     "</div>"+
-    "<div class='tbl-wrap' style='padding:.65rem .8rem;border-left:3px solid var(--red);cursor:pointer' onclick='_stockFiltrarRapido(\"r\")' title='Filtrar sin stock'>"+
+    "<div class='tbl-wrap' style='padding:.65rem .8rem;border-left:3px solid var(--red);cursor:pointer' onclick='_stockFiltrarRapido(\"sin\")' title='Filtrar sin stock'>"+
       "<div style='font-size:.65rem;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:.2rem'>🚫 Sin stock</div>"+
       "<div style='font-size:1.25rem;font-weight:700;color:var(--red)'>"+sinStock+"</div>"+
       "<div style='font-size:.62rem;color:var(--tx3)'>productos en 0</div>"+
     "</div>"+
-    "<div class='tbl-wrap' style='padding:.65rem .8rem;border-left:3px solid var(--yel);cursor:pointer' onclick='_stockFiltrarRapido(\"y\")' title='Filtrar stock crítico'>"+
+    "<div class='tbl-wrap' style='padding:.65rem .8rem;border-left:3px solid var(--yel);cursor:pointer' onclick='_stockFiltrarRapido(\"poco\")' title='Filtrar stock crítico'>"+
       "<div style='font-size:.65rem;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:.2rem'>⚠️ Stock crítico</div>"+
       "<div style='font-size:1.25rem;font-weight:700;color:var(--yel)'>"+critico+"</div>"+
       "<div style='font-size:.62rem;color:var(--tx3)'>1-3 unidades</div>"+
@@ -8537,7 +8561,7 @@ function renderStockPage(){
         "<button class='ib' onclick='_prodStatsAbrir("+id+")' title='Estadísticas del producto' style='background:linear-gradient(135deg,#6366f1,#22c55e);color:#fff;border:none'>📊</button>"+
         "<button class='ib ib-e' onclick='openProdModal("+id+")' title='Editar producto'>✏️</button>"+
         "<button class='ib ib-s' onclick='openStkModal("+id+")' title='Editar stock'>📦</button>"+
-        "<button class='ib' onclick='adminVerMovimientos("+id+","+JSON.stringify(_prodMl(p))+")' title='Ver movimientos' style='background:var(--sur3);color:var(--tx);border-color:var(--bd2)'>📋</button>"+
+        "<button class='ib' onclick='adminVerMovimientos("+id+","+JSON.stringify(_prodMl(p)).replace(/'/g,"&#39;")+")' title='Ver movimientos' style='background:var(--sur3);color:var(--tx);border-color:var(--bd2)'>📋</button>"+
         "<button class='ib' onclick='toggleOculto("+id+","+(p.oculto?"false":"true")+")' title='"+(p.oculto?"OCULTO del catálogo — click para mostrarlo":"Visible — click para ocultarlo del catálogo")+"' style='background:"+(p.oculto?"#caa24a":"var(--sur3)")+";color:"+(p.oculto?"#000":"var(--tx)")+";border-color:var(--bd2)'>"+(p.oculto?"🙈":"👁")+"</button>"+
         _fichaIconHTML(p)+
         "<button class='ib' onclick='belleIGAbrir("+id+")' title='Generar publicidad para Instagram' style='background:linear-gradient(135deg,#F5821F,#33B5D6);color:#fff;border:none'>📸</button>"+
@@ -8628,49 +8652,43 @@ function adjStock(id,delta){
 
 function adjField(id,field,delta){
   var p=prods.find(function(x){return x.id===id;});if(!p)return;
-  var cur=p[field]||0;
-
-  if(field==="reserva"){
-    // No permitir reservas negativas
-    var nv=cur+delta;
-    if(nv<0){toast("No existen reservas negativas","twarn");return;}
-    var stockDisp=(p.stock_actual||0);   // 2026-09-23: faltaba definirla → el movimiento nunca se registraba
-    // Usar BD fresca para evitar datos stale
-    patchStockFresco(id,{reserva:delta,stock_actual:-delta},'Ajuste reserva admin');
-    var nuevoStock=(p.stock_actual||0)-delta;
-    p.reserva=nv;
-    p.stock_actual=nuevoStock;
-    // Actualizar DOM reserva
-    var resEl=document.getElementById("res-"+id);
-    if(resEl)resEl.textContent=nv;
-    // Actualizar DOM stock - mostrar negativo en rojo
-    var saEl=document.getElementById("sa-"+id);
-    if(saEl){
-      var skb;
-      if(nuevoStock<0){
-        skb="<span class='sk-r' title='Stock en negativo'>"+nuevoStock+"</span>";
-      } else if(nuevoStock===0){
-        skb="<span class='sk-r'>0</span>";
-      } else if(nuevoStock<=3){
-        skb="<span class='sk-y'>"+nuevoStock+"</span>";
-      } else {
-        skb="<span class='sk-g'>"+nuevoStock+"</span>";
-      }
-      saEl.innerHTML=skb;
+  // 2026-12-19, rehecho. Los botones − / + de la tabla (Reserva, En viaje, Depósito) trabajaban con el número que había en
+  // memoria y pintaban la pantalla antes de saber si se había guardado. Apartar con stock 0 subía la reserva sin bajar el
+  // stock (la base no deja negativos) y al sacarla "aparecía" una unidad. Ahora se lee el valor real, no se aparta lo que no
+  // hay, y la pantalla, el cartel y el movimiento salen de lo que contestó la base.
+  if(window._adjOcupado && window._adjOcupado[id+field]) return;
+  (window._adjOcupado=window._adjOcupado||{})[id+field]=1;
+  function listo(){ delete window._adjOcupado[id+field]; }
+  function pintarStock(n){ var saEl=document.getElementById("sa-"+id); if(saEl) saEl.innerHTML=n<=0?"<span class='sk-r'>"+n+"</span>":n<=3?"<span class='sk-y'>"+n+"</span>":"<span class='sk-g'>"+n+"</span>"; }
+  apiGet('productos','select=id,stock_actual,reserva,en_viaje,deposito_m&id=eq.'+id).then(function(r){
+    var f=r&&r[0]; if(!f) throw new Error('producto no encontrado');
+    var st=f.stock_actual||0, re=f.reserva||0, ev=f.en_viaje||0, dm=f.deposito_m||0;
+    if(field==="reserva"){
+      if(delta>0 && st<delta){ p.stock_actual=st; p.reserva=re; pintarStock(st); var e0=document.getElementById("res-"+id); if(e0)e0.textContent=re; toast("No hay stock disponible para apartar","twarn"); return; }
+      if(delta<0 && re<-delta){ p.reserva=re; var e1=document.getElementById("res-"+id); if(e1)e1.textContent=re; toast("No hay reserva para sacar","twarn"); return; }
+      return patchStockFresco(id,{reserva:delta,stock_actual:-delta},'Ajuste reserva admin').then(function(res){
+        var nSt=(res&&res.stock_actual!==undefined)?res.stock_actual:st-delta, nRe=(res&&res.reserva!==undefined)?res.reserva:re+delta;
+        p.stock_actual=nSt; p.reserva=nRe;
+        var resEl=document.getElementById("res-"+id); if(resEl)resEl.textContent=nRe;
+        pintarStock(nSt);
+        toast(delta>0?"Reserva agregada - stock descontado":"Reserva cancelada - stock devuelto","tok");
+        apiPost("movimientos_stock",{producto_id:id,producto_nombre:p.nombre,tipo:"reserva",cantidad:Math.abs(delta),stock_antes:st,stock_despues:nSt,motivo:"Reserva"+(delta>0?" agregada":" cancelada"),usuario:curUser||"admin",periodo:periodoActual||""}).catch(function(e){ console.warn('[reserva] movimiento no registrado',e); });
+      });
     }
-    Promise.resolve().then(function(){
-      toast(delta>0?"Reserva agregada - stock descontado":"Reserva cancelada - stock devuelto","tok");
-      apiPost("movimientos_stock",{producto_id:id,producto_nombre:p.nombre,tipo:"reserva",cantidad:1,stock_antes:stockDisp,stock_despues:nuevoStock,motivo:"Reserva"+(delta>0?" agregada":" cancelada"),usuario:curUser||"admin",periodo:periodoActual});
+    if(field==="en_viaje"){
+      if(delta<0 && ev<-delta){ p.en_viaje=ev; var e2=document.getElementById("vj-"+id); if(e2)e2.textContent=ev; return; }
+      return patchStockFresco(id,{en_viaje:delta},'Ajuste en viaje admin (tabla)').then(function(res){
+        var nEv=(res&&res.en_viaje!==undefined)?res.en_viaje:ev+delta; p.en_viaje=nEv;
+        var el=document.getElementById("vj-"+id); if(el)el.textContent=nEv; toast("Actualizado","tok");
+      });
+    }
+    // depósito de Marcela (u otro campo simple): valor real + la diferencia
+    var cur=(field==="deposito_m")?dm:(p[field]||0), nv2=Math.max(0,cur+delta), upd={}; upd[field]=nv2;
+    return apiPatch("productos",upd,"id=eq."+id).then(function(){
+      p[field]=nv2; var suf=field==="deposito_m"?"dm":""; if(suf){ var el2=document.getElementById(suf+"-"+id); if(el2)el2.textContent=nv2; }
+      toast("Actualizado","tok");
     });
-    return;
-  }
-
-  var nv2=Math.max(0,cur+delta);
-  p[field]=nv2;
-  var suffix=field==="en_viaje"?"vj":field==="deposito_m"?"dm":"";
-  if(suffix){var el=document.getElementById(suffix+"-"+id);if(el)el.textContent=nv2;}
-  var upd={};upd[field]=nv2;
-  apiPatch("productos",upd,"id=eq."+id).then(function(){toast("Actualizado","tok");});
+  }).catch(function(e){ toast("No se guardó: "+((e&&e.message)||e),"terr"); }).then(listo);
 }
 
 
@@ -9288,6 +9306,9 @@ function openProdModal(id){
           opts+="<option value='"+t.slug+"'>"+t.nombre+"</option>";
       });
       fpcc.innerHTML=opts;
+      // 2026-12-19: si la pestaña del producto está inactiva no venía en la lista: el campo quedaba vacío y al guardar el
+      // producto perdía su categoría y su pestaña
+      if(curVal && !Array.prototype.some.call(fpcc.options,function(o){ return o.value===curVal; })) fpcc.insertAdjacentHTML('beforeend',"<option value='"+String(curVal).replace(/'/g,"&#39;")+"'>"+String(curVal).replace(/</g,"&lt;")+" (pestaña inactiva)</option>");
       fpcc.value=curVal;
     }).catch(function(){fpcc.value=curVal;});
   }
@@ -9387,8 +9408,8 @@ function openProdModal(id){
   }
   if(typeof toggleEtiquetaCustom==="function")toggleEtiquetaCustom();
   document.getElementById("fpImgUrl").value=(p&&p.imagen_url)||"";
-  document.getElementById("fpDecan").value=(p&&p.precio_decan)||0;
-  document.getElementById("fpDecan").value=(p&&p.precio_decan)||0;
+  // 2026-12-19: sin decant se guarda -1; antes ese -1 quedaba en el campo y al volver a tildar "Tiene decan" se guardaba -1 otra vez
+  document.getElementById("fpDecan").value=Math.max(0,(p&&p.precio_decan)||0);
   document.getElementById("fpImgData").value="";
   var prev=document.getElementById("fpImgPreview");
   if(p&&p.imagen_url){prev.src=p.imagen_url;prev.style.display="block";}else{prev.style.display="none";}
@@ -9796,6 +9817,8 @@ function calcModalP(){
     if(g4){g4.innerHTML="Gan: "+fmt(pe-costoARS)+" "+rentBadge(_rPe);}
     var g6=document.getElementById("pp6g");
     if(g6){g6.innerHTML="Gan: "+fmt(pi-costoARS)+" "+rentBadge(_rPi);}
+  } else {
+    ["pp3g","pp4g","pp6g"].forEach(function(i){ var g=document.getElementById(i); if(g) g.innerHTML=""; });   // 2026-12-19: sin costo no queda la ganancia del producto anterior
   }
 }
 
@@ -9822,7 +9845,7 @@ function fpCargarKit(p){
       comps = Array.isArray(p.kit_componentes) ? p.kit_componentes : JSON.parse(p.kit_componentes);
     } catch(e){ comps = []; }
   }
-  window._fpKitComponentes = comps;
+  window._fpKitComponentes = comps = (Array.isArray(comps)?comps.slice():[]);   // 2026-12-19: copia (editar y "Cancelar" dejaba el cambio en memoria)
   cb.checked = comps.length > 0;
   cfg.style.display = cb.checked ? "block" : "none";
   fpRenderKitComponentes();
@@ -10398,6 +10421,10 @@ function saveProd(){
   var pm=Math.ceil((ct+gm)*ca/100)*100;
   var pe=Math.ceil((ct+gm+ge)*ca/100)*100;
   var pi=ml>0?Math.ceil((ml+pe)/2/100)*100:pe;
+  // 2026-12-19: sin precio de Mercado Libre la base no recalcula la lista, queda lo que mande el panel. Antes mandaba el x3:
+  // guardar la ficha por una foto o una nota bajaba el precio de lista al x3 (pasa con los productos cargados "así nomás",
+  // lista = x3 × 1,16). Ahora, sin ML, se conserva la lista guardada si es mayor al x3 (igual que la tabla: calcP).
+  if(!(ml>0) && editProdId){ var _pL=prods.find(function(x){return x.id===editProdId;}); if(_pL && (parseFloat(_pL.precio_min_ars)||0)>pe) pi=parseFloat(_pL.precio_min_ars); }
   // ⚠️ Avisos no bloqueantes (no impiden guardar, solo alertan)
   var reMan=parseInt(document.getElementById("fpRE").value)||0;
   if(reMan>stockActual){ toast("⚠️ La reserva ("+reMan+") supera el stock actual ("+stockActual+")","twarn"); }
@@ -10430,7 +10457,7 @@ function saveProd(){
       (parseInt(document.getElementById("fpManX1").value)||0):pi,
     precio_ml:document.getElementById("pmManual").checked?0:ml,
     ml:(parseInt((document.getElementById("fpMl")||{}).value)||null),
-    precio_decan:document.getElementById("fpTieneDecan").checked?(parseInt(document.getElementById("fpDecan").value)||0):-1,
+    precio_decan:document.getElementById("fpTieneDecan").checked?Math.max(0,parseInt(document.getElementById("fpDecan").value)||0):-1,
         notas:notas,
         acordes:JSON.stringify(Array.isArray(window._fpAcordes)?window._fpAcordes:(_fpAcordes||[])),
     imagen_url:imgUrl,activo:true,
@@ -10467,6 +10494,10 @@ function saveProd(){
   var catCatVal2=document.getElementById("fpCatCatalogo").value;
   var pestTab2=pestanasStk.find(function(t){return t.slug===catCatVal2;});
   data.pestana_id=pestTab2?pestTab2.id:null;
+  // 2026-12-19: si no se encontró la pestaña (está inactiva, o la lista no cargó) y la categoría no cambió, la pestaña NO se toca
+  var _pOrigP=editProdId?prods.find(function(x){return x.id===editProdId;}):null;
+  if(!pestTab2 && _pOrigP && String(_pOrigP.cat_catalogo||'')===String(catCatVal2||'')) delete data.pestana_id;
+  if(_pOrigP && !catCatVal2 && _pOrigP.cat_catalogo){ delete data.cat_catalogo; delete data.pestana_id; }   // campo vacío por lista sin cargar: no borrar la categoría
   // 🧴 Cosmético: costo, escala de unidades (1-3 opciones del mismo producto) y precios
   if(data.tipo==='cosmetico'){
     var cUsd=parseFloat((document.getElementById('fpCosmCostoUsd')||{}).value)||0;
@@ -11139,28 +11170,36 @@ function loadHistorialVentas(){
   if(cont)cont.innerHTML="<div class='loading'><div class='spin'></div>Cargando...</div>";
 
   // Build queries
+  // 2026-12-19 · arreglos de la auditoría: (1) Desde / Hasta van con la hora de Argentina (sin zona, "hasta hoy" dejaba afuera lo
+  // vendido después de las 21 hs); (2) el filtro "Estado" (Confirmada / Devuelta / Pendiente) vaciaba la pantalla porque la carga
+  // esperaba otros valores; (3) "Rendido" y "Saldo" restaban los gastos de TODOS los períodos y contaban el saldo arrastrado y los
+  // envíos de plata como rendido; (4) con fechas de un período ya cerrado no aparecía ninguna venta; (5) si fallaba una consulta
+  // quedaba "Cargando…" para siempre.
+  var _estSel=(tipo==='confirmada'||tipo==='devuelta'||tipo==='pendiente')?tipo:'';
+  if(_estSel) tipo='ventas';
+  var _soloAbierto=!desde && !hasta;
   var qVentas='select=*&order=created_at.desc&limit=2000';
   if(!isMarcela) qVentas+=(vendedor==='todos'?'':'&vendedor_id=eq.'+vendedor);
-  if(desde)qVentas+='&created_at=gte.'+desde+'T00:00:00';
-  if(hasta)qVentas+='&created_at=lte.'+hasta+'T23:59:59';
+  if(desde)qVentas+='&created_at=gte.'+desde+'T00:00:00-03:00';
+  if(hasta)qVentas+='&created_at=lte.'+hasta+'T23:59:59-03:00';
   if(origen)qVentas+='&origen=eq.'+origen;
   if(minMonto)qVentas+='&total=gte.'+minMonto;
 
   var qRend='select=*&order=created_at.desc&limit=1000';
   if(!isMarcela) qRend+=(vendedor==='todos'?'':'&vendedor_id=eq.'+vendedor);
-  if(desde)qRend+='&created_at=gte.'+desde+'T00:00:00';
-  if(hasta)qRend+='&created_at=lte.'+hasta+'T23:59:59';
+  if(desde)qRend+='&created_at=gte.'+desde+'T00:00:00-03:00';
+  if(hasta)qRend+='&created_at=lte.'+hasta+'T23:59:59-03:00';
 
   var qGastos='select=*&order=created_at.desc&limit=1000';
   if(!isMarcela) qGastos+=(vendedor==='todos'?'':'&vendedor_id=eq.'+vendedor);
-  if(desde)qGastos+='&created_at=gte.'+desde+'T00:00:00';
-  if(hasta)qGastos+='&created_at=lte.'+hasta+'T23:59:59';
+  if(desde)qGastos+='&created_at=gte.'+desde+'T00:00:00-03:00';
+  if(hasta)qGastos+='&created_at=lte.'+hasta+'T23:59:59-03:00';
 
   // Marcela: now uses ventas_transferidas (same as other vendors), qMarcelaVentas no longer needed
   var qMarcelaGastos='select=*&vendedor_id=eq.3&order=created_at.desc&limit=1000';
   var qTransferidas='select=*&order=created_at.desc&limit=1000';
-  if(desde)qTransferidas+='&created_at=gte.'+desde+'T00:00:00';
-  if(hasta)qTransferidas+='&created_at=lte.'+hasta+'T23:59:59';
+  if(desde)qTransferidas+='&created_at=gte.'+desde+'T00:00:00-03:00';
+  if(hasta)qTransferidas+='&created_at=lte.'+hasta+'T23:59:59-03:00';
   // ventas_transferidas: filter by asignada_a for regular vendors, or creada_por for Marcela
   if(vendedor!=='todos'){
     if(isMarcela){
@@ -11182,8 +11221,8 @@ function loadHistorialVentas(){
     (function(){
       if(isMarcela || (tipo!=='' && tipo!=='cobros')) return Promise.resolve([]);
       var q='select=id,monto_aplicado,created_at,pedido_id,cubrio_pedido_completo,cc_pagos(id,monto,forma_pago,fecha,vendedor_id,registrado_por,nota),pedidos_catalogo(id,nro_orden,cliente_nombre,cliente_id,total,cobrado_total,estado,vendedor_id)&cubrio_pedido_completo=eq.false&order=created_at.desc&limit=1000';
-      if(desde)q+='&created_at=gte.'+desde+'T00:00:00';
-      if(hasta)q+='&created_at=lte.'+hasta+'T23:59:59';
+      if(desde)q+='&created_at=gte.'+desde+'T00:00:00-03:00';
+      if(hasta)q+='&created_at=lte.'+hasta+'T23:59:59-03:00';
       return apiGet('cc_pagos_aplicaciones', q).catch(function(){return [];});
     })(),
   ]).then(function(res){
@@ -11209,17 +11248,25 @@ function loadHistorialVentas(){
     }
 
     // Filter ventas by estado
-    var ventas=allVentas.filter(function(v){return v.estado==='confirmada'||v.estado==='dev_parcial'||v.estado==='devuelta';});
+    var ventas=allVentas.filter(function(v){return v.estado==='confirmada'||v.estado==='dev_parcial'||v.estado==='devuelta'||(!_soloAbierto&&v.estado==='archivada_periodo');});
     var devoluciones=allVentas.filter(function(v){return v.estado==='devolucion';});
     var eliminadas=allVentas.filter(function(v){return v.estado==='eliminada_admin';});
     var pendientes=allVentas.filter(function(v){return v.estado==='pendiente_aprobacion';});
+    if(_estSel==='confirmada'){ ventas=ventas.filter(function(v){return v.estado==='confirmada'||v.estado==='archivada_periodo';}); devoluciones=[]; eliminadas=[]; pendientes=[]; }
+    else if(_estSel==='devuelta'){ ventas=ventas.filter(function(v){return v.estado==='dev_parcial'||v.estado==='devuelta';}); eliminadas=[]; pendientes=[]; }
+    else if(_estSel==='pendiente'){ ventas=[]; devoluciones=[]; eliminadas=[]; }
 
     // Stats
     var tv=ventas.reduce(function(s,v){return s+(v.total||0);},0);
     var tdev=devoluciones.reduce(function(s,v){return s+(v.total||0);},0);
-    var tr=rendics.filter(function(r){return r.estado==='aprobada';}).reduce(function(s,r){return s+(r.monto||0);},0);
-    var tg=gastos.filter(function(g){return g.aprobado;}).reduce(function(s,g){return s+(g.monto||0);},0);
-    var saldo=tv+tdev-tr-tg;
+    // rendido = lo que el vendedor ENTREGÓ. El saldo arrastrado y los envíos de plata SUMAN al saldo, no son "rendido".
+    // Sin fechas la pantalla muestra el período abierto: solo cuentan rendiciones sin archivar y gastos de período no cerrado.
+    var _rOk=function(r){ return r.estado==='aprobada' || (!_soloAbierto && r.estado==='archivada'); };
+    var _rSuma=function(r){ return r.tipo==='saldo_arrastrado' || r.tipo==='envio_dinero'; };
+    var tr=rendics.filter(function(r){return _rOk(r)&&!_rSuma(r);}).reduce(function(s,r){return s+(r.monto||0);},0);
+    var tmas=rendics.filter(function(r){return _rOk(r)&&_rSuma(r);}).reduce(function(s,r){return s+(r.monto||0);},0);
+    var tg=gastos.filter(function(g){return g.aprobado && (!_soloAbierto || g.periodo_cerrado!==true);}).reduce(function(s,g){return s+(g.monto||0);},0);
+    var saldo=tv+tdev-tr-tg+tmas;
 
     var hdv=document.getElementById('hd-vendido');
     var hdr=document.getElementById('hd-rendido');
@@ -11244,6 +11291,9 @@ function loadHistorialVentas(){
     window._hdTransf=transf;
     window._hdView=window._hdView||'individual';
     hdRenderAll(window._hdAllVentas, rendics, gastos, transf);
+  }).catch(function(e){
+    console.error('[historial ventas]',e);
+    if(cont) cont.innerHTML="<div class='empty' style='color:var(--red);padding:2rem;text-align:center'>No se pudo cargar el historial: "+String((e&&e.message)||e).replace(/</g,'&lt;')+"<br><button class='btn btn-g' style='margin-top:.6rem' onclick='loadHistorialVentas()'>Reintentar</button></div>";
   });
 }
 
@@ -11728,8 +11778,23 @@ function _adminAbrirDetallePedido(id){
     if(!Array.isArray(data)||!data.length){toast('Pedido no encontrado','terr');return;}
     var p=data[0];
     var items=[];try{items=typeof p.items==='string'?JSON.parse(p.items):p.items||[];}catch(e){}
-    var cli=window._pedidosClienteCache?window._pedidosClienteCache[p.cliente_id]:null;
     var nroOrden=p.nro_orden||'';
+    // 2026-12-19: el detalle también se abre desde la ficha del cliente, el Historial y el buscador, sin haber pasado por la
+    // pantalla Pedidos. En ese caso las listas en memoria estaban vacías: salía "Sin cliente asignado", vendedor "#1", y
+    // "Marcar cobrado" contestaba "Pedido no encontrado". Ahora el pedido recién leído queda en la lista y se completan
+    // vendedores y cliente si faltan.
+    window._pedidosData=window._pedidosData||[];
+    var _ix=-1; window._pedidosData.some(function(x,i){ if(x.id===p.id){ _ix=i; return true; } return false; });
+    if(_ix>=0) window._pedidosData[_ix]=p; else window._pedidosData.push(p);
+    window._pedidosClienteCache=window._pedidosClienteCache||{};
+    var _faltaV=!(window._pedidosVendCache&&window._pedidosVendCache.length), _faltaC=!!(p.cliente_id && !window._pedidosClienteCache[p.cliente_id]);
+    Promise.all([
+      _faltaV?apiGet('vendedores','select=id,nombre,activo').catch(function(){return [];}):null,
+      _faltaC?apiGet('clientes','select=id,nombre,apellido,telefono_principal,email,cuenta_corriente_habilitada,precio_mayorista,saldo_cc,vendedor_asignado_id&id=eq.'+p.cliente_id).catch(function(){return [];}):null
+    ]).then(function(_pre){
+    if(_faltaV && Array.isArray(_pre[0]) && _pre[0].length) window._pedidosVendCache=_pre[0];
+    if(_faltaC && Array.isArray(_pre[1]) && _pre[1][0]) window._pedidosClienteCache[p.cliente_id]=_pre[1][0];
+    var cli=window._pedidosClienteCache[p.cliente_id]||null;
 
     // Cargar log de estados + movimientos de stock + cc_pagos en paralelo
     Promise.all([
@@ -11744,7 +11809,8 @@ function _adminAbrirDetallePedido(id){
     }).catch(function(){
       _adminAbrirDetallePedidoUI(p,items,cli,[],[],[]);
     });
-  });
+    });
+  }).catch(function(e){ toast('No se pudo abrir el pedido: '+((e&&e.message)||e),'terr'); });
 }
 
 // Etiqueta legible del segmento de precio de un item (pe → "Precio x3 (medio)", etc.)
@@ -13235,7 +13301,7 @@ function onNotifSegChange(){
 function subirNotifImagen(input){
   var f=input.files&&input.files[0]; if(!f)return;
   if(typeof toast==='function')toast('Subiendo imagen...');
-  subirImagenStorage(f,'notificaciones',function(url){
+  subirImagenStorage(f,'home_sections',function(url){   // 2026-12-19: decía 'notificaciones', un depósito que no existe (la subida fallaba siempre)
     var e=document.getElementById('nfImagen'); if(e)e.value=url;
     renderNotifPreview(); if(typeof toast==='function')toast('Imagen lista ✓','ok');
   },function(err){console.error('[notif img]',err); if(typeof toast==='function')toast('No se pudo subir la imagen','terr');});
@@ -13343,11 +13409,15 @@ function _campDupGuard(titulo,mensaje,seg,cb,onNo){
     bellConfirm("Ya enviaste esta misma notificación hace "+mins+" minuto"+(mins===1?'':'s')+". ¿Enviarla de nuevo?",cb,onNo);
   }).catch(function(e){ console.error('[campDupGuard]',e); cb(); });
 }
-function _insertNotifLotes(rows,i,done){
-  if(i>=rows.length){done();return;}
+// 2026-12-19: si una tanda falla se reintenta una vez y se SIGUE con las demás (antes cortaba ahí, no mandaba el resto y el
+// cartel decía "enviada a N" igual). Al terminar avisa a cuántos no les llegó. done(fallaron) recibe ese número.
+function _insertNotifLotes(rows,i,done,_fall){
+  _fall=_fall||0;
+  if(i>=rows.length){ if(_fall && typeof toast==='function') toast('Ojo: a '+_fall+' cliente(s) no se les pudo dejar el aviso (falló una tanda)','terr',9000); done(_fall); return; }
   var lote=rows.slice(i,i+200);
-  apiPost("notificaciones_cliente",lote).then(function(){ _insertNotifLotes(rows,i+200,done); })
-    .catch(function(e){console.error('[notif lote]',e); if(typeof toast==='function')toast('Error enviando un lote','terr'); done();});
+  apiPost("notificaciones_cliente",lote).catch(function(){ return apiPost("notificaciones_cliente",lote); })
+    .then(function(){ _insertNotifLotes(rows,i+200,done,_fall); })
+    .catch(function(e){ console.error('[notif lote]',e); _insertNotifLotes(rows,i+200,done,_fall+lote.length); });
 }
 function enviarNotif(){
   if(_campEnviando){ if(typeof toast==='function')toast('Enviando…','twarn'); return; }
@@ -13568,8 +13638,8 @@ function _loadAutoLog(){
   var lista=document.getElementById('autoLogLista'); if(lista)lista.innerHTML="<div class='loading'><div class='spin'></div>Cargando...</div>";
   var d=(document.getElementById('alDesde')||{}).value||'', h=(document.getElementById('alHasta')||{}).value||'';
   var q="origen=eq.sistema&order=created_at.desc&limit=2000";
-  if(d)q+="&created_at=gte."+d+"T00:00:00";
-  if(h)q+="&created_at=lte."+h+"T23:59:59";
+  if(d)q+="&created_at=gte."+d+"T00:00:00-03:00";
+  if(h)q+="&created_at=lte."+h+"T23:59:59-03:00";
   var pCli=_autoLogClientes?Promise.resolve(_autoLogClientes):apiGet("clientes","select=id,nombre,apellido&limit=8000").then(function(cs){var m={};(cs||[]).forEach(function(c){m[c.id]=((c.nombre||'')+' '+(c.apellido||'')).trim()||('Cliente '+c.id);});_autoLogClientes=m;return m;});
   Promise.all([apiGet("notificaciones_cliente","select=id,cliente_id,titulo,producto_nombre,producto_id,icono,leida,clickeada,created_at&"+q),pCli]).then(function(res){
     _autoLogRows=Array.isArray(res[0])?res[0]:[];
@@ -13882,12 +13952,12 @@ function loadMovimientos(){
   var hasta=elHasta?elHasta.value:"";
 
   var qMov="select=*&order=created_at.desc&limit=2000";
-  if(desde)qMov+="&created_at=gte."+desde+"T00:00:00";
-  if(hasta)qMov+="&created_at=lte."+hasta+"T23:59:59";
+  if(desde)qMov+="&created_at=gte."+desde+"T00:00:00-03:00";
+  if(hasta)qMov+="&created_at=lte."+hasta+"T23:59:59-03:00";
 
-  var qVentas="select=vendedor_id,producto_id,producto_nombre,cantidad,total,estado,created_at,segmento,origen,nro_orden&estado=in.(confirmada,devolucion,dev_parcial,devuelta)&order=created_at.desc&limit=2000";
-  if(desde)qVentas+="&created_at=gte."+desde+"T00:00:00";
-  if(hasta)qVentas+="&created_at=lte."+hasta+"T23:59:59";
+  var qVentas="select=vendedor_id,producto_id,producto_nombre,cantidad,total,estado,created_at,segmento,origen,nro_orden&estado=in.(confirmada,archivada_periodo,devolucion,dev_parcial,devuelta)&order=created_at.desc&limit=2000";
+  if(desde)qVentas+="&created_at=gte."+desde+"T00:00:00-03:00";
+  if(hasta)qVentas+="&created_at=lte."+hasta+"T23:59:59-03:00";
 
   // Helper: nombre de vendedor dinámico desde VENDEDORES_CFG
   function _movVendNom(vid){
@@ -14255,8 +14325,8 @@ function loadRegistros(){
   // Estados de ventas vs pedidos son distintos. Mapear:
   var estVentas=estados.filter(function(e){return ['confirmada','devolucion','dev_parcial','cancelada','pendiente'].indexOf(e)>=0;});
   if(estVentas.length) ventasFilters+="&estado=in.("+estVentas.join(',')+")";
-  if(desde) ventasFilters+="&created_at=gte."+desde+"T00:00:00";
-  if(hasta) ventasFilters+="&created_at=lte."+hasta+"T23:59:59";
+  if(desde) ventasFilters+="&created_at=gte."+desde+"T00:00:00-03:00";
+  if(hasta) ventasFilters+="&created_at=lte."+hasta+"T23:59:59-03:00";
   if(vendId) ventasFilters+="&vendedor_id=eq."+vendId;
 
   // Tabla 'pedidos_catalogo' (sistema unificado moderno)
@@ -14264,8 +14334,8 @@ function loadRegistros(){
   var estPed=estados.filter(function(e){return ['cobrado','cancelado','pendiente','reservado','cobrado_parcial','confirmado'].indexOf(e)>=0;});
   // 'devolucion' no aplica directamente a pedidos_catalogo
   if(estPed.length) pedFilters+="&estado=in.("+estPed.join(',')+")";
-  if(desde) pedFilters+="&created_at=gte."+desde+"T00:00:00";
-  if(hasta) pedFilters+="&created_at=lte."+hasta+"T23:59:59";
+  if(desde) pedFilters+="&created_at=gte."+desde+"T00:00:00-03:00";
+  if(hasta) pedFilters+="&created_at=lte."+hasta+"T23:59:59-03:00";
   if(vendId) pedFilters+="&vendedor_id=eq."+vendId;
 
   // R1 fix: leer AMBAS tablas según origen seleccionado
@@ -15281,10 +15351,9 @@ function agregarControlAlStock(pedidoId){
         Promise.all(fixes).then(function(){
           cerrarModal("moStockAlert");
           toast(nuevosSinConfig.length+" producto(s) movidos a Reclamos","tok");
-          if(macheados.length>0)_doAgregarAlStock(pedidoId,items);
-          else{
-            apiPatch("pedidos_proveedor",{estado:"recibido"},"id=eq."+pedidoId).then(function(){loadPedidosProveedor();});
-          }
+          // 2026-12-19: SIEMPRE por el servidor, también cuando no quedó nada macheado. Antes en ese caso el pedido se
+          // marcaba "recibido" a mano: los faltantes quedaban sumados en "en viaje" y sin su reclamo.
+          _doAgregarAlStock(pedidoId,items);
           setTimeout(function(){navTo("pendientes-catalogo",null);},800);
         }).catch(function(e){
           // 🛠️ 2026-08 AUDITORÍA: antes un fallo acá quedaba sin manejar (modal colgado, sin aviso)
@@ -15322,7 +15391,13 @@ function agregarControlAlStock(pedidoId){
     var msgPend="";
     if(pendientes.length>0)msgPend=pendientes.length+" pendiente(s) de catalogo NO se agregan al stock.\n";
     if(macheados.length===0){
-      toast("No hay productos macheados para agregar al stock","twarn");
+      // 2026-12-19: un pedido del que no llegó nada (todo faltante) no se podía cerrar nunca: quedaba "controlado" y con
+      // lo pedido sumado en "en viaje". El servidor ya sabe cerrarlo: baja el "en viaje" y deja cada faltante en Reclamos.
+      var _falt=items.filter(function(it){return it.estado_item==="faltante"||it.estado_item==="pendiente_catalogo";});
+      if(!_falt.length){ toast("No hay productos macheados para agregar al stock","twarn"); return; }
+      bellConfirm("No hay ningún producto para sumar al stock.\n\n"+_falt.length+" renglón(es) quedan como faltantes en Reclamos y el pedido se cierra. ¿Continuar?", function(){
+        _doAgregarAlStock(pedidoId,items);
+      });
       return;
     }
     bellConfirm(msgPend+"Se agregan "+macheados.length+" producto(s) al stock. Continuar?", function(){
@@ -15393,7 +15468,7 @@ function _doAgregarAlStock(pedidoId,items,_forzar){
     try{
       agr.concat(ya).forEach(function(x){
         var pp=prods.find(function(p){return p.id===x.producto_id;});
-        if(pp && pp.id && !_seenA[pp.id]){ _seenA[pp.id]=1; _prodAviso.push({id:pp.id,nombre:pp.nombre,imagen:pp.imagen_url||null}); }
+        if(pp && pp.id && pp.oculto!==true && pp.activo!==false && !_seenA[pp.id]){ _seenA[pp.id]=1; _prodAviso.push({id:pp.id,nombre:pp.nombre,imagen:pp.imagen_url||null}); }
       });
     }catch(_eAv){ console.error('[aviso ingreso]',_eAv); }
     // el resumen primero; al cerrarlo recién se ofrece el aviso (así no se pisan los dos carteles)
@@ -15521,6 +15596,7 @@ function _pedStockPendientes(delPedido){
       if(ya[pid]) return;
       var pp=prods.find(function(p){return p.id===pid;});
       if(!pp) return;
+      if(pp.oculto===true || pp.activo===false) return;   // 2026-12-19: un producto oculto (cargado "así nomás", sin foto ni precios finales) no se avisa a los clientes
       // lo de pedidos anteriores (y los faltantes) solo se ofrece si sigue habiendo stock (lo de recién acaba de entrar)
       if(!recien[pid] && !((pp.stock_actual||0)>0)) return;
       out.push({id:pp.id,nombre:pp.nombre,imagen:pp.imagen_url||null,_recien:!!recien[pid],_falt:falt[pid]===-1});
@@ -16687,38 +16763,56 @@ function confirmarControl(){
 
 function guardarNuevoProdFromModal(){
   window._modeSavingNewProd=false;
-  var nombre=document.getElementById("fpNom").value.trim();
-  var empresa=document.getElementById("fpEmp").value.trim();
+  var _v=function(id,d){ var e=document.getElementById(id); return e?e.value:d; };
+  var nombre=_v("fpNom","").trim();
+  var empresa=_v("fpEmp","").trim();
   if(!empresa&&nombre)empresa=nombre.split(" ")[0];
-  var ci=parseFloat(document.getElementById("fpCI").value)||0;
-  var gm=parseFloat(document.getElementById("fpGM").value)||0;
-  var pm=parseInt(document.getElementById("fpManX10")&&document.getElementById("pmManual").checked?document.getElementById("fpManX10").value:0)||0;
-  var qty=parseInt(document.getElementById("fpSA").value)||0;
-  var notas=(document.getElementById("fpNotas")||{value:""}).value.trim();
-  var desc=(document.getElementById("fpDesc")||{value:""}).value.trim();
-  var imgUrl=document.getElementById("fpImgUrl").value||"";
-  var imgData=document.getElementById("fpImgData").value||"";
-  var foto=imgData||imgUrl||"";
-  var gen=document.getElementById("fpGen").value||"U";
-  var cat=document.getElementById("fpCat").value||"S";
-  var catCat=document.getElementById("fpCatCatalogo").value||"";
+  var qty=parseInt(_v("fpSA","0"))||0;
+  var notas=_v("fpNotas","").trim();
+  var desc=_v("fpDesc","").trim();
+  var foto=fixImgUrl(_v("fpImgUrl","").trim()||_v("fpImgData","")||"");
+  var cat=_v("fpCat","S")||"S";
+  var catCat=_v("fpCatCatalogo","")||"";
   if(!nombre){toast("El nombre es obligatorio","twarn");window._modeSavingNewProd=true;return;}
 
   // Resolve pestana_id
   var pestTab=pestanasStk&&pestanasStk.find(function(t){return t.slug===catCat;});
   var pestId=pestTab?pestTab.id:null;
 
+  // 2026-12-19: mismos campos y mismas cuentas que el editor normal (saveProd). Antes guardaba el género con otro formato
+  // ("fem" / "mas" crudos: el catálogo no los reconoce), la logística fija en 3 e ignoraba el margen x3, el precio de
+  // Mercado Libre, los ml, la etiqueta y los precios a mano x3 / lista.
+  var gv=_v("fpGen","U")||"U";
+  var gmap2={"fem":"\u2640\ufe0f","mas":"\u2642\ufe0f","U":"U"};
+  var ci=parseFloat(_v("fpCI","0"))||0;
+  var cl=parseFloat(_v("fpCL","0"))||0;
+  var gm=parseFloat(_v("fpGM","0"))||0;
+  var ge=parseFloat(_v("fpGE","0"))||0;
+  var ml=parseFloat(_v("fpML","0"))||0;
+  var ca=cotizActual,ct=ci>0?Math.ceil(ci+cl):0;
+  var pm=Math.ceil((ct+gm)*ca/100)*100;
+  var pe=Math.ceil((ct+gm+ge)*ca/100)*100;
+  var pi=ml>0?Math.ceil((ml+pe)/2/100)*100:pe;
+  var man=!!(document.getElementById("pmManual")||{}).checked;
+  if(man){ pm=parseInt(_v("fpManX10","0"))||0; pe=parseInt(_v("fpManX3","0"))||0; pi=parseInt(_v("fpManX1","0"))||0; }
+
   // FIX 2026-05-16 (bug duplicación stock): crear producto con stock=0.
   // El stock real lo agrega _doAgregarAlStock al final del flujo (única fuente de verdad).
   // Antes: se creaba con stock=qty Y después se patcheaba a qty otra vez → loops/duplicaciones.
   var data={
-    nombre:nombre,empresa:empresa,cat:cat,cat_catalogo:catCat,pestana_id:pestId,
-    genero:({M:"\u2642 Masculino",F:"\u2640 Femenino",U:"Unisex"}[gen]||gen),
-    costo_ind:ci,costo_log:3,gan_usd_may:gm,precio_may_ars:pm,precio_med_ars:0,precio_min_ars:0,
+    tipo:_v("fpTipo","perfume")||"perfume",
+    nombre:nombre,empresa:empresa.toUpperCase(),cat:cat,cat_catalogo:catCat,pestana_id:pestId,
+    genero:gmap2[gv]||gv,
+    costo_ind:ci,costo_log:cl,gan_usd_may:gm,gan_usd_med:ge,
+    precio_may_ars:pm,precio_med_ars:pe,precio_min_ars:pi,
+    precio_ml:man?0:ml,
+    ml:(parseInt(_v("fpMl",""))||null),
     stock_actual:0,stock_orig:0,vendido_david:0,deposito_m:0,reserva:0,
-    en_viaje:0,activo:true,precio_decan:0,
+    en_viaje:0,activo:true,
+    precio_decan:(document.getElementById("fpTieneDecan")||{}).checked?Math.max(0,parseInt(_v("fpDecan","0"))||0):-1,
     notas:notas||"",descripcion:desc||null,
     imagen_url:foto,
+    etiqueta:(function(){var s=document.getElementById("fpEtiqueta");if(!s)return"";if(s.value==="custom"){var c=document.getElementById("fpEtiquetaCustom");return c?c.value.trim():"";} return s.value;})(),
     acordes:JSON.stringify(Array.isArray(window._fpAcordes)?window._fpAcordes:[]),min_grupo:"",min_cantidad:0
   };
 
@@ -16819,11 +16913,13 @@ function _cbzCargar(){
   var cont=document.getElementById("cbzBody"); if(!cont)return;
   try{ if(typeof _scoreCargar==='function') _scoreCargar().then(function(){ if(window._cbz && document.getElementById('cbzBody')) _cbzRender(); }); }catch(_eS){}
   cont.innerHTML="<div class='loading'><div class='spin'></div>Juntando toda la plata a cobrar...</div>";
+  // 2026-12-19: pedidos, cuotas y financiaciones son la deuda: si alguna de esas consultas falla, la pantalla avisa y deja
+  // reintentar. Antes se tomaba como lista vacía y Cobranzas mostraba menos deuda (o la contaba dos veces) sin avisar.
   Promise.all([
-    apiGetAll("pedidos_catalogo","select=id,nro_orden,cliente_id,cliente_nombre,cliente_tel,telefono,total,total_con_envio,cobrado_total,estado,es_cc,vendedor_id,created_at,cc_fecha_vencimiento&limit=8000").catch(function(){return [];}),
-    apiGet("cc_cuotas","select=*&estado=in.(pendiente,parcial,vencida)&limit=5000").catch(function(){return [];}),
-    apiGet("financiaciones","select=*&estado=eq.activa&limit=3000").catch(function(){return [];}),
-    apiGet("financiacion_cuotas","select=*&pagada=is.false&limit=8000").catch(function(){return [];}),
+    apiGetAll("pedidos_catalogo","select=id,nro_orden,cliente_id,cliente_nombre,cliente_tel,telefono,total,total_con_envio,cobrado_total,estado,es_cc,vendedor_id,created_at,cc_fecha_vencimiento&limit=8000"),
+    apiGet("cc_cuotas","select=*&estado=in.(pendiente,parcial,vencida)&limit=5000"),
+    apiGet("financiaciones","select=*&estado=eq.activa&limit=3000"),
+    apiGet("financiacion_cuotas","select=*&pagada=is.false&limit=8000"),
     apiGet("clientes","select=id,nombre,apellido,telefono_principal,vendedor_asignado_id,estado,bloqueado&limit=8000").catch(function(){return [];}),
     apiGet("cobranza_comunicaciones","select=cliente_id,created_at,canal,tipo,mensaje,promesa_fecha&order=created_at.desc&limit=4000").catch(function(){return [];})
   ]).then(function(d){
@@ -22380,7 +22476,7 @@ function _pstRender(){
     var nombreEsc=_pstEsc(p.nombre);
     var slugEsc=_pstEsc(p.slug);
     // Mejora 1: URL pública con click para copiar
-    var urlPublica="/?pestana="+encodeURIComponent(p.slug||"");
+    var urlPublica="/?ir=pestana&p="+encodeURIComponent(p.slug||"");
 
     // Mejora 4: vista previa (abrir catálogo público filtrado)
     var btnPreview="<button class='btn btn-g' style='font-size:.68rem;padding:.2rem .4rem' onclick='_pstAbrirPreview(&quot;"+slugEsc+"&quot;)' title='Ver en catálogo público'>👁 Ver</button>";
@@ -22487,7 +22583,7 @@ function pstVolverDesdeCtx(){
 // Mejora 1: copiar URL pública
 function _pstCopiarUrl(slug){
   var origin=window.location.origin || "";
-  var url=origin+"/?pestana="+encodeURIComponent(slug);
+  var url=origin+"/?ir=pestana&p="+encodeURIComponent(slug);
   function _fb(){
     var el=document.createElement('textarea');
     el.value=url;el.style.position='fixed';el.style.left='-9999px';
@@ -22503,7 +22599,7 @@ function _pstCopiarUrl(slug){
 
 // Mejora 4: vista previa abriendo el catálogo público filtrado
 function _pstAbrirPreview(slug){
-  var url="/?pestana="+encodeURIComponent(slug);
+  var url="/?ir=pestana&p="+encodeURIComponent(slug);
   window.open(url,"_blank","noopener");
 }
 
@@ -22569,13 +22665,22 @@ function abrirModalPestana(id){
       if(typeof pestMarcasCargar==='function') pestMarcasCargar(p);
     }
     // Load products assigned to this pestana
-    apiGet("productos","select=id,nombre,empresa,pestana_id,precio_pestana&pestana_id=eq."+id).then(function(data){
-      if(Array.isArray(data))data.forEach(function(pr){
-        pestanaProdsSelec.push({producto_id:pr.id,nombre:pr.nombre,precio_manual:pr.precio_pestana||0,tipo_precio:"manual"});
+    // 2026-12-19: se anota cuándo terminó de cargar la lista y de qué pestaña es. Antes, guardar antes de que llegara (o con la
+    // consulta fallida) tomaba la lista vacía como "se quitaron todos" y DESVINCULABA todos los productos de la pestaña; y una
+    // respuesta atrasada de otra pestaña se mezclaba con la que estaba abierta.
+    window._pestProdsCargados=null; window._pestProdsOrig={};
+    apiGet("productos","select=id,nombre,empresa,pestana_id,precio_pestana&pestana_id=eq."+id+"&limit=20000").then(function(data){
+      if(String((document.getElementById("pestanaId")||{}).value||'')!==String(id)) return;   // ya se abrió otra pestaña
+      if(!Array.isArray(data)) return;
+      data.forEach(function(pr){
+        window._pestProdsOrig[pr.id]=pr.precio_pestana||0;
+        if(!pestanaProdsSelec.some(function(x){ return x.producto_id===pr.id; }))
+          pestanaProdsSelec.push({producto_id:pr.id,nombre:pr.nombre,precio_manual:pr.precio_pestana||0,tipo_precio:"manual"});
       });
+      window._pestProdsCargados=id;
       renderPestanaProds();
-    });
-  }
+    }).catch(function(e){ console.error('[pestaña] productos',e); toast('No se pudo cargar la lista de productos de la pestaña. Si guardás, los productos no se tocan.','twarn',7000); });
+  } else { window._pestProdsCargados='nueva'; window._pestProdsOrig={}; }
   abrirModal("moPestana");
 }
 
@@ -22841,28 +22946,39 @@ function guardarPestana(){
     // 2. Comparar con pestanaProdsSelec (lo que el usuario quedó con)
     // 3. A los que ya no están: pestana_id=null
     var seleccionadosIds = new Set(pestanaProdsSelec.map(function(it){return it.producto_id;}));
-    var promPrev = idNum
-      ? apiGet("productos","select=id&pestana_id=eq."+pestanaId).catch(function(){return [];})
+    // 2026-12-19: si la lista de productos de esta pestaña no llegó a cargarse, NO se toca ningún producto (ver abrirModalPestana).
+    // Y se escriben solo los que cambiaron (antes: una escritura por cada producto de la pestaña, 600 en Árabes, y los errores
+    // se tragaban: decía "Pestaña actualizada" igual).
+    var _listaOk = !idNum || String(window._pestProdsCargados)===String(idNum);
+    var _orig = window._pestProdsOrig||{}, _fallaron=0;
+    if(!_listaOk) toast("Se guardaron los datos de la pestaña. Los productos NO se tocaron porque la lista no había terminado de cargar: abrila de nuevo para cambiarlos.","twarn",9000);
+    var promPrev = (idNum && _listaOk)
+      ? apiGet("productos","select=id&pestana_id=eq."+pestanaId+"&limit=20000")
       : Promise.resolve([]);
 
     promPrev.then(function(prevRows){
+      if(!_listaOk) return;
       var prevIds = (prevRows||[]).map(function(r){return r.id;});
       var idsAQuitar = prevIds.filter(function(pid){return !seleccionadosIds.has(pid);});
 
       // Promesas: 1) desvincular los quitados, 2) asignar/actualizar los seleccionados
       var promesas=[];
-      if(idsAQuitar.length){
-        promesas.push(apiPatch("productos",{pestana_id:null,precio_pestana:0},"id=in.("+idsAQuitar.join(",")+")")
-          .catch(function(e){console.error("[belle] desvincular silencioso:",e);}));
+      for(var _q=0;_q<idsAQuitar.length;_q+=150){
+        promesas.push(apiPatch("productos",{pestana_id:null,precio_pestana:0},"id=in.("+idsAQuitar.slice(_q,_q+150).join(",")+")")
+          .catch(function(e){_fallaron++;console.error("[belle] desvincular:",e);}));
       }
+      var _prevSet={}; prevIds.forEach(function(x){ _prevSet[x]=1; });
       pestanaProdsSelec.forEach(function(it){
+        var _pr=it.tipo_precio==="manual"?(it.precio_manual||0):0;
+        if(_prevSet[it.producto_id] && (_orig[it.producto_id]||0)===_pr) return;   // ya estaba en la pestaña con ese precio
         promesas.push(apiPatch("productos",{
           pestana_id:pestanaId,
-          precio_pestana:it.tipo_precio==="manual"?it.precio_manual:0
-        },"id=eq."+it.producto_id).catch(function(e){console.error("[belle] asignar silencioso:",e);}));
+          precio_pestana:_pr
+        },"id=eq."+it.producto_id).catch(function(e){_fallaron++;console.error("[belle] asignar:",e);}));
       });
       return Promise.all(promesas);
     }).then(function(){
+      if(_fallaron) toast(_fallaron+" producto(s) no se pudieron actualizar: revisá la pestaña","terr",9000);
       toast(idNum?"Pestaña actualizada":"Pestaña creada","tok");
       cerrarModalPestana();
       loadPestanas();
@@ -22900,7 +23016,7 @@ function eliminarPestana(id){
     var cantProds=Array.isArray(prodsP)?prodsP.length:0;
     var msg="Eliminar pestaña \""+p.nombre+"\"?\n";
     msg+="\n• "+cantProds+" producto"+(cantProds!==1?"s":"")+" se desvincularán (no se eliminan)";
-    msg+="\n• La URL pública /?pestana="+p.slug+" dejará de funcionar";
+    msg+="\n• El link de la pestaña (/?ir=pestana&p="+p.slug+") dejará de funcionar";
     msg+="\n\nEsta acción no se puede deshacer.";
     bellConfirm(msg, function(){
     // P4 fix: encadenar con catches individuales — si una falla, NO ejecutar la siguiente
@@ -22936,7 +23052,7 @@ function loadClientes(){
   if(!cont)return;
   cont.innerHTML="<div class='loading'><div class='spin'></div>Cargando clientes...</div>";
   Promise.all([
-    apiGet("clientes","select=*&order=created_at.desc&limit=1000"),
+    apiGet("clientes","select=*&order=created_at.desc&limit=20000"),   // 2026-12-19: todos (el límite de 1000 dejaba afuera a los más viejos al pasar esa cantidad)
     apiGet("vendedores","select=id,nombre,activo"),
     apiGetAll("pedidos_catalogo","select=cliente_id,total,cobrado_total,estado,es_cc&estado=not.in.(cancelado,cobrado)&limit=5000").catch(function(){return [];})
   ]).then(function(res){
@@ -22975,10 +23091,9 @@ function _renderClientesStats(){
   var totalClientes=data.length;
   var totalActivos=data.filter(function(c){return (c.estado||"activo")==="activo";}).length;
   var conCC=data.filter(function(c){return c.cuenta_corriente_habilitada;}).length;
-  var totalDeuda=data.reduce(function(s,c){
-    var saldo=parseFloat(c.saldo_cc)||0;
-    return s+(saldo<0?Math.abs(saldo):0);
-  },0);
+  // 2026-12-19: la deuda sale de los pedidos sin cobrar (_cliDeudaMap). saldo_cc solo guarda saldo A FAVOR, nunca es negativo:
+  // por eso esta tarjeta daba siempre $0 (y lo mismo el orden por deuda y la ficha).
+  var totalDeuda=data.reduce(function(s,c){ return s+((window._cliDeudaMap||{})[c.id]||0); },0);
 
   cont.innerHTML=
     "<div class='tbl-wrap' style='padding:.65rem .8rem;border-left:3px solid var(--acc)'>"+
@@ -23089,8 +23204,8 @@ function filtrarClientes(){
         var sa=parseFloat(a.saldo_cc)||0;
         var sb=parseFloat(b.saldo_cc)||0;
         // Solo deudores arriba; el resto al final por created_at
-        var deudA=sa<0?Math.abs(sa):-1;
-        var deudB=sb<0?Math.abs(sb):-1;
+        var deudA=((window._cliDeudaMap||{})[a.id]||0)>0.5?(window._cliDeudaMap[a.id]):-1;
+        var deudB=((window._cliDeudaMap||{})[b.id]||0)>0.5?(window._cliDeudaMap[b.id]):-1;
         if(deudA!==deudB)return deudB-deudA;
         return new Date(b.created_at||0)-new Date(a.created_at||0);
       case "recientes":
@@ -24117,7 +24232,15 @@ window._ccCfgGuardar = function(id){
     toast('Configuración CC guardada ✅','tok');
     var mo = document.getElementById('_moCCConfig');
     if(mo) mo.remove();
-    if(typeof refrescarClientes === 'function') refrescarClientes();
+    // 2026-12-19: acá se llamaba a una función que no existe: la ficha de abajo y la lista seguían con el límite y el tilde de
+    // cuenta corriente VIEJOS, y el "Guardar cambios" de la ficha los volvía a escribir (el límite recién puesto volvía a 0).
+    try{
+      var _cM=(typeof clientesData!=='undefined'&&Array.isArray(clientesData))?clientesData.find(function(x){ return x.id===id; }):null;
+      if(_cM){ for(var _k in data){ _cM[_k]=data[_k]; } }
+      var _eCC=document.getElementById('_cfCC'); if(_eCC && data.cuenta_corriente_habilitada!==undefined) _eCC.checked=!!data.cuenta_corriente_habilitada;
+      var _eLim=document.getElementById('_cfLim'); if(_eLim && data.limite_credito!==undefined) _eLim.value=data.limite_credito;
+      var _pg=document.getElementById('page-clientes'); if(_pg && _pg.style.display==='block' && typeof filtrarClientes==='function') filtrarClientes();
+    }catch(_e){}
   }).catch(function(e){
     toast('Error al guardar: '+(e.message||''),'terr');
     console.error(e);
@@ -25442,7 +25565,17 @@ function _admVincularTodosCliente(cliId){
 }
 function verClienteFicha(id){
   _clienteFicha=clientesData.find(function(x){return x.id===id;});
-  if(!_clienteFicha)return;
+  // 2026-12-19: la lista de clientes se carga recién al entrar a la pantalla Clientes; abrir la ficha desde un pedido o desde
+  // el buscador sin haber pasado por ahí no hacía nada. Ahora se pide ese cliente y se sigue.
+  if(!_clienteFicha){
+    if(window._vcfPidiendo===id) return; window._vcfPidiendo=id;
+    apiGet('clientes','select=*&id=eq.'+id).then(function(r){
+      window._vcfPidiendo=null;
+      if(!Array.isArray(r)||!r.length){ toast('No se encontró ese cliente','twarn'); return; }
+      clientesData.push(r[0]); verClienteFicha(id);
+    }).catch(function(e){ window._vcfPidiendo=null; toast('No se pudo abrir la ficha: '+((e&&e.message)||e),'terr'); });
+    return;
+  }
   var c=_clienteFicha;
   Promise.all([
     // 2026-09-15: TODOS los pedidos del cliente (vinculados por id + los que el vendedor cargó
@@ -25460,7 +25593,7 @@ function verClienteFicha(id){
     var totalComprado=pedidosHist.reduce(function(s,p){return s+(parseFloat(p.total)||0);},0);
     var cantPedidosHist=pedidosHist.length;
     var ccActiva=!!c.cuenta_corriente_habilitada;
-    var saldoNum=parseFloat(c.saldo_cc)||0;
+    var saldoNum=(parseFloat(c.saldo_cc)||0)-((window._cliDeudaMap||{})[c.id]||0);   // a favor − lo que debe por pedidos sin cobrar
     var saldoColor=saldoNum<-0.01?"var(--red)":(saldoNum>0.01?"var(--green)":"var(--tx2)");
     var saldoLabel=saldoNum<-0.01?"Adeuda":(saldoNum>0.01?"A favor":"Sin saldo");
 
@@ -26051,7 +26184,7 @@ function _eliminarClienteAdmin(id){
       bellConfirm("⚠ "+nom+" tiene "+activos.length+" pedido(s) activo(s): "+lista+(activos.length>5?"...":"")+".\n\nNO podés eliminar mientras tenga pedidos en curso. Cancelá o cobrá esos pedidos primero.",function(){});
       return;
     }
-    if((c.saldo_cc||0)<-0.01){
+    if(((window._cliDeudaMap||{})[c.id]||0)>0.5 || (c.saldo_cc||0)<-0.01){
       bellConfirm("⚠ "+nom+" tiene un saldo CC pendiente de "+fmt(Math.abs(c.saldo_cc))+".\n\nNO podés eliminar mientras tenga deuda. Saldá la cuenta corriente primero.",function(){});
       return;
     }
@@ -28513,6 +28646,7 @@ function abrirModalConfirmarPedido(sel){
       var found=prods.find(function(p){return p.nombre===item.catalogo_match;});
       if(found){window._pedidoMatches[i]=found.id;return;}
     }
+    if(item._itemId) return;   // 2026-12-19: editando un pedido ya cargado NO se propone un parecido: al guardar quedaba macheado a otro producto
     var m=fuzzyMatchProd(item.nombre_proveedor);
     if(m)window._pedidoMatches[i]=m.prod.id;
   });
@@ -29223,8 +29357,10 @@ function procesarNuevoProducto(){
   window._currNewProdItem.item.producto_id=null;
 
   // Use the full product modal (moProd) pre-filled
-  // First reset the modal as if adding new
-  document.getElementById("mProdTit").textContent="&#10024; Nuevo producto";
+  // 2026-12-19: primero se limpia TODO el formulario como en "Nuevo producto". Antes solo se limpiaban algunos campos y
+  // el resto (logística, margen x3, Mercado Libre, ml, género, categoría, etiqueta, kit…) quedaba del último producto abierto.
+  try{ openProdModal(null); }catch(e){ console.warn('[nuevo prod] limpiar formulario:',e); }
+  document.getElementById("mProdTit").textContent="\u2728 Nuevo producto";
   document.getElementById("fpNom").value=formatProdNombre(curr.item.nombre_proveedor||"");
   document.getElementById("fpEmp").value=curr.item.marca||"";
   document.getElementById("fpCI").value=curr.item.precio_usd||"0";
@@ -29479,34 +29615,27 @@ function cpGuardarMatchesExistente(){
       // volvía a sumar al tocar "Editar matches").
       var teniaEnViaje=!!matchAnterior&&_ppEnViajeDe(estadoBd,1,0,false)>0;
 
-      // Determinar nuevo estado: si tiene match → 'macheado', si no → 'pendiente'
-      var nuevoEstado=nuevoMatchId?'macheado':'pendiente';
-
-      // Patch del item
+      // 2026-12-19, rehecho. Antes se reescribía el estado de TODOS los renglones ('macheado' o 'pendiente'), también los que
+      // no se habían tocado y los de un pedido ya controlado: un renglón que ya había entrado al stock volvía a 'macheado' (y se
+      // sumaba otra vez) y un "no llegó" perdía su estado. Ahora se escriben SOLO los renglones cuyo producto cambió, nunca los
+      // ya ingresados, y el "en viaje" se mueve recién cuando el renglón quedó guardado.
+      if(nuevoMatchId===matchAnterior) return;
+      if(estadoBd==='en_stock'||estadoBd==='recibido'||estadoBd==='controlado'||estadoBd==='cancelado') return;
+      var _conserva=(estadoBd==='faltante'||estadoBd==='parcial'||estadoBd==='fallado');
+      var nuevoEstado=_conserva?estadoBd:(nuevoMatchId?'macheado':'pendiente');
       promises.push(apiPatch("pedidos_proveedor_items",{
         producto_id:nuevoMatchId,
         es_nuevo:!nuevoMatchId,
         estado_item:nuevoEstado
-      },"id=eq."+itemId));
-
-      // ── AJUSTAR EN_VIAJE ──────────────────────────────────────
-      // Tres casos posibles según cambio de match:
-      // CASO A: tenía match (en_viaje sumado) y se REMUEVE → restar del viejo
-      // CASO B: tenía match X y se cambia a Y → restar de X y sumar a Y
-      // CASO C: no tenía match (o no estaba en viaje) y se agrega → solo sumar al nuevo
-
-      if(teniaEnViaje&&!nuevoMatchId){
-        // CASO A: quitar del viejo
-        promises.push(_pvAjustarEnViaje(matchAnterior,-qty,'Quitar match (item '+itemId+')'));
-      } else if(teniaEnViaje&&nuevoMatchId&&nuevoMatchId!==matchAnterior){
-        // CASO B: cambiar de producto
-        promises.push(_pvAjustarEnViaje(matchAnterior,-qty,'Cambio match (item '+itemId+')'));
-        promises.push(_pvAjustarEnViaje(nuevoMatchId,+qty,'Cambio match (item '+itemId+')'));
-      } else if(!teniaEnViaje&&nuevoMatchId&&qty>0){
-        // CASO C: primer match
-        promises.push(_pvAjustarEnViaje(nuevoMatchId,+qty,'Primer match (item '+itemId+')'));
-      }
-      // Si nuevoMatchId === matchAnterior → no se toca en_viaje (mismo producto)
+      },"id=eq."+itemId+"&estado_item=not.in.(en_stock,recibido,controlado,cancelado)").then(function(rows){
+        if(!Array.isArray(rows)||!rows.length) return;      // otro proceso lo ingresó en el medio: no se mueve nada
+        if(!(qty>0)) return;
+        var mot='Editar matches (renglón '+itemId+')';
+        return Promise.all([
+          teniaEnViaje?_pvAjustarEnViaje(matchAnterior,-qty,mot):null,
+          (nuevoMatchId && _ppEnViajeDe(nuevoEstado,1,0,false)>0)?_pvAjustarEnViaje(nuevoMatchId,+qty,mot):null
+        ]);
+      }));
     });
 
     return Promise.all(promises);
@@ -29563,7 +29692,7 @@ function getCurrentWeek(){
   return {desde:monday,hasta:sunday};
 }
 
-function isoDate(d){return d.toISOString().slice(0,10);}
+function isoDate(d){return _isoLocal(d);}   // 2026-12-19: día según el reloj de acá (antes pasaba por la hora de Londres: de noche daba el día siguiente)
 
 // ─────────────────────────────────────────────────────────────────
 // SELECTOR DE PERÍODO para pestaña Vendedores
@@ -29674,11 +29803,11 @@ function loadVendedores(){
 
   Promise.all([
     apiGetAll("ventas","select=vendedor_id,total,estado,created_at,origen,nro_orden&estado=eq.confirmada&limit=2000"),
-    apiGet("gastos_vendedor","select=vendedor_id,monto,concepto,aprobado,created_at,id&periodo_cerrado=eq.false&order=created_at.desc&limit=500"),
-    apiGet("rendiciones","select=vendedor_id,monto,estado,tipo,concepto,created_at,id&estado=neq.archivada&tipo=neq.reclamo&order=created_at.desc&limit=500"),
+    apiGet("gastos_vendedor","select=vendedor_id,monto,concepto,aprobado,created_at,id,motivo_rechazo,categoria,comprobante,nro_operacion&periodo_cerrado=eq.false&order=created_at.desc&limit=500"),   // 2026-12-19: faltaba motivo_rechazo (los rechazados volvían a "pendientes"), comprobante y categoría
+    apiGet("rendiciones","select=vendedor_id,monto,estado,tipo,concepto,created_at,id,nro_operacion&estado=neq.archivada&tipo=neq.reclamo&order=created_at.desc&limit=500"),
     apiGet("ventas_transferidas","select=*&estado=neq.cancelada&order=created_at.desc&limit=500"),
-    apiGetAll("ventas","select=vendedor_id,total,estado,nro_orden,created_at,producto_nombre,cantidad&estado=in.(confirmada,dev_parcial,devuelta)&created_at=gte."+desde+"T00:00:00&created_at=lte."+hasta+"T23:59:59&limit=10000"),
-    apiGetAll("ventas","select=vendedor_id,total,estado,nro_orden,created_at,producto_nombre,cantidad&origen=eq.catalogo&estado=in.(confirmada,pagada,completada)&created_at=gte."+desde+"T00:00:00&created_at=lte."+hasta+"T23:59:59&limit=10000"),
+    apiGetAll("ventas","select=vendedor_id,total,estado,nro_orden,created_at,producto_nombre,cantidad&estado=in.(confirmada,dev_parcial,devuelta)&created_at=gte."+desde+"T00:00:00-03:00&created_at=lte."+hasta+"T23:59:59-03:00&limit=10000"),
+    apiGetAll("ventas","select=vendedor_id,total,estado,nro_orden,created_at,producto_nombre,cantidad&origen=eq.catalogo&estado=in.(confirmada,pagada,completada)&created_at=gte."+desde+"T00:00:00-03:00&created_at=lte."+hasta+"T23:59:59-03:00&limit=10000"),
     _loadCobrosCCVend(),
     Promise.all([1,2,3].map(function(vid){ return _ventasNetasPagosPrevios(vid); })).then(function(a){ return {1:a[0]||0, 2:a[1]||0, 3:a[2]||0}; }).catch(function(){ return {}; })
   ]).then(function(res){
@@ -30001,7 +30130,7 @@ function vAgregarGasto(vendedorId){
 
   h+="<div style='padding:.7rem;border-top:1px solid var(--bd);display:flex;gap:.5rem;justify-content:flex-end'>";
   h+="<button class='btn btn-g' onclick='var _m=document.getElementById(\"_moAgGasto\");if(_m)_m.remove()' style='font-size:.78rem'>Cancelar</button>";
-  h+="<button class='btn btn-a' onclick='_vAgregarGastoConfirmar("+vendedorId+")' style='font-size:.78rem;font-weight:600'>+ Agregar gasto</button>";
+  h+="<button class='btn btn-a' onclick='_lockClick(this,function(){ return _vAgregarGastoConfirmar("+vendedorId+"); },{texto:\"Guardando...\"})' style='font-size:.78rem;font-weight:600'>+ Agregar gasto</button>";
   h+="</div>";
   h+="</div>";
   mo.innerHTML=h;
@@ -30016,7 +30145,7 @@ function _vAgregarGastoConfirmar(vendedorId){
   if(!concepto){toast('Ingresá un concepto','twarn');return;}
   if(monto<=0){toast('El monto debe ser mayor a 0','twarn');return;}
 
-  apiPost("gastos_vendedor",{
+  return apiPost("gastos_vendedor",{
     vendedor_id:vendedorId,
     concepto:concepto,
     monto:monto,
@@ -30077,7 +30206,7 @@ function _adminEnviarDinero(vendedorId,vendedorNombre){
 
   h+="<div style='padding:.7rem;border-top:1px solid var(--bd);display:flex;gap:.5rem;justify-content:flex-end'>";
   h+="<button class='btn btn-g' onclick='var _m=document.getElementById(\"_moEnviarDinero\");if(_m)_m.remove()' style='font-size:.78rem'>Cancelar</button>";
-  h+="<button class='btn btn-a' onclick='_adminEnviarDineroConfirmar("+vendedorId+",\""+vendedorNombre+"\")' style='font-size:.78rem;font-weight:600;background:var(--green);border-color:var(--green);color:#000'>+ 💰 Enviar dinero</button>";
+  h+="<button class='btn btn-a' onclick='_lockClick(this,function(){ return _adminEnviarDineroConfirmar("+vendedorId+",\""+vendedorNombre+"\"); },{texto:\"Guardando...\"})' style='font-size:.78rem;font-weight:600;background:var(--green);border-color:var(--green);color:#000'>+ 💰 Enviar dinero</button>";
   h+="</div>";
   h+="</div>";
   mo.innerHTML=h;
@@ -30101,7 +30230,7 @@ function _adminEnviarDineroConfirmar(vendedorId,vendedorNombre){
   var concepto=(document.getElementById('_edConcepto')||{value:''}).value.trim()||'Envío de dinero al vendedor';
   if(monto<=0){toast('Ingresá un monto válido','twarn');return;}
 
-  apiPost('rendiciones',{
+  return apiPost('rendiciones',{
     vendedor_id:vendedorId,
     monto:monto,
     concepto:concepto,
@@ -30169,7 +30298,7 @@ function _adminRendirManual(vendedorId,vendedorNombre){
 
   h+="<div style='padding:.7rem;border-top:1px solid var(--bd);display:flex;gap:.5rem;justify-content:flex-end'>";
   h+="<button class='btn btn-g' onclick='var _m=document.getElementById(\"_moRendirManual\");if(_m)_m.remove()' style='font-size:.78rem'>Cancelar</button>";
-  h+="<button class='btn btn-a' onclick='_adminRendirManualConfirmar("+vendedorId+",\""+vendedorNombre+"\")' style='font-size:.78rem;font-weight:600'>− 🤝 Registrar rendición</button>";
+  h+="<button class='btn btn-a' onclick='_lockClick(this,function(){ return _adminRendirManualConfirmar("+vendedorId+",\""+vendedorNombre+"\"); },{texto:\"Guardando...\"})' style='font-size:.78rem;font-weight:600'>− 🤝 Registrar rendición</button>";
   h+="</div>";
   h+="</div>";
   mo.innerHTML=h;
@@ -30193,7 +30322,7 @@ function _adminRendirManualConfirmar(vendedorId,vendedorNombre){
   var concepto=(document.getElementById('_rmConcepto')||{value:''}).value.trim()||'Entrega de dinero';
   if(monto<=0){toast('Ingresá un monto válido','twarn');return;}
 
-  apiPost('rendiciones',{
+  return apiPost('rendiciones',{
     vendedor_id:vendedorId,
     monto:monto,
     concepto:concepto,
@@ -30250,11 +30379,11 @@ function loadEstadisticas(){
     "<div id='estBody'><div class='loading'><div class='spin'></div>Cargando...</div></div>"+
     "<div id='estCharts' style='display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:.7rem'></div>";
 
-  var qV="select=vendedor_id,total,cantidad,segmento,producto_nombre,producto_id,estado,created_at,origen&created_at=gte."+desde+"T00:00:00&created_at=lte."+hasta+"T23:59:59&limit=10000";
+  var qV="select=vendedor_id,total,cantidad,segmento,producto_nombre,producto_id,estado,created_at,origen&created_at=gte."+desde+"T00:00:00-03:00&created_at=lte."+hasta+"T23:59:59-03:00&limit=10000";
   if(vendFil)qV+="&vendedor_id=eq."+vendFil;
-  var qG="select=vendedor_id,monto,concepto,aprobado,created_at&created_at=gte."+desde+"T00:00:00&created_at=lte."+hasta+"T23:59:59";
+  var qG="select=vendedor_id,monto,concepto,aprobado,created_at&created_at=gte."+desde+"T00:00:00-03:00&created_at=lte."+hasta+"T23:59:59-03:00";
   if(vendFil)qG+="&vendedor_id=eq."+vendFil;
-  var qR="select=vendedor_id,monto,estado,created_at&tipo=neq.reclamo&created_at=gte."+desde+"T00:00:00&created_at=lte."+hasta+"T23:59:59";
+  var qR="select=vendedor_id,monto,estado,created_at&tipo=neq.reclamo&created_at=gte."+desde+"T00:00:00-03:00&created_at=lte."+hasta+"T23:59:59-03:00";
   if(vendFil)qR+="&vendedor_id=eq."+vendFil;
 
   Promise.all([
@@ -31195,15 +31324,20 @@ function loadDeposito(){
   if(hist) hist.innerHTML="<div class='loading'><div class='spin'></div>Cargando...</div>";
   // M7 fix: filtrar solo los gastos de David (vendedor_id=1, que es el "pagador").
   // Antes traía TODO incluyendo los de Marcela (vendedor_id=3) → duplicaba el total mostrado.
-  apiGet("gastos_vendedor","select=*&vendedor_id=eq.1&concepto=like.Comision%20Marcela%25&order=created_at.desc&limit=100").then(function(data){
+  // 2026-12-19: el total se suma sobre TODAS las comisiones (antes solo sobre las últimas 100 que se listan: daba menos de la mitad)
+  Promise.all([
+    apiGet("gastos_vendedor","select=*&vendedor_id=eq.1&concepto=like.Comision%20Marcela%25&order=created_at.desc&limit=100"),
+    apiGetAll("gastos_vendedor","select=id,monto&vendedor_id=eq.1&concepto=like.Comision%20Marcela%25").catch(function(){ return null; })
+  ]).then(function(_rr){
+    var data=_rr[0], _todas=_rr[1];
     if(!hist) return;
     if(!Array.isArray(data)||!data.length){
       hist.innerHTML="<div class='empty'>Sin comisiones registradas aún.</div>";
       return;
     }
-    var total=data.reduce(function(s,g){return s+(g.monto||0);},0);
+    var total=(Array.isArray(_todas)?_todas:data).reduce(function(s,g){return s+(g.monto||0);},0);
     hist.innerHTML=
-      "<div style='margin-bottom:.5rem;font-size:.78rem;color:var(--tx3)'>Total pagado a Marcela: <b style='color:var(--acc)'>"+fmt(total)+"</b></div>"+
+      "<div style='margin-bottom:.5rem;font-size:.78rem;color:var(--tx3)'>Total pagado a Marcela: <b style='color:var(--acc)'>"+fmt(total)+"</b>"+((Array.isArray(_todas)&&_todas.length>data.length)?" <span style='opacity:.7'>· "+_todas.length+" comisiones (abajo, las últimas "+data.length+")</span>":"")+"</div>"+
       "<div class='tbl-scroll'><table style='width:100%'>"+
         "<thead><tr><th>Fecha</th><th>Concepto</th><th style='text-align:right'>Monto</th></tr></thead>"+
         "<tbody>"+data.map(function(g){
@@ -31960,6 +32094,23 @@ function _repGastos(q, opt){
   opt = opt || {};
   return apiGetAll("gastos_vendedor","select=*&aprobado=is.true"+(q||"")).then(function(rows){
     var op = [], nuevosDev = [], inclX = _repGxIncluir();
+    // 2026-12-19: lo guardado "aparte" (capital de socios, devoluciones) no se limpiaba nunca: un gasto borrado o
+    // desaprobado seguía restando hasta recargar el panel. Ahora, cada vez que se vuelve a pedir un rango, lo que estaba
+    // guardado de ESE rango y ya no vino se saca. (Solo si la consulta contestó: con error no se toca nada.)
+    if(Array.isArray(rows)){
+      try{
+        var _mD=/created_at=gte\.([^&]+)/.exec(q||""), _mH=/created_at=lt\.([^&]+)/.exec(q||"");
+        var _tD=_mD?new Date(decodeURIComponent(_mD[1])).getTime():-Infinity, _tH=_mH?new Date(decodeURIComponent(_mH[1])).getTime():Infinity;
+        if(!isNaN(_tD) && !isNaN(_tH)){
+          var _vino={}; rows.forEach(function(g){ if(g && g.id!=null) _vino[g.id]=1; });
+          Object.keys(_repGxAparte).forEach(function(id){
+            if(_vino[id]) return;
+            var t=new Date(_repGxAparte[id].created_at).getTime();
+            if(t>=_tD && t<_tH) delete _repGxAparte[id];
+          });
+        }
+      }catch(e){}
+    }
     (Array.isArray(rows) ? rows : []).forEach(function(g){
       var k = _repGastoClase(g);
       if(k === "op"){ if(inclX || !g.extraordinario) op.push(g); return; }
@@ -32049,7 +32200,9 @@ function _repObtenerAplicaciones(){
       return armarAMano();
     })
     .then(function(rows){ _repCacheApps = rows||[]; return _repCargarFinanciados().then(function(){ return _repCacheApps; }); })
-    .catch(function(e){ console.warn("[rep] cc_pagos_aplicaciones", e); _repCacheApps = []; return []; });
+    // 2026-12-19: si falla NO se guarda la lista vacía (antes quedaba guardada y Reportes seguía sin los pagos a cuenta
+    // hasta cambiar de período): la próxima pantalla lo vuelve a pedir.
+    .catch(function(e){ console.warn("[rep] cc_pagos_aplicaciones", e); _repCacheApps = null; return []; });
 }
 // items del pedido (a veces vienen doblemente serializados)
 function _repItemsPedido(ped){
@@ -32247,14 +32400,16 @@ function _repTotales(raw, cb){
   return T;
 }
 // Resumen económico de un rango {desde,hasta} con la misma carga que el Panorama de Reportes.
+// 2026-12-19: si falla la consulta de ventas, de combos o de gastos, el resumen FALLA entero (quien lo pide muestra
+// "no se pudo cargar"). Antes cada consulta que fallaba se tomaba como lista vacía y la ganancia salía inflada sin avisar.
 function _repResumenRango(rango){
   var r=rango;
   var estadosV="estado=in.(confirmada,archivada_periodo)";
   return Promise.all([
-    apiGetAll("ventas","select=id,vendedor_id,producto_id,producto_nombre,cantidad,total,costo_unit,segmento,created_at,origen,nro_orden,combo_id&"+estadosV+"&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()+"&limit=8000").catch(function(){return [];}),
+    apiGetAll("ventas","select=id,vendedor_id,producto_id,producto_nombre,cantidad,total,costo_unit,segmento,created_at,origen,nro_orden,combo_id&"+estadosV+"&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()+"&limit=8000"),
     _repProdsCosto(),
-    apiGet("combos","select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000").catch(function(){return [];}),
-    _repGastos("&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()).catch(function(){return [];}),
+    apiGet("combos","select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000"),
+    _repGastos("&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()),
     _repObtenerAplicaciones()
   ]).then(function(data){
     var ventas=data[0]||[], productos=data[1]||[], combos=data[2]||[], gastos=data[3]||[], apps=data[4]||[];
@@ -32271,10 +32426,10 @@ function _repResumenRangos(rangos){
   var desde=null,hasta=null; ks.forEach(function(k){ var r=rangos[k]; if(!desde||r.desde<desde) desde=r.desde; if(!hasta||r.hasta>hasta) hasta=r.hasta; });
   var estadosV="estado=in.(confirmada,archivada_periodo)";
   return Promise.all([
-    apiGetAll("ventas","select=id,vendedor_id,producto_id,producto_nombre,cantidad,total,costo_unit,segmento,created_at,origen,nro_orden,combo_id&"+estadosV+"&created_at=gte."+desde.toISOString()+"&created_at=lt."+hasta.toISOString()+"&limit=20000").catch(function(){return [];}),
+    apiGetAll("ventas","select=id,vendedor_id,producto_id,producto_nombre,cantidad,total,costo_unit,segmento,created_at,origen,nro_orden,combo_id&"+estadosV+"&created_at=gte."+desde.toISOString()+"&created_at=lt."+hasta.toISOString()+"&limit=20000"),
     _repProdsCosto(),
-    apiGet("combos","select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000").catch(function(){return [];}),
-    _repGastos("&created_at=gte."+desde.toISOString()+"&created_at=lt."+hasta.toISOString()).catch(function(){return [];}),
+    apiGet("combos","select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000"),
+    _repGastos("&created_at=gte."+desde.toISOString()+"&created_at=lt."+hasta.toISOString()),
     _repObtenerAplicaciones()
   ]).then(function(data){
     var ventasT=data[0]||[], productos=data[1]||[], combos=data[2]||[], gastosT=data[3]||[], apps=data[4]||[];
@@ -32725,7 +32880,7 @@ function loadAuditoriaStock(){
         var diff=(p.reserva||0)-x.esperada;
         if(diff!==0){
           var deltaReserva=-diff;
-          var stockResultante=(p.stock_actual||0)+deltaReserva;
+          var stockResultante=(p.stock_actual||0)-deltaReserva;   // 2026-12-19: apartar BAJA el disponible (estaba con el signo al revés)
           if(stockResultante>=0||deltaReserva<0){
             var accion=diff>0?"Liberar "+Math.abs(diff)+"u de reserva fantasma":"Agregar "+Math.abs(diff)+"u de reserva faltante";
             // A6 fix: usar atributo con doble comillas + escape, en lugar de strip de comillas
@@ -34876,8 +35031,8 @@ function exportarExcel(){
   toast('Preparando Excel...','tok');
 
   var fq='';
-  if(desde)fq+='&created_at=gte.'+desde+'T00:00:00';
-  if(hasta)fq+='&created_at=lte.'+hasta+'T23:59:59';
+  if(desde)fq+='&created_at=gte.'+desde+'T00:00:00-03:00';
+  if(hasta)fq+='&created_at=lte.'+hasta+'T23:59:59-03:00';
   if(vendedorId)fq+='&vendedor_id=eq.'+vendedorId;
 
   Promise.all([
