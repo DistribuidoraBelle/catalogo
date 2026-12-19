@@ -1300,6 +1300,38 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   corta los nombres largos con "…" (~15%): esos ítems llevan `_truncado`, se intentan completar con nombres ya conocidos del
   proveedor (`_bcStarCompletarNombres`: lista cargada + pedidos anteriores; si hay dos tamaños decide el precio) y su macheo
   manual se recuerda por CÓDIGO (`_bcClavesDe`). Los nombres completos machean igual que la lista de texto (verificado 1635/1635).
+- **Auditoría completa de `belle.html` (2026-12-19, pedido de Ger: "pestaña por pestaña, sin errores ni fisuras").** Cómo se hizo
+  (herramientas guardadas en `docs/herramientas/panel-pruebas/auditoria/`, leer el `LEEME.md` de la carpeta de arriba): todas las
+  llamadas a la base contra el esquema real, ESLint de variables y funciones que no existen, botones que llaman a funciones que no
+  existen, recorrido de las 42 pantallas tocando cada botón con una base de mentira estricta, y lectura del código tramo por tramo.
+  **Reglas que salieron de ahí (respetarlas en cualquier cambio del panel):**
+  - **La base devuelve como mucho 1.000 filas por consulta**, aunque se pida `limit=5000`. `apiGet` con `limit` mayor a 1000 pagina solo
+    (`_apiGetTandas`); `apiGetAll` trae todo. Las dos ordenan sin empates (`_apiOrdenEstable`; las tablas sin `id` están en
+    `_API_SIN_ID`: **si se suma una tabla sin columna `id`, agregarla ahí**).
+  - **"Hoy" es `_hoyAR()`**, nunca `new Date().toISOString().slice(0,10)` (después de las 21 hs da mañana). Fechas de un campo de
+    fecha: `_isoLocal(d)`. Todo filtro de `created_at` armado con una fecha lleva `-03:00`.
+  - **Stock: nunca escribir un valor absoluto tomado de la memoria del panel.** Siempre la diferencia, por `patchStockFresco` /
+    `ajustar_stock` (ajuste rápido 📦: `window._stkMostrado`; `adjField`; Reclamos: `_recLlego`).
+  - **Las ventas de períodos cerrados tienen estado `archivada_periodo`**: toda pantalla que liste "ventas confirmadas" las incluye.
+  - **Una consulta de plata que falla NO es una lista vacía**: Reportes (`_repResumenRango(s)`), Cobranzas (`_cbzCargar`) y el
+    Diagnóstico avisan "no se pudo" en vez de mostrar de menos. No volver a poner `.catch(function(){return [];})` en esas.
+  - **Un pedido financiado** (tiene fila en `financiaciones`) no se marca cobrado desde el admin y al cancelarlo se devuelve lo
+    apartado, no lo "vendido" (`_devolverStockPlan` lee `financiaciones`).
+  - Recepción de pedidos: **siempre por el servidor** (`_doAgregarAlStock`), también cuando no llegó nada. Producto nuevo desde un
+    pedido: `procesarNuevoProducto` limpia el formulario con `openProdModal(null)` y `guardarNuevoProdFromModal` guarda los mismos
+    campos que `saveProd`.
+  - Categorías: el botón del panel llama a `categorias_recalcular` (vista previa y aplicar); no hay otra cuenta en el panel.
+  - Cierre de período: se cierra SIEMPRE para los tres (se sacaron las casillas: el servidor cambiaba el período para todos y
+    archivaba solo a los marcados).
+  - No se elimina un cliente con pagos registrados; no se importan fichas encima de las ya cargadas; una ficha no se guarda si no
+    terminó de cargar (`window._fichaCargadaProd`); editar un banner no lo publica.
+  **Quedó sin arreglar, a propósito (necesita decisión de Ger o un cambio en el servidor):** saldo NEGATIVO de un vendedor no se
+  arrastra al cerrar el período (`cerrar_periodo`: `if v_saldo > 0`), y Ger dijo que el negativo de David es válido · cancelar un
+  pedido financiado no toca el plan de cuotas · `recAprobarYAplicar` y generar plan de cuotas de cuenta corriente son varias
+  escrituras sueltas · Registros históricos puede contar dos veces venta + pedido cobrado · prender / apagar una campaña cambia la
+  pestaña sin mirar si estaba oculta · código sin entrada (`epr*`, `gw*`, `inc*`, `_cp*`, páginas `destacados`, `incidencias`,
+  `estadisticas`, `cotiz-historial`). `ventas.html` y `marcela.html` NO se auditaron: pueden tener los mismos patrones (1.000 filas,
+  fechas).
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**
