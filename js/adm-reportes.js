@@ -1054,6 +1054,7 @@ function _repCargarCompra(){
         if(mult>1)pedir=Math.ceil(pedir/mult)*mult;
       }
       var costoU=(parseFloat(p.costo_ind)||0)+(parseFloat(p.costo_log)||0);
+      if(!(costoU>0) && (parseFloat(p.costo_ars)||0)>0 && ((typeof cotizActual!=="undefined" && cotizActual)?cotizActual:0)>0) costoU=(parseFloat(p.costo_ars)||0)/((typeof cotizActual!=="undefined" && cotizActual)?cotizActual:0);   // 2026-12-19: lo comprado en pesos (regalería) valía u$d 0
       var estado;
       if(vel<=0) estado = cubre>0 ? 'sinventas' : 'nada';
       else if(disp<=0) estado='quiebre';
@@ -1709,7 +1710,8 @@ function _repCargarMuertos(){
       var _reing=Math.max(p.ultimo_ingreso_at?new Date(p.ultimo_ingreso_at).getTime():0, p.reingreso_at?new Date(p.reingreso_at).getTime():0);
       var dias = u? Math.floor((hoy-Math.max(u,_reing))/864e5) : null;   // null = nunca vendió
       if(dias!=null && dias<cfg.dias)return;
-      var _cu0=(parseFloat(p.costo_ind)||0)+(parseFloat(p.costo_log)||0); var costoU=_cu0>0?Math.ceil(_cu0):0; // mismo redondeo que Stock y precios
+      var _cu0=(parseFloat(p.costo_ind)||0)+(parseFloat(p.costo_log)||0); var costoU=_cu0>0?Math.ceil(_cu0):0;
+      if(!(costoU>0) && (parseFloat(p.costo_ars)||0)>0 && cotiz>0) costoU=Math.round((parseFloat(p.costo_ars)||0)/cotiz*100)/100;   // 2026-12-19: lo comprado en pesos valía u$d 0 // mismo redondeo que Stock y precios
       var ingreso=Math.max(
         p.ultimo_ingreso_at?new Date(p.ultimo_ingreso_at).getTime():0,
         p.reingreso_at?new Date(p.reingreso_at).getTime():0,
@@ -1956,6 +1958,7 @@ function _liqAbrir(origen){
       var u=ult[p.id]||0, dias=u?Math.floor((hoy-u)/864e5):null;
       if(dias!=null && dias<90)return;
       var costoU=(parseFloat(p.costo_ind)||0)+(parseFloat(p.costo_log)||0);
+      if(!(costoU>0) && (parseFloat(p.costo_ars)||0)>0 && ((typeof cotizActual!=="undefined" && cotizActual)?cotizActual:0)>0) costoU=(parseFloat(p.costo_ars)||0)/((typeof cotizActual!=="undefined" && cotizActual)?cotizActual:0);   // 2026-12-19: lo comprado en pesos (regalería) valía u$d 0
       out.push({id:p.id, nombre:p.nombre||'', marca:p.empresa||'', stock:stock,
                 precio:parseFloat(p.precio_min_ars)||0, dias:dias, nunca:(dias==null), inmov:costoU*stock});
     });
