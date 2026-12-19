@@ -1946,7 +1946,7 @@ function _liqAbrir(origen){
   // Desde Ofertas: calculamos la lista en el momento
   toast('Buscando productos parados...','tok');
   Promise.all([
-    apiGetAll("productos","select=id,nombre,empresa,tipo,activo,oculto,stock_actual,costo_ind,costo_log,costo_ars,precio_min_ars").catch(function(){return [];}),
+    apiGetAll("productos","select=id,nombre,empresa,tipo,activo,oculto,stock_actual,costo_ind,costo_log,costo_ars,precio_min_ars,ultimo_ingreso_at,reingreso_at,created_at").catch(function(){return [];}),
     _repVentasConCombos(apiGetAll("ventas","select=producto_id,cantidad,created_at,combo_id&estado=in.(confirmada,archivada_periodo)&limit=60000")).catch(function(){return [];})
   ]).then(function(d){
     var productos=d[0]||[], ventas=d[1]||[], ult={}, hoy=Date.now();
@@ -1955,12 +1955,16 @@ function _liqAbrir(origen){
     productos.forEach(function(p){
       if(!p.activo||p.oculto||p.tipo==='combo')return;
       var stock=parseFloat(p.stock_actual)||0; if(stock<1)return;
-      var u=ult[p.id]||0, dias=u?Math.floor((hoy-u)/864e5):null;
+      // 2026-12-19: "parado" se cuenta desde lo último que pasó (venta, reposición o alta), igual que Productos muertos.
+      // Antes miraba solo la última venta: un producto repuesto hace 10 días o cargado ayer entraba tildado para liquidar.
+      var u=ult[p.id]||0;
+      var _ref=Math.max(u, new Date(p.ultimo_ingreso_at||0).getTime()||0, new Date(p.reingreso_at||0).getTime()||0, new Date(p.created_at||0).getTime()||0);
+      var dias=_ref?Math.floor((hoy-_ref)/864e5):null;
       if(dias!=null && dias<90)return;
       var costoU=(parseFloat(p.costo_ind)||0)+(parseFloat(p.costo_log)||0);
       if(!(costoU>0) && (parseFloat(p.costo_ars)||0)>0 && ((typeof cotizActual!=="undefined" && cotizActual)?cotizActual:0)>0) costoU=(parseFloat(p.costo_ars)||0)/((typeof cotizActual!=="undefined" && cotizActual)?cotizActual:0);   // 2026-12-19: lo comprado en pesos (regalería) valía u$d 0
       out.push({id:p.id, nombre:p.nombre||'', marca:p.empresa||'', stock:stock,
-                precio:parseFloat(p.precio_min_ars)||0, dias:dias, nunca:(dias==null), inmov:costoU*stock});
+                precio:parseFloat(p.precio_min_ars)||0, dias:dias, nunca:!u, inmov:costoU*stock});
     });
     out.sort(function(a,b){ return b.inmov-a.inmov; });
     if(!out.length){ toast('No hay productos parados hace 90 días 🎉','tok'); return; }
@@ -1986,7 +1990,9 @@ function _liqSet(k,v){
   if(k==='desc'||k==='dias'){ var n=parseInt(v); if(isNaN(n))return; st[k]=n; }
   else if(k==='crearPestana'||k==='pausada') st[k]=!!v;
   else st[k]=v;
-  _liqRender(k!=='nombre' && k!=='etiqueta');
+  // 2026-12-19: nombre y etiqueta solo guardan el valor. Antes cada letra redibujaba la ventana entera y el campo perdía el foco.
+  if(k==='nombre'||k==='etiqueta') return;
+  _liqRender(true);
 }
 function _liqTog(id,on){ var st=window._liq; if(!st)return; var p=st.prods.filter(function(x){return x.id===id;})[0]; if(p)p.sel=!!on; _liqRender(true); }
 function _liqTodos(on){ var st=window._liq; if(!st)return; st.prods.forEach(function(p){p.sel=!!on;}); _liqRender(true); }
@@ -2045,7 +2051,7 @@ function _liqRender(soloDatos){
     h+="<tr style='border-bottom:1px solid var(--bd);font-size:.77rem'>";
     h+="<td style='padding:.35rem .3rem;width:28px'><input type='checkbox' "+(p.sel?'checked':'')+" onchange='_liqTog("+p.id+",this.checked)' style='width:16px;height:16px;accent-color:var(--acc)'></td>";
     h+="<td style='padding:.4rem .3rem'><div style='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px'>"+_admEsc(_nomMl(p.nombre,p.id))+"</div>";
-    h+="<div style='font-size:.64rem;color:var(--tx3)'>"+_admEsc(p.marca||'')+" · "+Math.round(p.stock)+" u. · "+(p.nunca?'nunca vendido':(p.dias+' días sin vender'))+"</div></td>";
+    h+="<div style='font-size:.64rem;color:var(--tx3)'>"+_admEsc(p.marca||'')+" · "+Math.round(p.stock)+" u. · "+(p.nunca?('nunca vendido'+(p.dias!=null?' · '+p.dias+' días en stock':'')):(p.dias+' días parado'))+"</div></td>";
     h+="<td style='padding:.4rem .3rem;text-align:right;white-space:nowrap'>";
     if(p.precio>0){
       h+="<span style='color:var(--tx3);text-decoration:line-through;font-size:.7rem'>"+fmt(p.precio)+"</span> ";
@@ -2098,7 +2104,7 @@ function _liqCrear(){
   var btn=document.getElementById('_liqCrear'); if(btn){btn.disabled=true;btn.textContent='Creando...';}
 
   var desde=new Date(); desde.setHours(0,0,0,0);
-  var hasta=new Date(desde.getTime()+st.dias*864e5); hasta.setHours(23,59,0,0);
+  var hasta=new Date(desde.getTime()+Math.max(0,(st.dias||1)-1)*864e5); hasta.setHours(23,59,0,0);   // 2026-12-19: N días contando hoy (antes duraba uno más)
 
   function crearCampania(pestanaId){
     return apiPost('ofertas_campanias',{
@@ -2343,7 +2349,7 @@ function _repCargarRentabilidad(){
     // Ventas del período
     apiGetAll("ventas", "select=*&"+estadosV+"&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()+"&limit=5000").catch(function(){return [];}),
     // Ventas del período anterior (mismo tamaño)
-    apiGetAll("ventas", "select=producto_id,producto_nombre,cantidad,total,costo_unit,vendedor_id,segmento,nro_orden,id&"+estadosV+"&created_at=gte."+rAnt.desde.toISOString()+"&created_at=lt."+rAnt.hasta.toISOString()+"&limit=5000").catch(function(){return [];}),
+    apiGetAll("ventas", "select=producto_id,producto_nombre,cantidad,total,costo_unit,vendedor_id,segmento,nro_orden,id,combo_id&"+estadosV+"&created_at=gte."+rAnt.desde.toISOString()+"&created_at=lt."+rAnt.hasta.toISOString()+"&limit=5000").catch(function(){return [];}),
     // Gastos aprobados del período
     _repGastos("&created_at=gte."+r.desde.toISOString()+"&created_at=lt."+r.hasta.toISOString()).catch(function(){return [];}),
     // Gastos del anterior
@@ -2518,7 +2524,7 @@ function _repCargarRentabilidad(){
       var s2=_repSerieTiempo(caja.todo, r, function(v){return caja.fact(v)-caja.costo(v, v._extra?0:_costoUnitItem(v));});
       return _repBloqueEvol("📈 Evolución de lo cobrado y la ganancia","Cómo se movieron dentro del período elegido.", s1.labels, [{nombre:"Cobrado",color:"#c9963a",datos:s1.datos},{nombre:"Ganancia",color:"#4caf82",datos:s2.datos}]);
     })();
-    h += "<div style='font-size:.7rem;color:var(--tx3);margin-bottom:.8rem;padding:.5rem .7rem;background:var(--sur2);border-radius:7px'>📐 Cotización USD usada: <b style='color:var(--acc)'>$"+cotiz+"</b> · Costo = (costo_ind + costo_log) redondeado al u$d superior × cotización, igual que en Stock y precios · decan = 5 ml del frasco + perfumero · combo = sus componentes"+(cmp.enCurso?" · Comparativa: "+cmp.etiqueta+" ("+_repFmtRangoCorto({desde:rAnt.desde,hasta:rAnt.hasta})+")":" · Comparativa: "+_repFmtRangoCorto(rAnt))+"</div>";
+    h += "<div style='font-size:.7rem;color:var(--tx3);margin-bottom:.8rem;padding:.5rem .7rem;background:var(--sur2);border-radius:7px'>📐 Cotización USD usada: <b style='color:var(--acc)'>$"+cotiz+"</b> · Costo = el del día de cada venta (queda guardado en la venta); la cotización se usa solo para las ventas viejas sin costo guardado · decan = 5 ml del frasco + perfumero · combo = sus componentes"+(cmp.enCurso?" · Comparativa: "+cmp.etiqueta+" ("+_repFmtRangoCorto({desde:rAnt.desde,hasta:rAnt.hasta})+")":" · Comparativa: "+_repFmtRangoCorto(rAnt))+"</div>";
     if(m.sinCostoN>0) h += _repAlerta("yel","📋","Hay "+m.sinCostoN+" venta"+(m.sinCostoN===1?"":"s")+" por "+fmt(m.sinCostoFact)+" sin costo cargado","Esos productos no tienen costo en la ficha (o no se pudo identificar el producto), así que su ganancia figura al 100%. Cargales el costo en Stock y Precios.")+"<div style='height:.8rem'></div>";
 
     // ── Resumen ejecutivo (KPIs grandes con delta) ──
@@ -2899,6 +2905,7 @@ function _repCargarVendedores(){
     apiGetAll("pedidos_catalogo",
       "select=id,nro_orden,total,vendedor_id,transferida_por_id,transferida_at,estado,confirmado_cobro"+
       "&transferida_por_id=not.is.null"+
+      "&estado=neq.cancelado"+
       "&transferida_at=gte."+desdeISO+
       "&transferida_at=lt."+hastaISO+
       "&order=transferida_at.desc&limit=5000"
@@ -3268,7 +3275,7 @@ function _repCargarClientes(){
       ccVencida.slice(0,10).forEach(function(c){
         var nom = ((c.nombre||"")+" "+(c.apellido||"")).trim();
         h += "<div style='padding:.5rem .75rem;background:rgba(232,160,40,.08);border:1px solid rgba(232,160,40,.3);border-radius:7px;margin-bottom:.35rem;font-size:.78rem'>";
-        h += "⚠ <b>"+_admEsc(nom)+"</b> · cuota vencida $"+fmt(c.cuota_proxima_monto)+" del "+_admFmtFechaCorta(c.cuota_proxima_fecha);
+        h += "⚠ <b>"+_admEsc(nom)+"</b> · cuota vencida "+fmt(c.cuota_proxima_monto)+" del "+_admFmtFechaCorta(c.cuota_proxima_fecha);
         h += "</div>";
       });
       bloqueados.slice(0,10).forEach(function(c){
@@ -3694,7 +3701,7 @@ function _repDescargarCSV(nombre, rows){
   var blob = new Blob([csv], {type: "text/csv;charset=utf-8;"});
   var link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = nombre + "_" + new Date().toISOString().slice(0,10) + ".csv";
+  link.download = nombre + "_" + _hoyAR() + ".csv";
   link.click();
   setTimeout(function(){URL.revokeObjectURL(link.href);}, 100);
 }
@@ -3735,7 +3742,7 @@ function _repExportProductos(){
   var d = window._repProductosData; if(!d){toast("Sin datos","twarn"); return;}
   var rows = [["Top Vendidos del Período"], ["Producto","Cantidad","Monto"]];
   d.topVendidos.forEach(function(p){ rows.push([_nomMl(p.nombre,p.id), p.cantidad, p.monto]); });
-  rows.push([], ["Stock Crítico"], ["Producto","Stock Actual","Mínimo"]);
+  rows.push([], ["Stock Crítico"], ["Producto","Stock Actual","En depósito de Marcela"]);
   d.stockCritico.forEach(function(p){ rows.push([_prodMl(p), p.stock_actual||0, p.deposito_m||0]); });
   _repDescargarCSV("reporte_productos", rows);
   toast("Excel descargado","tok");
