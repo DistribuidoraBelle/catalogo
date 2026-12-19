@@ -86,15 +86,22 @@
     if(!ST.data) box.innerHTML="<div class='loading'><div class='spin'></div>Cargando la caja...</div>";
     else box.style.opacity='.55';
     var pedido={ p_vendedor: ST.vid||null, p_fecha: ST.fecha||null };
+    // 2026-12-19: turno, para que una respuesta vieja (dos toques rápidos en días distintos) no pise la pantalla
+    var turno=(ST.seq=(ST.seq||0)+1);
     Promise.resolve().then(function(){ return apiPost('rpc/caja_ver', pedido); }).then(function(o){
+      if(turno!==ST.seq) return;
       box.style.opacity='';
       if(!o || typeof o!=='object' || Array.isArray(o) || o.code || (o.message && !o.vendedor && !o.sin_caja)){
         throw new Error((o && o.message) || 'respuesta vacía');
       }
       ST.data=o;
       if(o.vendedor) ST.vid=o.vendedor.id;
-      pintar(); traerExp();
+      pintar();
+      // 2026-12-19: para un día puntual se piden las explicaciones alrededor de ESE día (sin fechas la base devuelve solo
+      // los últimos 45 días y un día más viejo ya revisado volvía a verse "con diferencia")
+      if(ST.fecha && o.fecha) traerExp(mover(o.fecha,-21), mover(o.fecha,7)); else traerExp();
     }).catch(function(e){
+      if(turno!==ST.seq) return;
       box.style.opacity='';
       console.error('[caja]', e);
       box.innerHTML="<div style='color:var(--red);padding:1.5rem;text-align:center'>No se pudo cargar la caja<br><small style='color:var(--tx3)'>"+esc(e && e.message || e)+"</small><br><br><button class='btn btn-g' onclick='cajaCargar()'>Reintentar</button></div>";
@@ -283,7 +290,7 @@
     h+="<button class='cj-chip' "+(String(D.fecha)<=String(D.desde)?'disabled':'')+" onclick='cajaCargar(undefined,\""+mover(D.fecha,-1)+"\")'>◀</button>";
     h+="<button class='cj-chip' "+(D.abierta?'disabled':'')+" onclick='cajaCargar(undefined,\""+mover(D.fecha,1)+"\")'>▶</button>";
     h+="<button class='cj-chip"+(D.abierta?' on':'')+"' onclick='cajaCargar(undefined,null)'>Hoy</button>";
-    h+="<button class='cj-chip' onclick='cajaMes()'>📅 Ver el mes</button>";
+    h+="<button class='cj-chip' onclick='cajaMes(\""+String(D.fecha).slice(0,7)+"-01\")'>📅 Ver el mes</button>";   // 2026-12-19: el mes del día que se está mirando
     h+="<button class='cj-chip' onclick='cajaCargar()'>↻ Actualizar</button></div></div>";
 
     // ── tira de días + semana ──

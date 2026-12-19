@@ -48,7 +48,9 @@
     (st.items || []).forEach(function(it){
       var monto = parseFloat(it.total) || 0; if(!(monto > 1)) return;
       var f = fechaDe(it.venceEfec || it.vence), prom = it.cid ? fechaDe(promesaDe[it.cid]) : null, porPromesa = false;
-      if(prom && prom >= hoy){ f = prom; porPromesa = true; }           // prometió pagar tal día: se espera ese día
+      // prometió pagar tal día: se espera ese día — pero solo lo ya vencido o lo que vence antes de la promesa.
+      // (2026-12-19: antes la promesa adelantaba también las cuotas que vencen meses después y todo el plan caía en "esta semana")
+      if(prom && prom >= hoy && (!f || f <= prom)){ f = prom; porPromesa = true; }
       var sc = null; try{ if(typeof _scoreDe === 'function' && it.cid) sc = _scoreDe(it.cid); }catch(_e){}
       var peso = (sc && PESO[sc.score] != null) ? PESO[sc.score] : 1;
       var idx;
