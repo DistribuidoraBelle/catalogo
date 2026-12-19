@@ -18879,7 +18879,7 @@ function _campVentana(t){
   }
   var f=t.fecha(a);
   var fin=new Date(f.getTime()); fin.setDate(fin.getDate()+(t.despues||0));
-  if(fin < hoy){ f=t.fecha(a+1); fin=new Date(f.getTime()); fin.setDate(fin.getDate()+(t.despues||0)); }
+  if(fin.getTime()+86399999 < hoy.getTime()){ f=t.fecha(a+1); fin=new Date(f.getTime()); fin.setDate(fin.getDate()+(t.despues||0)); }
   var ini=new Date(f.getTime()); ini.setDate(ini.getDate()-(t.antes||0));
   if(ini < hoy) ini=new Date(hoy.getTime());     // si ya arrancó, que salga ya
   return {desde:ini, hasta:fin, ref:f};
@@ -19056,7 +19056,9 @@ function _campExtender(id, dias){
   var of=(window._ofertasDeCampanias||[]).find(function(o){return o.campania_id===id;});
   if(!of){ toast('Esta campaña todavía no tiene oferta','twarn'); return; }
   // Si ya venció se estira desde hoy; si está corriendo, desde donde terminaba.
-  var base=of.fecha_hasta ? new Date(of.fecha_hasta) : new Date();
+  // 2026-12-19: una campaña SIN fecha de fin no se "estira": antes el botón le ponía fin (terminaba en N días).
+  if(!of.fecha_hasta){ toast('Esta campaña no tiene fecha de fin: sigue hasta que la pauses. No hay nada que estirar.','twarn'); return; }
+  var base=new Date(of.fecha_hasta);
   if(base.getTime() < Date.now()) base=new Date();
   var fin=new Date(base.getTime()); fin.setDate(fin.getDate()+dias);
   var txt=fin.toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -19802,7 +19804,7 @@ function _prBulkAbrir(){
         return;
       }
       // "Primero en la pestaña" para varios: números consecutivos en el orden de la lista
-      var ordenBase=(pres.estructura==='primero')?(parseInt(pres.orden,10)||1):null;
+      var ordenBase=(String(pres.estructura||'').split(',').indexOf('primero')>=0)?(parseInt(pres.orden,10)||1):null;
       var orden=(typeof stFiltered==='function')?stFiltered().map(function(p){return p.id;}).filter(function(id){return ids.indexOf(id)>=0;}):ids;
       var pendientes=orden.length, ok=0, fail=0, k=0;
       orden.forEach(function(id){
@@ -20857,7 +20859,15 @@ function toggleMostrarPestanaCamp(id, mostrar){
 function eliminarCampania(id){
   var c = (window._campaniasData||[]).find(function(x){return x.id === id;});
   var nombre = c ? c.nombre : 'esta campaña';
-  bellConfirm('¿Eliminar la campaña "'+nombre+'"?\n\nEsto borrará la campaña y desvinculará todos los productos asignados.\nEsta acción no se puede deshacer.', function(){
+  // 2026-12-19: la base borra junto con la campaña SUS COMBOS (y sus componentes). Antes el cartel no lo decía y no se
+  // miraba si alguno estaba en un pedido sin cerrar, que es justo lo que frena el borrado de un combo suelto.
+  apiGet('combos','select=id,nombre&campania_id=eq.'+id).catch(function(){ return null; }).then(function(cbs){
+  if(!Array.isArray(cbs)){ toast('No se pudo revisar los combos de la campaña. Probá de nuevo.','terr'); return; }
+  return Promise.all(cbs.map(function(cb){ return _comboPedidosPendientes(cb.id).then(function(pend){ return {cb:cb,pend:pend||[]}; }); })).then(function(rs){
+  var _trab=rs.filter(function(r){ return r.pend.length; });
+  if(_trab.length){ toast('No se puede eliminar: '+_trab.map(function(r){ return '"'+r.cb.nombre+'"'; }).join(', ')+' está(n) en pedidos sin cerrar. Cerrá o cancelá esos pedidos primero (o pausá la campaña).','terr'); return; }
+  var _txtCb=cbs.length ? '\n\n⚠️ También se borran sus '+cbs.length+' combo(s): '+cbs.map(function(x){ return x.nombre; }).slice(0,6).join(', ')+(cbs.length>6?'…':'')+'.' : '';
+  bellConfirm('¿Eliminar la campaña "'+nombre+'"?\n\nEsto borrará la campaña y desvinculará todos los productos asignados.'+_txtCb+'\nEsta acción no se puede deshacer.', function(){
   // 🧹 Borrar la campaña NO borraba su pestaña: quedaba prendida en el catálogo,
   // sin dueño y sin nadie que la apagara (el mantenimiento solo mira campañas
   // que existen). Por eso ahora se pregunta antes de dejar el rastro.
@@ -20879,6 +20889,8 @@ function eliminarCampania(id){
     bellConfirm('La pestaña "'+pest.nombre+'" quedaría prendida en el catálogo sin campaña que la controle.\n\n¿La apago también?\n\n(Confirmar = la apago · Cancelar = la dejo prendida)', function(){ _borrar(true); }, function(){ _borrar(false); });
   } else _borrar(false);
   });
+  });
+  }).catch(function(e){ toast('Error: '+((e&&e.message)||e),'terr'); });
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -21526,7 +21538,7 @@ function _cbCargarContexto(){
   var pPest=apiGet('pestanas_catalogo','select=id,nombre,activa&order=orden&limit=300').catch(function(){return null;});
   var pCamp=apiGet('ofertas_campanias','select=id,nombre,activa&limit=500').catch(function(){return null;});
   // Vendidos: primero por combo_id (si la columna existe); si no hay nada, por nombre (segmento=combo)
-  var pVend=apiGet('ventas','select=combo_id,cantidad&combo_id=not.is.null&limit=10000').catch(function(){return null;}).then(function(v){
+  var pVend=apiGet('ventas','select=combo_id,cantidad&combo_id=not.is.null&estado=in.(confirmada,archivada_periodo)&limit=10000').catch(function(){return null;}).then(function(v){
     if(Array.isArray(v)&&v.length)return {porId:v};
     var q='select=producto_nombre,cantidad&estado=eq.confirmada&segmento=eq.combo';
     var f=(typeof apiGetAll==='function')?apiGetAll('ventas',q):apiGet('ventas',q+'&limit=5000');
@@ -22350,10 +22362,9 @@ function _eliminarComboConfirmado(id){
   // 2026-09-29: con pedidos abiertos no se borra (sus reservas se resuelven por la foto guardada, pero el pedido perdería el combo)
   _comboPedidosPendientes(id).then(function(pend){
     if(pend.length){ toast('No se puede eliminar: lo tienen '+pend.length+' pedido'+(pend.length>1?'s':'')+' pendiente'+(pend.length>1?'s':'')+' ('+pend.slice(0,3).join(', ')+(pend.length>3?'…':'')+'). Pausalo en vez de borrarlo.','twarn',7000); return; }
-  // Borrar items primero (Fix #3), luego el combo
-  apiDelete("combo_items","combo_id=eq."+id).then(function(){
-    return apiDelete("combos","id=eq."+id);
-  }).then(function(){
+  // 2026-12-19: UN solo borrado. La base borra los componentes junto con el combo; antes eran dos pasos y, si fallaba
+  // el segundo, el combo quedaba activo en el catálogo sin componentes.
+  apiDelete("combos","id=eq."+id).then(function(){
     toast("Combo eliminado","tok");
     loadCombos();
   }).catch(function(e){
@@ -26185,11 +26196,19 @@ function _eliminarClienteAdmin(id){
       return;
     }
     if(((window._cliDeudaMap||{})[c.id]||0)>0.5 || (c.saldo_cc||0)<-0.01){
-      bellConfirm("⚠ "+nom+" tiene un saldo CC pendiente de "+fmt(Math.abs(c.saldo_cc))+".\n\nNO podés eliminar mientras tenga deuda. Saldá la cuenta corriente primero.",function(){});
+      bellConfirm("⚠ "+nom+" tiene una deuda pendiente de "+fmt(Math.max(((window._cliDeudaMap||{})[c.id]||0),Math.abs(c.saldo_cc||0)))+".\n\nNO podés eliminar mientras tenga deuda. Saldá la cuenta corriente primero.",function(){});
+      return;
+    }
+    // 2026-12-19: con pagos registrados NO se elimina. Antes se borraban sus pagos históricos (cc_pagos y sus aplicaciones):
+    // esa plata es parte de la caja, del saldo del vendedor y de Reportes, y al borrarla los números cambiaban para atrás.
+    return apiGet("cc_pagos","select=id&cliente_id=eq."+id+"&limit=1").then(function(pg){
+    if(!Array.isArray(pg)){ toast("No se pudo verificar los pagos del cliente. Probá de nuevo.","terr"); return; }
+    if(pg.length){
+      bellConfirm("⚠ "+nom+" tiene pagos registrados.\n\nEsos pagos son parte de la caja y de los reportes: si se borran, cambian los números de períodos anteriores. Por eso este cliente NO se puede eliminar.\n\nSi no querés que siga comprando, suspendelo desde su ficha.",function(){});
       return;
     }
     // Pedir confirmación final
-    bellConfirm("¿Eliminar definitivamente a "+nom+"? Esta acción no se puede deshacer. Se borrarán también: direcciones, teléfonos, archivos, favoritos, listas, carrito persistente, movimientos CC, pagos CC históricos y notificaciones del cliente. Los pedidos cerrados quedan en historial pero sin vincular.",function(){
+    bellConfirm("¿Eliminar definitivamente a "+nom+"? Esta acción no se puede deshacer. Se borrarán también: direcciones, teléfonos, archivos, favoritos, listas, carrito persistente, movimientos CC y notificaciones del cliente. Los pedidos cerrados quedan en historial pero sin vincular.",function(){
       // Eliminar primero las dependencias en cadena
       // Orden: primero las que tienen FK a otras (cc_pagos_aplicaciones depende de cc_pagos)
       var chain=Promise.resolve();
@@ -26237,6 +26256,7 @@ function _eliminarClienteAdmin(id){
         var mo=document.getElementById("_moClienteFicha");if(mo)mo.remove();
         loadClientes();
       }).catch(function(e){console.error("[belle] _eliminarClienteAdmin error:",e);toast("Error al eliminar","terr");});
+    });
     });
   }).catch(function(e){console.error("[belle] _eliminarClienteAdmin pre-check error:",e);toast("Error al verificar pedidos","terr");});
 }
@@ -37338,6 +37358,10 @@ function loadPeriodoDetalle(el,p){
   ]).then(function(res){
     var ventas=res[0]||[],gastos=res[1]||[],rendics=res[2]||[],comis=res[3]||[];
     var VENDS={1:'David',2:'Facu',3:'Marcela'};
+    // 2026-12-19: en los TOTALES cuentan solo las ventas vigentes y los gastos aprobados (antes sumaban también las ventas
+    // eliminadas / devueltas y los gastos rechazados o sin aprobar). La lista de abajo sigue mostrando todo.
+    var _vOk=function(x){return x.estado==='confirmada'||x.estado==='archivada_periodo';};
+    var _gOk=function(x){return x.aprobado===true;};
     var bv={1:{v:[],g:[],r:[],c:[]},2:{v:[],g:[],r:[],c:[]},3:{v:[],g:[],r:[],c:[]}};
     ventas.forEach(function(x){if(bv[x.vendedor_id])bv[x.vendedor_id].v.push(x);});
     gastos.forEach(function(x){if(bv[x.vendedor_id])bv[x.vendedor_id].g.push(x);});
@@ -37350,7 +37374,7 @@ function loadPeriodoDetalle(el,p){
     h+='<div style="display:flex;gap:.3rem;margin-bottom:.7rem;border-bottom:1px solid var(--bd);padding-bottom:.5rem;flex-wrap:wrap">';
       h+='<button onclick="perDetalleTab(\''+p.id+'\',0)" id="pdtab-'+p.id+'-0" class="btn" style="font-size:.72rem;background:var(--acc);color:var(--bg)">👥 Todos</button>';
       [1,2,3].forEach(function(vid){
-        var tv=(bv[vid].v||[]).reduce(function(s,x){return s+(x.total||0);},0);
+        var tv=(bv[vid].v||[]).filter(_vOk).reduce(function(s,x){return s+(x.total||0);},0);
         h+='<button onclick="perDetalleTab(\''+p.id+'\','+vid+')" id="pdtab-'+p.id+'-'+vid+'" class="btn btn-g" style="font-size:.72rem">'+VENDS[vid]+' '+fmt(tv)+'</button>';
       });
     h+='</div>';
@@ -37360,8 +37384,8 @@ function loadPeriodoDetalle(el,p){
     var _rvName={1:'david',2:'facu',3:'marcela'};
     [1,2,3].forEach(function(vid){
       var vd=bv[vid];
-      var tv=vd.v.reduce(function(s,x){return s+(x.total||0);},0);
-      var tg=vd.g.reduce(function(s,x){return s+(x.monto||0);},0);
+      var tv=vd.v.filter(_vOk).reduce(function(s,x){return s+(x.total||0);},0);
+      var tg=vd.g.filter(_gOk).reduce(function(s,x){return s+(x.monto||0);},0);
       // Rendiciones que RESTAN (excluir arrastrado y envio_dinero)
       var tr=vd.r.filter(function(x){return x.tipo!=='saldo_arrastrado'&&x.tipo!=='envio_dinero';}).reduce(function(s,x){return s+(x.monto||0);},0);
       // Envíos de dinero del admin (suman al saldo)
@@ -38062,7 +38086,7 @@ function _cobRenderZonas(){
       return "<tr style='border-bottom:1px solid var(--bd);"+rowOpacity+"'>"+
         "<td style='padding:.4rem .5rem;font-weight:500'>"+_cobEsc(z.nombre||'(sin nombre)')+"</td>"+
         "<td style='padding:.4rem .5rem'>"+_cobEsc(z.provincia||'<i style=\"color:var(--tx3)\">cualquiera</i>')+"</td>"+
-        "<td style='padding:.4rem .5rem'>"+_cobEsc(z.localidad||'<i style=\"color:var(--tx3)\">—</i>')+"</td>"+
+        "<td style='padding:.4rem .5rem'>"+(z.localidad?_cobEsc(z.localidad):'<i style=\"color:var(--tx3)\">—</i>')+"</td>"+
         "<td style='padding:.4rem .5rem;color:var(--tx3)'>"+_cobEsc(z.cp_desde||'—')+"</td>"+
         "<td style='padding:.4rem .5rem;color:var(--tx3)'>"+_cobEsc(z.cp_hasta||'—')+"</td>"+
         "<td style='padding:.4rem .5rem;text-align:right;font-weight:600;color:var(--green)'>"+fmt(z.tarifa||0)+"</td>"+
@@ -38985,7 +39009,7 @@ function _cobRenderResumen(){
   c.innerHTML = "<div class='loading'><div class='spin'></div>Cargando resumen...</div>";
   // Agarrar pedidos del periodo actual con forma_pago
   var periodoFiltro = periodoActual ? "&periodo=eq."+encodeURIComponent(periodoActual) : '';
-  apiGet('pedidos_catalogo', "select=id,nro_orden,forma_pago,modo_entrega,total,total_con_envio,costo_envio,confirmado_cobro,estado,created_at"+periodoFiltro+"&order=created_at.desc&limit=500").then(function(data){
+  apiGet('pedidos_catalogo', "select=id,nro_orden,forma_pago,modo_entrega,total,total_con_envio,costo_envio,confirmado_cobro,estado,created_at&estado=neq.cancelado"+periodoFiltro+"&order=created_at.desc&limit=500").then(function(data){
     data = Array.isArray(data) ? data : [];
     var stats = {
       efectivo: {cant:0, monto:0},
@@ -39470,9 +39494,9 @@ function _diagGrupos() {
         {id:'prod_sin_precio', nombre:'Productos activos sin precio de lista configurado'},
         {id:'prod_sin_stock_pero_vendido', nombre:'Productos con ventas confirmadas pero sin stock'},
         {id:'decan_sin_precio', nombre:'Productos que permiten dec\u00e1n pero sin precio dec\u00e1n'},
-        {id:'prod_stock_vs_movimientos', nombre:'Stock actual vs movimientos registrados'},
+        {id:'prod_stock_vs_movimientos', nombre:'Stock contra historial (control diario del servidor)'},
         // 🆕 Nuevos
-        {id:'reserva_mayor_stock', nombre:'Productos con reserva mayor al stock físico real'},
+        {id:'reserva_mayor_stock', nombre:'Productos con disponible, apartado o en viaje en negativo'},
         {id:'combos_orfandad', nombre:'Combos con producto_id inexistente'},
         {id:'prod_sin_imagen', nombre:'Productos activos sin imagen (cosmético)'},
         // 🆕 2026-06-17 (auditoría)
@@ -39857,35 +39881,24 @@ async function diagRun(id) {
       }
 
       case 'prod_stock_vs_movimientos': {
-        // D5 fix: revisar 50 productos (antes solo 10) para auditoría más significativa.
-        // Si querés auditoría completa, hay que hacer un proceso aparte (puede tardar minutos).
-        var prods=await apiGet('productos','select=id,nombre,stock_actual&activo=eq.true&order=id&limit=80').catch(function(){return[];});
-        var discrepancias=[];
-        var revisados=0;
-        var maxRevisar=Math.min(prods.length,50);
-        for(var i=0;i<maxRevisar;i++){
-          var p=prods[i];
-          var movs=await apiGet('movimientos_stock','select=tipo,cantidad&producto_id=eq.'+p.id+'&limit=1000').catch(function(){return[];});
-          if(!movs||!movs.length)continue;
-          revisados++;
-          var calc=0;
-          (movs||[]).forEach(function(m){
-            if(m.tipo==='entrada'||m.tipo==='ajuste_positivo'||m.tipo==='devolucion'||m.tipo==='cancelacion_transferencia') calc+=(m.cantidad||0);
-            else if(m.tipo==='salida'||m.tipo==='ajuste_negativo'||m.tipo==='venta'||m.tipo==='ajuste_auditoria') calc-=Math.abs(m.cantidad||0);
-          });
-          // Tolerancia 2u para errores acumulativos pequeños
-          if(Math.abs(calc-(p.stock_actual||0))>2){
-            discrepancias.push((_prodMl(p)||'?').slice(0,40)+': stock='+p.stock_actual+' calc='+calc+' (diff='+(p.stock_actual-calc)+')');
-          }
-        }
-        if(!discrepancias.length){_diagOk(id,'Stock consistente con movimientos ('+revisados+' productos con movs revisados)');break;}
-        _diagWarn(id,discrepancias.length+' discrepancias en '+revisados+' productos',null,null,discrepancias);
+        // 2026-12-19: este control sumaba los movimientos con tipos que no existen (ajuste_positivo / ajuste_negativo) y sin
+        // contar los ingresos de proveedor, reservas ni liberaciones: SIEMPRE daba diferencias, sin relación con el stock.
+        // La comparación real (stock contra stock_historial, que escribe la base) la hace el control diario del servidor
+        // (belle_chequeo_diario, 08:10): acá se muestra su último resultado.
+        var chq=await apiGet('chequeos_diarios','select=fecha,ok,problemas&order=fecha.desc&limit=1').catch(function(){return null;});
+        if(!Array.isArray(chq)||!chq.length){_diagWarn(id,'No se pudo leer el control diario del servidor');break;}
+        var c0=chq[0], pr=c0.problemas; try{ if(typeof pr==='string') pr=JSON.parse(pr); }catch(e){ pr=[]; }
+        if(!Array.isArray(pr)) pr=pr?[pr]:[];
+        var _fch=String(c0.fecha||'').split('-').reverse().join('/');
+        if(c0.ok&&!pr.length){_diagOk(id,'Control diario del servidor del '+_fch+': stock e historial coinciden, sin problemas');break;}
+        _diagWarn(id,'Control diario del '+_fch+': '+pr.length+' punto(s) para revisar — '+pr.slice(0,3).map(function(x){ return String((x&&(x.control||x.titulo||x.nombre||x.codigo))||JSON.stringify(x)).slice(0,70); }).join(' | '),
+          'navTo(\'auditoria-stock\',null)',null,pr);
         break;
       }
 
       case 'pedidos_sin_cobrar': {
         var hace7=new Date(Date.now()-7*86400000).toISOString();
-        var data=await apiGet('pedidos_catalogo','select=id,nro_orden,total,created_at&estado=eq.confirmado&confirmado_cobro=eq.false&created_at=lt.'+hace7+'&limit=20');
+        var data=await apiGet('pedidos_catalogo','select=id,nro_orden,total,created_at&estado=in.(pendiente,reservado,cobrado_parcial)&nro_orden=like.WEB-*&created_at=lt.'+hace7+'&order=created_at.asc&limit=20');
         if(!data||!data.length){_diagOk(id,'Sin pedidos web sin cobrar de m\u00e1s de 7 d\u00edas');break;}
         var total=(data||[]).reduce(function(s,p){return s+(p.total||0);},0);
         _diagWarn(id,(data||[]).length+' pedidos web sin cobrar ('+fmt(total)+')',
@@ -39973,9 +39986,10 @@ async function diagRun(id) {
         // Pedidos con cliente_id que apunta a un cliente que no existe
         var pedidos=await apiGet('pedidos_catalogo','select=id,nro_orden,cliente_id&cliente_id=not.is.null&limit=500').catch(function(){return [];});
         if(!pedidos||!pedidos.length){_diagOk(id,'Sin pedidos para revisar');break;}
-        var clientesIds=Array.from(new Set(pedidos.map(function(p){return p.cliente_id;}))).slice(0,200);
-        if(!clientesIds.length){_diagOk(id,'Sin pedidos con cliente_id asignado');break;}
-        var clientes=await apiGet('clientes','select=id&id=in.('+clientesIds.join(',')+')&limit=500').catch(function(){return [];});
+        // 2026-12-19: se comparan contra TODOS los clientes. Antes se consultaban solo los primeros 200 y los pedidos del
+        // resto salían como "cliente inexistente" (falsa alarma); y si la consulta fallaba, salían todos.
+        var clientes=await apiGetAll('clientes','select=id').catch(function(){return null;});
+        if(!Array.isArray(clientes)){_diagWarn(id,'No se pudo revisar (falló la consulta de clientes). Probá de nuevo.');break;}
         var existentes=new Set((clientes||[]).map(function(c){return c.id;}));
         var huerfanos=pedidos.filter(function(p){return !existentes.has(p.cliente_id);});
         if(!huerfanos.length){_diagOk(id,'Todos los pedidos referencian clientes existentes');break;}
@@ -39988,8 +40002,11 @@ async function diagRun(id) {
         var hace1d=new Date(Date.now()-86400000).toISOString();
         var pagos=await apiGet('cc_pagos','select=id,monto,cliente_id,fecha,created_at&created_at=lt.'+hace1d+'&order=created_at.desc&limit=300').catch(function(){return [];});
         if(!pagos||!pagos.length){_diagOk(id,'Sin pagos a verificar');break;}
-        var pagosIds=pagos.map(function(p){return p.id;}).slice(0,200);
-        var apps=await apiGet('cc_pagos_aplicaciones','select=pago_id&pago_id=in.('+pagosIds.join(',')+')&limit=2000').catch(function(){return [];});
+        // 2026-12-19: se revisan solo los pagos que entraron en la consulta (antes los que pasaban de 200 salían "sin aplicaciones")
+        pagos=pagos.slice(0,200);
+        var pagosIds=pagos.map(function(p){return p.id;});
+        var apps=await apiGet('cc_pagos_aplicaciones','select=pago_id&pago_id=in.('+pagosIds.join(',')+')&limit=2000').catch(function(){return null;});
+        if(!Array.isArray(apps)){_diagWarn(id,'No se pudo revisar (falló la consulta). Probá de nuevo.');break;}
         var pagosConApp=new Set((apps||[]).map(function(a){return a.pago_id;}));
         var sinApp=pagos.filter(function(p){return !pagosConApp.has(p.id);});
         if(!sinApp.length){_diagOk(id,'Todos los pagos tienen aplicaciones');break;}
@@ -40048,14 +40065,13 @@ async function diagRun(id) {
       case 'reserva_mayor_stock': {
         // Productos donde reserva > stock_actual+vendido_david (= físico real disponible para reservar)
         // Indica reservas hechas sobre stock que no había
-        var data=await apiGet('productos','select=id,nombre,stock_actual,reserva,stock_orig,vendido_david&activo=eq.true&reserva=gt.0&limit=2000').catch(function(){return [];});
-        var problemas=(data||[]).filter(function(p){
-          var fisico=((p.stock_actual||0)+(p.reserva||0)); // físico = disponible + reservado
-          // Anomalía: reserva mayor al físico (no debería poder pasar) o stock disponible negativo
-          return (p.reserva||0)>fisico || (p.stock_actual||0)<0;
-        });
-        if(!problemas.length){_diagOk(id,'Reservas dentro del stock físico');break;}
-        _diagErr(id,problemas.length+' productos con reserva mayor al stock físico','navTo(\'auditoria-stock\',null)',problemas);
+        // 2026-12-19: la cuenta anterior (apartado > disponible + apartado) no podía dar nunca: siempre decía OK.
+        // Ahora mira lo que sí puede estar mal en la ficha: disponible, apartado o "en viaje" en negativo.
+        var data=await apiGet('productos','select=id,nombre,stock_actual,reserva,en_viaje&or=(stock_actual.lt.0,reserva.lt.0,en_viaje.lt.0)&limit=2000').catch(function(){return null;});
+        if(!Array.isArray(data)){_diagWarn(id,'No se pudo revisar (falló la consulta). Probá de nuevo.');break;}
+        var problemas=data;
+        if(!problemas.length){_diagOk(id,'Ningún producto con disponible, apartado o en viaje en negativo');break;}
+        _diagErr(id,problemas.length+' productos con disponible, apartado o en viaje en negativo','navTo(\'auditoria-stock\',null)',problemas);
         break;
       }
 
@@ -40063,8 +40079,9 @@ async function diagRun(id) {
         // combo_items con producto_id que no existe en productos
         var combos=await apiGet('combo_items','select=combo_id,producto_id&producto_id=not.is.null&limit=2000').catch(function(){return [];});
         if(!combos||!combos.length){_diagOk(id,'Sin combo_items para verificar');break;}
-        var pids=Array.from(new Set(combos.map(function(c){return c.producto_id;}))).slice(0,200);
-        var prods=await apiGet('productos','select=id&id=in.('+pids.join(',')+')&limit=500').catch(function(){return [];});
+        // 2026-12-19: contra todos los productos (antes solo los primeros 200 → falsas alarmas)
+        var prods=await apiGetAll('productos','select=id').catch(function(){return null;});
+        if(!Array.isArray(prods)){_diagWarn(id,'No se pudo revisar (falló la consulta de productos). Probá de nuevo.');break;}
         var existentes=new Set((prods||[]).map(function(p){return p.id;}));
         var huerfanos=combos.filter(function(c){return !existentes.has(c.producto_id);});
         if(!huerfanos.length){_diagOk(id,'Todos los combo_items referencian productos válidos');break;}
@@ -40163,6 +40180,8 @@ function _diagErr(id,detalle,fixFn,datos) {
   _diagGuardar(id,detalle,'err',datos);
 }
 function _diagWarn(id,detalle,fixFn,fixFnX,datos) {
+  // 2026-12-19: varios controles pasan el detalle como 4º dato: se toma igual (antes "Copiar reporte" salía sin el detalle)
+  if(datos===undefined && fixFnX && typeof fixFnX==='object') datos=fixFnX;
   _diagSetState(id,'warn',detalle,fixFn);
   _diagGuardar(id,detalle,'warn',datos);
 }
@@ -40180,7 +40199,7 @@ function _diagGuardar(id,detalle,estado,datos) {
 async function diagFixComisionesFaltantes(){
   // D7 fix: ahora trabaja con sistema unificado (pedidos_catalogo con transferida_por_id=3)
   // e idempotencia (mismo patrón que _crearComisionMarcelaSiAplica).
-  var pedidos=await apiGet('pedidos_catalogo','select=id,nro_orden,total,items,vendedor_id,confirmado_at,comision_especial,comision_modo,comision_monto&transferida_por_id=eq.3&confirmado_cobro=eq.true&limit=500').catch(function(){return[];});
+  var pedidos=await apiGet('pedidos_catalogo','select=id,nro_orden,total,items,vendedor_id,cliente_id,es_cc,transferida_por_id,confirmado_at,comision_especial,comision_modo,comision_monto&transferida_por_id=eq.3&confirmado_cobro=eq.true&limit=500').catch(function(){return[];});
   var gastos=await apiGet('gastos_vendedor','select=concepto,nro_operacion&concepto=ilike.Comision%20Marcela%25&limit=1000').catch(function(){return[];});
   var ordenesConCom=new Set();
   (gastos||[]).forEach(function(g){
@@ -40194,44 +40213,18 @@ async function diagFixComisionesFaltantes(){
   });
   if(!faltantes.length){toast('No hay comisiones faltantes','tok');return;}
   if(!(await bellConfirmP('Registrar '+faltantes.length+' comisiones Marcela faltantes?\n\nSe acreditarán al vendedor que cobró cada pedido.'))) return;
-  var cfgData=await apiGet('configuracion','select=clave,valor&clave=in.(comision_perfume,comision_decan,comision_minorista)');
-  var comPerfume=2000,comDecan=500,comMinorista=5000;
-  (cfgData||[]).forEach(function(r){
-    if(r.clave==='comision_perfume')comPerfume=parseFloat(r.valor)||2000;
-    if(r.clave==='comision_decan')comDecan=parseFloat(r.valor)||500;
-    if(r.clave==='comision_minorista')comMinorista=parseFloat(r.valor)||5000;
-  });
-  var creadas=0, errores=0;
+  // 2026-12-19: usa la MISMA cuenta que el cobro (_admCrearComisionMarcelaSiAplica: cliente mayorista / cuenta corriente,
+  // combos por lo que traen, sin bonificados, modo especial o simple, y no duplica). Antes repetía la cuenta con otra regla
+  // y además usaba una variable que no existe (comDec): fallaba en el primer pedido y no registraba nada, sin avisar.
+  await new Promise(function(res){ loadComisionValues(res); });
+  var enviadas=0;
   for(var i=0;i<faltantes.length;i++){
     var p=faltantes[i];
-    var items=[];
-    try{ items = typeof p.items==='string'?JSON.parse(p.items):(p.items||[]); }catch(e){}
-    if(!items.length){errores++;continue;}
-    // Mismo cálculo que el helper unificado
-    var perfs=items.filter(function(it){return !it.isDecan;});
-    var decans=items.filter(function(it){return it.isDecan;});
-    var totalUn=perfs.reduce(function(s,it){return s+(it.qty||1);},0);
-    var totalDec=decans.reduce(function(s,it){return s+(it.qty||1);},0);
-    var seg=totalUn>=10?'pm':totalUn>=3?'pe':'pi';
-    var _m=_admMcModo(p); var comBase=_m==='simple'?_admMcMontoSimple(p):(_m==='especial'?5000:(seg==='pi'?comMinorista:comPerfume)); // 💜 especial / simple
-    var totalCom=Math.round(totalUn*comBase + totalDec*comDec);
-    if(totalCom<=0){errores++;continue;}
-    // Vendedor que cobró: vendedor_id del pedido (después de FIFO/cobro)
-    var vendAcred = p.vendedor_id || 1;
-    try {
-      await apiPost('gastos_vendedor',{
-        vendedor_id:vendAcred,
-        concepto:'Comision Marcela — '+p.nro_orden,
-        monto:totalCom,
-        periodo:periodoActual||'general',
-        aprobado:true,
-        periodo_cerrado:false,
-        nro_operacion:p.nro_orden
-      });
-      creadas++;
-    } catch(e) { errores++; }
+    try{ _admCrearComisionMarcelaSiAplica(p, p.vendedor_id||1, periodoActual); enviadas++; }catch(e){ console.error('[diag] comisión Marcela',p.nro_orden,e); }
+    await new Promise(function(res){ setTimeout(res,350); });
   }
-  toast(creadas+' comisiones registradas'+(errores?' ('+errores+' errores)':'')+' ✓','tok');
+  await new Promise(function(res){ setTimeout(res,2500); });
+  toast('Listo: se revisaron '+enviadas+' pedido(s). Abajo se vuelve a controlar cuáles quedaron sin comisión.','tok');
   diagRun('comisiones_faltantes');
 }
 
@@ -40381,7 +40374,9 @@ function destAbrirModal(id){
   document.getElementById('destProdResultados').style.display='none';
   document.getElementById('destProdSrch').value='';
   document.getElementById('destProdCount').textContent='';
-  if(id){apiGet('productos','select=id,nombre,empresa,imagen_url&panel_destacado_id=eq.'+id+'&order=orden_en_panel').then(function(pp){if(Array.isArray(pp)){_dpe=pp;destRenderSel();}});}
+  // 2026-12-19: se anota cuándo terminó de cargar la lista de productos del banner (ver destGuardarPanel)
+  window._dpeListo=!id;
+  if(id){apiGet('productos','select=id,nombre,empresa,imagen_url&panel_destacado_id=eq.'+id+'&order=orden_en_panel').then(function(pp){if(Array.isArray(pp)){_dpe=pp;window._dpeListo=true;destRenderSel();}}).catch(function(e){console.error('[banner] productos:',e);});}
   destIniciarGaleria();
   abrirModal('moDestPanel');
 }
@@ -40611,7 +40606,6 @@ function destGuardarPanel(){try{
     nombre:nombre,slug:slug,
     imagen_url:(function(){var v=document.getElementById('destPanelImg').value.trim();return v&&v.indexOf('data:')<0?v:null;})(),
     imagen_url_mobile:(function(){var el=document.getElementById('destPanelImgMobile');if(!el)return null;var v=el.value.trim();return v&&v.indexOf('data:')<0?v:null;})(),
-    activo:true,
     mostrar_en_inicio:!!(document.getElementById('destMostrarInicio')&&document.getElementById('destMostrarInicio').checked),
     texto1:document.getElementById('destTexto1').value.trim()||null,
     texto2:document.getElementById('destTexto2').value.trim()||null,
@@ -40623,6 +40617,10 @@ function destGuardarPanel(){try{
     color_fondo:document.getElementById('destColorFondo').value||null,
     alto:altoEl?parseInt(altoEl.value)||760:760
   };
+
+  // 2026-12-19: "visible" solo al crear. Antes iba siempre: corregirle un texto a un banner oculto (o a una copia de
+  // "Duplicar", que nace oculta) lo publicaba en el catálogo.
+  if(!id) data.activo=true;
 
   function asignarProductos(pid){
     if(!_dpe.length){toast('Panel guardado ✅','tok');cerrarModal('moDestPanel');destLoadPaneles();return Promise.resolve();}
@@ -40642,6 +40640,9 @@ function destGuardarPanel(){try{
       if(id){
         // Editar — limpiar productos anteriores y reasignar
         var pid=parseInt(id);
+        // 2026-12-19: si la lista de productos del banner no llegó a cargar (consulta lenta o caída), NO se tocan:
+        // antes guardar en ese momento le quitaba todos los productos al banner y decía "Panel guardado".
+        if(!window._dpeListo){ toast('Panel guardado ✅ (los productos no se tocaron: la lista no había terminado de cargar)','tok'); cerrarModal('moDestPanel'); destLoadPaneles(); return; }
         return apiPatch('productos',{panel_destacado_id:null,orden_en_panel:0,destacado:false},'panel_destacado_id=eq.'+id)
           .then(function(){return asignarProductos(pid);});
       } else {
@@ -40679,7 +40680,7 @@ function destOrdenarPanel(id,dir){
 }
 
 function destEliminarPanel(id){bellConfirm('Eliminar este panel?',function(){apiPatch('productos',{panel_destacado_id:null,orden_en_panel:0,destacado:false},'panel_destacado_id=eq.'+id).then(function(){return apiDelete('paneles_destacados','id=eq.'+id);}).then(function(){toast('Panel eliminado','tok');destLoadPaneles();}).catch(function(e){toast('Error: '+e.message,'terr');});});}
-function destMoverProd(prodId,panelId,dir){apiGet('productos','select=id,orden_en_panel&panel_destacado_id=eq.'+panelId+'&order=orden_en_panel').then(function(lista){if(!Array.isArray(lista))return;var i=lista.findIndex(function(p){return p.id===prodId;});var s=i+dir;if(s<0||s>=lista.length)return;return Promise.all([apiPatch('productos',{orden_en_panel:s},'id=eq.'+lista[i].id),apiPatch('productos',{orden_en_panel:i},'id=eq.'+lista[s].id)]);}).then(function(){destLoadPaneles();}).catch(function(){toast('Error','terr');});}
+function destMoverProd(prodId,panelId,dir){apiGet('productos','select=id,orden_en_panel&panel_destacado_id=eq.'+panelId+'&order=orden_en_panel').then(function(lista){if(!Array.isArray(lista))return;var i=lista.findIndex(function(p){return p.id===prodId;});if(i<0){toast('Este producto está en el banner como copia: se ordena desde el banner original','twarn');return;}var s=i+dir;if(s<0||s>=lista.length)return;return Promise.all([apiPatch('productos',{orden_en_panel:s},'id=eq.'+lista[i].id),apiPatch('productos',{orden_en_panel:i},'id=eq.'+lista[s].id)]);}).then(function(){destLoadPaneles();}).catch(function(){toast('Error','terr');});}
 // Ocultar/Mostrar un panel destacado (toggle de activo) desde el emoticon de la lista
 function destToggleActivo(id, activoActual){
   var nuevo = !activoActual;
@@ -41019,6 +41020,9 @@ function fichaEditarProd(prodId){
     var el=document.getElementById(cid);if(el)el.innerHTML="";
   });
   if(tituloEl)tituloEl.textContent="⏳ Cargando ficha…";
+  // 2026-12-19: hasta que la ficha no termina de cargar NO se puede guardar (ver fichaGuardar). Antes, si la consulta fallaba
+  // o se tocaba Guardar durante "Cargando…", se escribían todos los campos vacíos sobre la ficha y se borraban las notas del producto.
+  window._fichaCargadaProd=null;
   abrirModal("moFicha");
 
   // 2️⃣ Fetch con retry de 1 intento si la primera falla o devuelve vacío silenciosamente
@@ -41055,7 +41059,7 @@ function fichaEditarProd(prodId){
     // Acordes/familia olfativa: usar los del producto si la ficha no tiene
     var acordesProd="";
     if(prod&&prod.acordes){
-      try{var a=JSON.parse(prod.acordes);acordesProd=Array.isArray(a)?a.map(function(x){return x.nombre||x;}).join(", "):prod.acordes;}catch(e){acordesProd=prod.acordes;}
+      try{var a=Array.isArray(prod.acordes)?prod.acordes:JSON.parse(prod.acordes);acordesProd=Array.isArray(a)?a.map(function(x){return (x&&x.nombre)||x;}).join(", "):String(prod.acordes);}catch(e){acordesProd=(typeof prod.acordes==="string")?prod.acordes:"";}
     }
     if(!f||!f.familia_olfativa){sv("fichaEditFamilia",acordesProd);}
     svq("fichaEditDesc",f?f.descripcion:"");svq("fichaEditMomento",f?f.momento_dia:"");svq("fichaEditEstacion",f?f.estacion:"");
@@ -41085,6 +41089,7 @@ function fichaEditarProd(prodId){
     fichaActualizarCajaImportar(prod);
     // 🎯 MEJORA #7 (2026-05-23): validación al cargar (avisos de campos vacíos importantes)
     fichaActualizarValidacion();
+    window._fichaCargadaProd=prodId;
   }).catch(function(e){
     // Si después del retry todavía falla, mostrar error pero dejar el modal abierto
     console.error("[ficha] error cargando ficha tras retry:", e);
@@ -41131,14 +41136,16 @@ function _fichaCopiarBuscarReal(q){
 }
 function fichaCopiarDe(srcProdId){
   srcProdId=parseInt(srcProdId);
-  var fd=(typeof _fichaData!=='undefined') ? _fichaData : null;
-  var src=(fd && fd[srcProdId]) ? fd[srcProdId] : null;
+  // 2026-12-19: se trae SIEMPRE la ficha completa de la base. La lista en memoria (_fichaData) tiene solo los campos del
+  // puntaje: copiar desde ahí dejaba en blanco marca, año, concentración, momento, estación, ocasión, clima y color
+  // (y al guardar los borraba de la ficha destino).
+  window._fichaCopiaCache=window._fichaCopiaCache||{};
+  var src=window._fichaCopiaCache[srcProdId]||null;
   if(!src){
-    // No está en memoria: traerla y reintentar
-    apiGet("fichas_perfume","producto_id=eq."+srcProdId+"&order=updated_at.desc&limit=1").then(function(res){
+    apiGet("fichas_perfume","select=*&producto_id=eq."+srcProdId+"&order=updated_at.desc&limit=1").then(function(res){
       var f=Array.isArray(res)&&res[0]?res[0]:null;
       if(!f){ toast("Ese perfume no tiene ficha para copiar.","twarn"); return; }
-      if(fd) fd[srcProdId]=f;
+      window._fichaCopiaCache[srcProdId]=f;
       fichaCopiarDe(srcProdId);
     }).catch(function(){ toast("No se pudo traer la ficha. Probá de nuevo.","terr"); });
     return;
@@ -41709,6 +41716,7 @@ function fichaGuardar(){
   var prodId=parseInt(document.getElementById("fichaEditProdId").value);
   var prod=_fichaProds.find(function(p){return p.id===prodId;});
   if(!prodId){toast("Error: no hay producto seleccionado","terr");return;}
+  if(window._fichaCargadaProd!==prodId){toast("La ficha todavía no terminó de cargar (o no se pudo cargar). Cerrá y volvé a abrirla antes de guardar.","twarn");return;}
 
   // ✨ PROXY 2026-05-25: si la URL de imagen del inspirador es externa (no de nuestro
   // Supabase Storage), la descargamos y subimos al bucket para evitar hotlink protection.
@@ -41853,7 +41861,9 @@ function _fichaGuardarCore(prodId, prod, urlImagenInspirador){
 }
 function fichaImportarTodas(){
   if(typeof FICHAS_MD==="undefined"||!FICHAS_MD){toast("Error: datos de fichas no cargados","terr");return;}
-  bellConfirm("¿Importar "+FICHAS_MD.length+" fichas a Supabase?\n\nEsto puede tardar 1-2 minutos.", function(){
+  // 2026-12-19: SOLO crea fichas para productos que no tienen. Antes, si el producto ya tenía ficha, la pisaba entera con
+  // el respaldo viejo (y el parecido de nombre alcanza con 55 %): un clic revertía cientos de fichas editadas a mano.
+  bellConfirm("¿Importar las fichas de respaldo ("+FICHAS_MD.length+")?\n\nSolo se crean para productos que todavía NO tienen ficha. Las que ya están cargadas no se tocan.\n\nPuede tardar 1-2 minutos.", function(){
   var el=document.getElementById("fichaListaProds");
   if(el)el.innerHTML='<div class="loading"><div class="spin"></div>Importando fichas (0/'+FICHAS_MD.length+')...</div>';
 
@@ -41872,7 +41882,7 @@ function fichaImportarTodas(){
     var importadas=0,actualizadas=0,skip=0,errores=0,procesadas=0;
 
     function updateProgress(){
-      if(el)el.innerHTML='<div class="loading"><div class="spin"></div>Importando ('+procesadas+'/'+FICHAS_MD.length+')... ✅'+importadas+' nuevas, 🔄'+actualizadas+' actualizadas, ⚠️'+skip+' sin match</div>';
+      if(el)el.innerHTML='<div class="loading"><div class="spin"></div>Importando ('+procesadas+'/'+FICHAS_MD.length+')... ✅'+importadas+' nuevas, ⏭'+actualizadas+' ya tenían ficha, ⚠️'+skip+' sin match</div>';
     }
 
     // Matchear cada ficha con un producto
@@ -41914,6 +41924,8 @@ function fichaImportarTodas(){
       };
 
       var fichaExistenteId=existentesPorProd[best.id];
+      if(fichaExistenteId) return function(){ actualizadas++; procesadas++; updateProgress(); return Promise.resolve(); };   // ya tiene ficha: no se toca
+      existentesPorProd[best.id]=-1;   // dos fichas del respaldo que caen en el mismo producto: se crea una sola
       return function(){
         var prom=fichaExistenteId
           ? fetch(SB_URL+"/rest/v1/fichas_perfume?id=eq."+fichaExistenteId,{method:"PATCH",headers:{"apikey":SB_KEY,"Authorization":"Bearer "+(_authToken||SB_KEY),"Content-Type":"application/json","Prefer":"return=minimal"},body:JSON.stringify(data)})
@@ -41933,7 +41945,7 @@ function fichaImportarTodas(){
     // Ejecutar en lotes de 5
     function runBatch(i){
       if(i>=tareas.length){
-        toast("✅ "+importadas+" nuevas · 🔄 "+actualizadas+" actualizadas · ⚠️ "+skip+" sin match · ❌ "+errores+" errores","tok");
+        toast("✅ "+importadas+" nuevas · ⏭ "+actualizadas+" ya tenían ficha (no se tocaron) · ⚠️ "+skip+" sin match · ❌ "+errores+" errores","tok");
         fichaLoadPage();
         return;
       }
