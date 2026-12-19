@@ -1325,11 +1325,24 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     archivaba solo a los marcados).
   - No se elimina un cliente con pagos registrados; no se importan fichas encima de las ya cargadas; una ficha no se guarda si no
     terminó de cargar (`window._fichaCargadaProd`); editar un banner no lo publica.
+  - **Productos en viaje (pestaña):** se sacaron "+ Stock" y "+ Todos al stock" (sumaban por fuera del control y del servidor;
+    nunca se usaron). La mercadería entra SOLO por Controlar → Agregar al stock. "Cambiar" producto usa `_ppEnViajeDe` + `_pvAjustarEnViaje`.
+  - Un pedido transferido **sin reserva** (`_pedSinReserva`) no devuelve stock al cancelarlo o eliminarlo (lo no vendido nunca se apartó).
+  - Reactivar un pedido cancelado controla el stock antes (lectura fresca) y no reactiva si no alcanza.
+  - Editor de campañas (`js/adm-campanias.js`): al guardar una campaña que ya existe NO se mandan `activa` / `mostrar_pestana` y se
+    conserva `plantilla_textos.rot` / `.arbol` (lo escribe la base); si cambia el tipo general se reescriben todos los productos
+    (`CE._tipoBD`); los renglones viejos de un combo se leen de la base antes de reemplazarlos.
+  - "Visible" (`activo:true`) se manda **solo al crear**: banners (`destGuardarPanel`) y secciones del inicio (`_homeGuardarSeccion`).
+  - Reportes: Márgenes separa gastos operativos / capital / devoluciones como Panorama y costea las cuotas de financiación
+    (las consultas que costean traen `id,nro_orden,combo_id` y esperan `_repObtenerAplicaciones`). Subir `V` en los stubs al tocar
+    `js/adm-reportes.js` o `js/adm-campanias.js`.
+  - Ayudante de compras: confirmar un pedido borra la cabecera si no entró ningún renglón y corrige el total si entró una parte;
+    las sugerencias cuentan solo ventas vigentes (y ahora todas: antes venían cortadas a 1.000).
   **Quedó sin arreglar, a propósito (necesita decisión de Ger o un cambio en el servidor):** saldo NEGATIVO de un vendedor no se
   arrastra al cerrar el período (`cerrar_periodo`: `if v_saldo > 0`), y Ger dijo que el negativo de David es válido · cancelar un
   pedido financiado no toca el plan de cuotas · `recAprobarYAplicar` y generar plan de cuotas de cuenta corriente son varias
   escrituras sueltas · Registros históricos puede contar dos veces venta + pedido cobrado · prender / apagar una campaña cambia la
-  pestaña sin mirar si estaba oculta · código sin entrada (`epr*`, `gw*`, `inc*`, `_cp*`, páginas `destacados`, `incidencias`,
+  pestaña sin mirar si estaba oculta · en Reportes, cambiar de período mientras carga uno lento puede dejar en pantalla los números del anterior (no hay control de "sigue vigente" en los `_repCargar*`) · confirmar pedido del Ayudante y guardar el control siguen siendo varias escrituras desde el navegador · código sin entrada (`epr*`, `gw*`, `inc*`, `_cp*`, páginas `destacados`, `incidencias`,
   `estadisticas`, `cotiz-historial`). `ventas.html` y `marcela.html` NO se auditaron: pueden tener los mismos patrones (1.000 filas,
   fechas).
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)

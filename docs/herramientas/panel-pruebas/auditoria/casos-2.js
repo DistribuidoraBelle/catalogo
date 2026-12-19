@@ -84,4 +84,13 @@ const ROOT=process.argv[2]; let fallas=0; const ok=(c,m)=>{ console.log((c?'  OK
  const cancelar=async(id)=>{ W.length=0; await p.evaluate((id)=>{ window.bellConfirmP=function(){ return Promise.resolve(true); }; window.bellConfirm=function(m,si){ si&&si(); }; window._bellePedir=function(){ return Promise.resolve('prueba'); }; _adminCancelarPedido(id); },id); await p.waitForTimeout(2000); const l=W.find(w=>/rpc\/cobro_atomico/.test(w.u)); return l?l.b.p_lote:null; };
  let lt=await cancelar(7002); ok(!!lt,'manda el lote de cancelación'); if(lt) ok(!(lt.ajustes||[]).length,'sin reserva: NO mueve stock (antes: disponible +2 y apartado −2) → '+JSON.stringify(lt.ajustes||[]));
  lt=await cancelar(7003); if(lt){ const aj=(lt.ajustes||[])[0]||{}; ok(aj.stock_actual===2&&aj.reserva===-2,'pedido común: devuelve lo apartado → '+JSON.stringify(aj)); } else ok(false,'no mandó el lote del pedido común');
+ // ── H. Editar un combo de campaña ──
+ console.log('H. Editor de campaña · editar un combo que tiene 2 productos y guardarlo sin cambios');
+ const cmp=T.ofertas_campanias[0]; T.combos.length=0; T.combo_items.length=0;
+ T.combos.push({id:801,nombre:'Combo H',precio:50000,activo:true,campania_id:cmp.id,pestanas_ids:[cmp.pestana_id],orden:1,created_at:new Date().toISOString(),es_kit:false});
+ T.combo_items.push({id:8011,combo_id:801,producto_id:10,cantidad:1,producto_nombre:'P10',es_decan:false,precio_ref:30000},{id:8012,combo_id:801,producto_id:11,cantidad:1,producto_nombre:'P11',es_decan:false,precio_ref:30000});
+ await p.evaluate(()=>{ navTo('ofertas',null); }); await p.waitForTimeout(2500);
+ r=await p.evaluate((cid)=>new Promise(res=>{ var abrir=function(){ try{ campEditorAbrir(cid,'combos'); }catch(e){ return res('ERR abrir '+e.message); } setTimeout(function(){ try{ _ceComboEditar(801); setTimeout(function(){ try{ _ceComboGuardar(); }catch(e){ return res('ERR guardar '+e.message); } setTimeout(function(){ res('ok'); },2500); },600); }catch(e){ res('ERR editar '+e.message); } },2500); }; if(campEditorAbrir._cargar) campEditorAbrir._cargar(abrir); else abrir(); }),cmp.id);
+ const its=T.combo_items.filter(x=>x.combo_id===801);
+ ok(r==='ok','se pudo abrir, editar y guardar → '+r); ok(its.length===2,'el combo sigue con 2 productos (antes quedaban 4: cada uno dos veces) → '+its.length+' ['+its.map(x=>x.producto_id).join(',')+']');
  console.log('\nerrores de página:',errs.length,JSON.stringify(errs.slice(0,5))); console.log(fallas?('\n>>> '+fallas+' FALLA(S)'):'\n>>> TODO OK'); await b.close(); })();

@@ -1160,7 +1160,7 @@ function _bcCargarVentasRepo(cb){
     var agg={}, now=Date.now();
     (Array.isArray(rows)?rows:[]).forEach(function(v){
       if(!v.producto_id) return;
-      if(v.estado==='anulada') return;
+      if(v.estado!=='confirmada' && v.estado!=='archivada_periodo') return;   // 2026-12-19: solo ventas vigentes (antes filtraba 'anulada', que no existe: contaban las eliminadas y devueltas)
       var dias=(now-new Date(v.created_at).getTime())/86400000;
       var a=agg[v.producto_id]||(agg[v.producto_id]={u30:0,u60:0,u90:0,ultima:9999});
       var c=v.cantidad||0;
@@ -3905,7 +3905,17 @@ function _bcAfterCrearOculto(res){
   var newId=res&&res[0]?res[0].id:null;
   var curr=window._bcCurrGenViaje||{};
   if(newId && curr.itemId){
-    apiPatch('pedidos_proveedor_items',{producto_id:newId,es_nuevo:false,estado_item:'macheado'},'id=eq.'+curr.itemId).catch(function(){});
+    // 2026-12-19: el enganche con el renglón se reintenta y, si no queda, se AVISA y se le saca al producto el "en viaje" con el
+    // que nació (antes el error se tragaba: el renglón seguía sin producto, al controlar el pedido se trataba como nuevo otra vez
+    // y el "en viaje" del producto oculto no bajaba nunca).
+    (function(itemId, pid, qty, nom){
+      var _eng=function(){ return apiPatch('pedidos_proveedor_items',{producto_id:pid,es_nuevo:false,estado_item:'macheado'},'id=eq.'+itemId); };
+      _eng().catch(function(){ return new Promise(function(r){ setTimeout(r,900); }).then(_eng); }).catch(function(e){
+        console.error('[bc] enganchar producto nuevo con el renglón:',e);
+        var _fin=function(){ if(typeof toast==='function') toast('⚠️ "'+(nom||'El producto')+'" se creó pero NO quedó vinculado al pedido. Abrí el pedido → "Editar matches" y elegilo ahí.','terr',12000); };
+        if(qty>0 && typeof patchStockFresco==='function') patchStockFresco(pid,{en_viaje:-qty},'Producto nuevo sin vincular al pedido: se saca el en viaje (Ayudante)').then(_fin,_fin); else _fin();
+      });
+    })(curr.itemId, newId, parseInt(curr.qty)||0, curr.nombre);
   }
   // Bonus: dejar el macheo guardado para la próxima (nombre proveedor → nuevo producto)
   if(newId && curr.nombre){
@@ -4079,11 +4089,28 @@ function _bcConfirmarPedidoFinal(k){
         // mismo producto se pisaban entre sí (read-modify-write en paralelo perdía una).
         var viaje={};
         rows.forEach(function(r){ if(!r._fail && r.prodId && r.itemId) viaje[r.prodId]=(viaje[r.prodId]||0)+(r.it.qty||0); });
+        // 2026-12-19: (1) si NO entró ningún renglón, el pedido se borra (antes quedaba uno vacío con el total entero);
+        // (2) si entró una parte, el total del pedido se corrige a lo que entró (antes sumaba dos veces con el pedido del reintento);
+        // (3) el "en viaje" que falla se reintenta una vez y, si sigue fallando, se dice QUÉ producto y cuánto.
+        var _ok=rows.filter(function(r){ return !r._fail && r.itemId; });
+        if(!_ok.length){
+          return apiDelete('pedidos_proveedor','id=eq.'+pedidoId).catch(function(e){ console.error('[bc confirm] borrar cabecera vacía:',e); }).then(function(){
+            toast('⚠️ No se pudo guardar ningún renglón: el pedido '+nro+' NO se creó. Tu borrador sigue intacto, probá de nuevo.','terr',9000);
+            return null;
+          });
+        }
+        var _pTot=Promise.resolve();
+        if(_ok.length<rows.length){
+          var _totOk=Math.round(_ok.reduce(function(t,r){ return t+(r.it.precio||0)*(r.it.qty||0); },0)*100)/100;
+          _pTot=apiPatch('pedidos_proveedor',{total_usd:_totOk},'id=eq.'+pedidoId).catch(function(e){ console.error('[bc confirm] corregir total:',e); });
+        }
+        var _nomDe=function(pid){ var r=rows.filter(function(x){ return String(x.prodId)===String(pid); })[0]; return (r&&r.it&&r.it.nombre)||('producto '+pid); };
+        var _sumar=function(pid){ return patchStockFresco(parseInt(pid),{en_viaje:+viaje[pid]},'Pedido '+nro+' — en viaje (Ayudante)'); };
         var vp=Object.keys(viaje).map(function(pid){
-          return patchStockFresco(parseInt(pid),{en_viaje:+viaje[pid]},'Pedido '+nro+' — en viaje (Ayudante)')
-            .catch(function(e){ console.error('[bc confirm] en_viaje:',e); toast('⚠️ No se pudo sumar "en viaje" de un producto — revisalo','twarn'); });
+          return _sumar(pid).catch(function(){ return new Promise(function(res){ setTimeout(res,900); }).then(function(){ return _sumar(pid); }); })
+            .catch(function(e){ console.error('[bc confirm] en_viaje:',e); toast('⚠️ No se pudo sumar "en viaje": '+_nomDe(pid)+' (+'+viaje[pid]+' u.). Cargalo a mano en Stock y precios.','terr',12000); });
         });
-        return Promise.all(vp).then(function(){ return {nro:nro,pedidoId:pedidoId,rows:rows}; });
+        return Promise.all(vp.concat([_pTot])).then(function(){ return {nro:nro,pedidoId:pedidoId,rows:rows}; });
       });
     });
   }).then(function(result){

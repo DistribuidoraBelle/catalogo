@@ -34,7 +34,7 @@ function campEditorAbrir(id, paso){
   var ids=(camp && window._ofertasCampaniaProductos && window._ofertasCampaniaProductos[camp.id])||[];
   var pr={}; ids.forEach(function(pid){ var d=vals[pid]||{}; pr[pid]=_ceDatoDesde(d); });
   CE={_activaInicial:!!(camp&&camp.activa), id:camp?camp.id:null, camp:camp||{}, oferta:of||{}, pestana_id:camp?camp.pestana_id:null, nuevaPestana:!camp,
-      tipo:(of&&of.tipo)||'x10_sin_minimo', multi_lleva:(of&&of.multi_lleva)||3, multi_paga:(of&&of.multi_paga)||2,
+      tipo:(of&&of.tipo)||'x10_sin_minimo', _tipoBD:(of&&of.tipo)||'x10_sin_minimo', multi_lleva:(of&&of.multi_lleva)||3, multi_paga:(of&&of.multi_paga)||2,
       prods:pr, prodsOrig:JSON.parse(JSON.stringify(pr)), paso:paso||'datos', q:'', combos:[], cf:null, sucio:false};
   var ov=document.getElementById('campEd'); if(!ov){ ov=document.createElement('div'); ov.id='campEd'; document.body.appendChild(ov); }
   ov.style.display='block'; document.body.classList.add('ce-abierto');
@@ -358,7 +358,7 @@ var CE_EFECTOS=[{v:'abanico',n:'🪭 Abanico · una doblada para cada lado, se a
 function _ceCargarCombos(){
   if(!CE) return;
   if(!CE.id){ CE.combos=[]; if(CE.paso==='combos') _ceRender(); return; }
-  apiGet('combos','select=*,combo_items(producto_id,cantidad,producto_nombre,es_decan,precio_ref)&campania_id=eq.'+CE.id+'&order=orden.asc.nullslast,created_at.desc').then(function(rows){
+  apiGet('combos','select=*,combo_items(id,producto_id,cantidad,producto_nombre,es_decan,precio_ref)&campania_id=eq.'+CE.id+'&order=orden.asc.nullslast,created_at.desc').then(function(rows){
     if(!CE) return;
     CE.combos=Array.isArray(rows)?rows:[];
     if(CE.paso==='combos') _ceRender(); else { var b=document.querySelector('.ce-paso:nth-child(3)'); if(b) b.innerHTML='<span>🧩</span>Combos'+_ceBadgePaso('combos'); }
@@ -455,14 +455,20 @@ function _ceComboGuardar(){
   var pC=f.id?apiPatch('combos',data,'id=eq.'+f.id):apiPost('combos',data);
   pC.then(function(res){
     var id=f.id||((Array.isArray(res)?res[0]:res)||{}).id; if(!id) throw new Error('No se pudo obtener el id del combo');
+    f.id=id;   // 2026-12-19: si lo que sigue falla, "Reintentar" sigue con ESTE combo (antes creaba otro, vacío y con el mismo nombre)
     // 2026-09-29: primero se insertan los ítems nuevos y recién después se borran los viejos (antes al revés: si fallaba a mitad
     // quedaba un combo vacío y activo). Los decants que se hayan agregado desde la pestaña Combos se conservan.
     var viejos=(existente&&existente.combo_items||[]);
     var filas=f.items.map(function(it){ var p=_ceProd(it.producto_id); var pi=p?_cePrecioNormal(p):0; return {combo_id:id, producto_id:Number(it.producto_id), cantidad:parseInt(it.cantidad)||1, producto_nombre:p?p.nombre:('#'+it.producto_id), es_decan:false, precio_ref:Math.round(pi)}; });
     viejos.filter(function(v){ return v.es_decan; }).forEach(function(v){ filas.push({combo_id:id, producto_id:Number(v.producto_id), cantidad:parseInt(v.cantidad)||1, producto_nombre:v.producto_nombre||'', es_decan:true, precio_ref:Math.round(v.precio_ref||0)}); });
-    return apiPost('combo_items',filas).then(function(){
-      var idsViejos=viejos.map(function(v){ return v.id; }).filter(function(x){ return x!=null; });
-      if(idsViejos.length) return apiDelete('combo_items','id=in.('+idsViejos.join(',')+')');
+    // 2026-12-19: los renglones que había se leen de la BASE justo antes de insertar los nuevos. Antes se tomaban de la
+    // lista en memoria, que no traía su id: al editar un combo no se borraba nada y quedaba cada producto DOS veces.
+    return apiGet('combo_items','select=id&combo_id=eq.'+id).then(function(prev){
+      if(!Array.isArray(prev)) throw new Error('No se pudieron leer los productos actuales del combo');
+      var idsViejos=prev.map(function(v){ return v.id; }).filter(function(x){ return x!=null; });
+      return apiPost('combo_items',filas).then(function(){
+        if(idsViejos.length) return apiDelete('combo_items','id=in.('+idsViejos.join(',')+')');
+      });
     }).then(function(){ if(!existente && f.activoInicial!==false) return apiPatch('combos',{activo:true},'id=eq.'+id); });
   }).then(function(){ toast('🧩 Combo guardado','tok'); CE.cf=null; _ceCargarCombos(); try{ if(typeof loadCombos==='function') loadCombos(); }catch(e){} })
   .catch(function(e){ console.error('[campEditor] combo:',e); toast('Error al guardar el combo: '+(e.message||e),'terr'); var b=document.querySelector('#ceComboForm .btn-a'); if(b){ b.disabled=false; b.textContent='💾 Guardar combo'; } });
@@ -551,7 +557,7 @@ function _ceEstado(que,val){
   var fn=que==='activa'?toggleCampaniaActiva:toggleMostrarPestanaCamp;
   try{ fn(CE.id,val); }catch(e){ toast('Error: '+e.message,'terr'); return; }
   if(que==='activa') CE.camp.activa=val; else CE.camp.mostrar_pestana=val;
-  setTimeout(function(){ if(CE){ var c=(window._campaniasData||[]).find(function(x){ return x.id===CE.id; }); if(c) CE.camp=Object.assign({},c,{nombre:CE.camp.nombre}); _ceRender(); } },900);
+  setTimeout(function(){ if(CE){ var c=(window._campaniasData||[]).find(function(x){ return x.id===CE.id; }); if(c){ CE.camp.activa=c.activa; CE.camp.mostrar_pestana=c.mostrar_pestana; } _ceRender(); } },900);   // 2026-12-19: solo esos dos datos (antes se reemplazaba todo y se perdía lo editado sin guardar en Datos y Diseño)
 }
 
 // ── guardar todo ─────────────────────────────────────────────────────────────
@@ -581,8 +587,24 @@ function campEditorGuardar(){
       color_fondo_pagina:c.color_fondo_pagina||null, color_fondo_filtros:c.color_fondo_filtros||null, color_fondo_cards:c.color_fondo_cards||null, color_borde_cards:c.color_borde_cards||null, color_botones:c.color_botones||null,
       imagen_fondo:c.imagen_fondo||null, plantilla:c.plantilla||null, plantilla_textos:c.plantilla_textos||null,
       solo_efectivo_local:!!c.solo_efectivo_local, condiciones_pago:c.condiciones_pago||null};
-    var pCamp=CE.id?apiPatch('ofertas_campanias',campData,'id=eq.'+CE.id):apiPost('ofertas_campanias',campData);
-    return pCamp.then(function(res){
+    // 2026-12-19: en una campaña que ya existe NO se mandan "activa" ni "mostrar pestaña" (los cambian sus interruptores y el
+    // reloj de la base: mandarlos acá pisaba un cierre o una activación hechos con la pantalla abierta), y de plantilla_textos
+    // se conserva lo que escribe la base (rot = ajustes de la rotación de stock; arbol).
+    var _pre=Promise.resolve(null);
+    if(!esNueva){
+      delete campData.activa; delete campData.mostrar_pestana;
+      _pre=apiGet('ofertas_campanias','select=plantilla_textos&id=eq.'+CE.id).then(function(rw){
+        if(!Array.isArray(rw)) throw new Error('No se pudo leer la campaña antes de guardar');
+        var act=rw[0]&&rw[0].plantilla_textos; try{ if(typeof act==='string') act=JSON.parse(act); }catch(e){ act=null; }
+        if(act && typeof act==='object'){
+          var nuevo=campData.plantilla_textos; try{ if(typeof nuevo==='string') nuevo=JSON.parse(nuevo); }catch(e){ nuevo=null; }
+          var out=(nuevo && typeof nuevo==='object')?JSON.parse(JSON.stringify(nuevo)):null;
+          ['rot','arbol'].forEach(function(k){ if(act[k]!==undefined){ out=out||{}; out[k]=act[k]; } });
+          campData.plantilla_textos=out;
+        }
+      });
+    }
+    return _pre.then(function(){ return CE.id?apiPatch('ofertas_campanias',campData,'id=eq.'+CE.id):apiPost('ofertas_campanias',campData); }).then(function(res){
       var id=CE.id||((Array.isArray(res)?res[0]:res)||{}).id; if(!id) throw new Error('No se pudo obtener el id de la campaña');
       CE.id=id; Object.assign(CE.camp,campData,{id:id});
       var ofData={campania_id:id, producto_id:null, tipo:CE.tipo, precio_unico:null, descuento_pct:null,
@@ -621,11 +643,15 @@ function _ceGuardarProductos(campId){
   var ahora=Object.keys(CE.prods), antes=Object.keys(CE.prodsOrig);
   var agregar=ahora.filter(function(pid){ return antes.indexOf(pid)<0; }).map(function(pid){ return _ceFilaDB(campId,pid); });
   var quitar=antes.filter(function(pid){ return ahora.indexOf(pid)<0; });
-  var cambiar=ahora.filter(function(pid){ return antes.indexOf(pid)>=0 && JSON.stringify(_ceFilaDB(campId,pid))!==JSON.stringify(_ceFilaDBDe(campId,pid,CE.prodsOrig[pid])); });
+  // 2026-12-19: si cambió el "cómo se descuenta" general, se reescriben TODOS los productos. Antes el "antes" se calculaba
+  // con el tipo nuevo, daba igual y no se mandaba nada: en la base quedaban el precio fijo o el % viejos y el catálogo los seguía cobrando.
+  var _cambioTipo=(CE._tipoBD!==undefined && CE._tipoBD!==CE.tipo);
+  var cambiar=ahora.filter(function(pid){ return antes.indexOf(pid)>=0 && (_cambioTipo || JSON.stringify(_ceFilaDB(campId,pid))!==JSON.stringify(_ceFilaDBDe(campId,pid,CE.prodsOrig[pid]))); });
   var ops=[];
-  if(agregar.length) ops.push(apiPost('ofertas_campania_productos',agregar));
+  // 2026-12-19: alta "o actualización": si un guardado anterior quedó a medias, reintentar no choca con lo que ya había entrado
+  if(agregar.length) ops.push(apiUpsert('ofertas_campania_productos',agregar,'campania_id,producto_id'));
   cambiar.forEach(function(pid){ var row=_ceFilaDB(campId,pid); delete row.campania_id; delete row.producto_id; ops.push(apiPatch('ofertas_campania_productos',row,'campania_id=eq.'+campId+'&producto_id=eq.'+pid)); });
   quitar.forEach(function(pid){ ops.push(apiDelete('ofertas_campania_productos','campania_id=eq.'+campId+'&producto_id=eq.'+pid)); });
-  return Promise.all(ops);
+  return Promise.all(ops).then(function(r){ CE._tipoBD=CE.tipo; return r; });
 }
 function _ceFilaDBDe(campId,pid,d){ var g=CE.prods[pid]; CE.prods[pid]=d; var r=_ceFilaDB(campId,pid); CE.prods[pid]=g; return r; }
