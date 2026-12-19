@@ -93,4 +93,20 @@ const ROOT=process.argv[2]; let fallas=0; const ok=(c,m)=>{ console.log((c?'  OK
  r=await p.evaluate((cid)=>new Promise(res=>{ var abrir=function(){ try{ campEditorAbrir(cid,'combos'); }catch(e){ return res('ERR abrir '+e.message); } setTimeout(function(){ try{ _ceComboEditar(801); setTimeout(function(){ try{ _ceComboGuardar(); }catch(e){ return res('ERR guardar '+e.message); } setTimeout(function(){ res('ok'); },2500); },600); }catch(e){ res('ERR editar '+e.message); } },2500); }; if(campEditorAbrir._cargar) campEditorAbrir._cargar(abrir); else abrir(); }),cmp.id);
  const its=T.combo_items.filter(x=>x.combo_id===801);
  ok(r==='ok','se pudo abrir, editar y guardar → '+r); ok(its.length===2,'el combo sigue con 2 productos (antes quedaban 4: cada uno dos veces) → '+its.length+' ['+its.map(x=>x.producto_id).join(',')+']');
+ // ── I. Campanita del admin ──
+ console.log('I. Campanita · 4 avisos sin leer que quedaron detrás de 60 más nuevos (ya leídos)');
+ T.notificaciones_staff.length=0; const t0=Date.now();
+ for(let i=1;i<=4;i++) T.notificaciones_staff.push({id:i,rol:'admin',vendedor_id:null,tipo:'pedido',titulo:'Vieja '+i,mensaje:'m',leida:false,created_at:new Date(t0-3*864e5+i*1000).toISOString()});
+ for(let i=5;i<=64;i++) T.notificaciones_staff.push({id:i,rol:'admin',vendedor_id:null,tipo:'cobro',titulo:'Nueva '+i,mensaje:'m',leida:true,created_at:new Date(t0-864e5+i*1000).toISOString()});
+ T.notificaciones_staff.push({id:99,rol:'vendedor',vendedor_id:1,tipo:'pedido',titulo:'De David',mensaje:'m',leida:false,created_at:new Date(t0-2*864e5).toISOString()});
+ await p.evaluate(()=>_admNotisBadge()); await p.waitForTimeout(700);
+ let bd=await p.evaluate(()=>{ var b=document.getElementById('_admNotisBadge'); return b?(b.style.display==='none'?'':b.textContent):'(no hay)'; });
+ ok(bd==='4','antes de abrir el numerito dice 4 → '+bd);
+ await p.evaluate(()=>_admAbrirNotis()); await p.waitForTimeout(1500);
+ const tx=await p.evaluate(()=>{ var b=document.getElementById('_admNotisBody'); return b?b.innerText:''; });
+ ok(/sin leer de antes · 4/i.test(tx)&&/Vieja 1/.test(tx)&&/Vieja 4/.test(tx),'las 4 viejas se ven arriba, en "Sin leer de antes" (antes no aparecían nunca)');
+ ok(T.notificaciones_staff.filter(n=>n.rol==='admin'&&!n.leida).length===0,'quedan todas leídas');
+ ok(T.notificaciones_staff.find(n=>n.id===99).leida===false,'no toca las del vendedor');
+ bd=await p.evaluate(()=>{ var b=document.getElementById('_admNotisBadge'); return b?(b.style.display==='none'?'':b.textContent):'(no hay)'; });
+ ok(bd==='','el numerito desaparece → "'+bd+'"');
  console.log('\nerrores de página:',errs.length,JSON.stringify(errs.slice(0,5))); console.log(fallas?('\n>>> '+fallas+' FALLA(S)'):'\n>>> TODO OK'); await b.close(); })();

@@ -39,7 +39,7 @@ Lo que se usó para auditar `belle.html` entero. Sirve para repetirla después d
 | `hand.js` | Botones (`onclick`, `onchange`…) que llaman a funciones que no existen. |
 | `mock2.js` | Base de mentira ESTRICTA: armada con el esquema real; una consulta a una columna que no existe falla igual que en la base. |
 | `mono.js <carpeta> <salida.json> <pantallas \| i/n>` + `mrep.js` | Entra a cada pantalla y toca cada botón (una vez por tipo de acción, también dentro de las ventanas que se abren). Anota errores y consultas inválidas. |
-| `casos.js <carpeta>` y `casos-2.js <carpeta>` | Casos puntuales de plata y stock (reclamos, ajuste rápido, editar venta, cobro con seña, pedido financiado, borrador del control, producto nuevo desde un pedido, pedido sin nada que llegó, cliente con pagos, ficha sin cargar). Tienen que terminar en `TODO OK`. |
+| `casos.js <carpeta>` y `casos-2.js <carpeta>` | Casos puntuales de plata y stock (reclamos, ajuste rápido, editar venta, cobro con seña, pedido financiado, borrador del control, producto nuevo desde un pedido, pedido sin nada que llegó, cliente con pagos, ficha sin cargar, reactivar pedido, cambio de producto en Productos en viaje, cancelar sin reserva, editar combo de campaña, campanita con avisos viejos sin leer). Tienen que terminar en `TODO OK`. |
 | `reptabs.js <carpeta> [pestañas]` | Abre cada pestaña de Reportes y muestra el principio de su texto, los errores y las consultas rechazadas. |
 
 Orden recomendado después de tocar el panel: `chk.js` → `ext.js` + `val.js` → `pags.js` contra lo publicado → `casos.js` / `casos-2.js` → `viaje.js`.

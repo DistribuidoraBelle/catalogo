@@ -1338,6 +1338,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     `js/adm-reportes.js` o `js/adm-campanias.js`.
   - Ayudante de compras: confirmar un pedido borra la cabecera si no entró ningún renglón y corrige el total si entró una parte;
     las sugerencias cuentan solo ventas vigentes (y ahora todas: antes venían cortadas a 1.000).
+  - **Campanita del equipo (admin `_admAbrirNotis`, vendedor `_appAbrirNotis`; arreglado el 2026-12-19, lo encontró Ger: "aparecen 4
+    sin leer"):** se mostraban las últimas 50 y se marcaban leídas SOLO esas; una sin leer que quedaba más atrás no se veía nunca
+    y el numerito no bajaba (el admin tenía 4 del 17/12 detrás de 111 más nuevas; David, 1.615 desde agosto). Ahora se traen
+    además todas las sin leer (van arriba, "Sin leer de antes") y al abrir se marca por filtro todo lo anterior a ese momento.
+    **Regla: un contador de "sin leer" y la acción que lo baja tienen que mirar el MISMO conjunto** (no "cuento todo, marco lo
+    que muestro"). La auditoría no lo vio porque no da error ni toca plata: solo aparece con datos acumulados. Al auditar, probar
+    también con MUCHOS datos viejos, no solo con una base chica.
   **Quedó sin arreglar, a propósito (necesita decisión de Ger o un cambio en el servidor):** saldo NEGATIVO de un vendedor no se
   arrastra al cerrar el período (`cerrar_periodo`: `if v_saldo > 0`), y Ger dijo que el negativo de David es válido · cancelar un
   pedido financiado no toca el plan de cuotas · `recAprobarYAplicar` y generar plan de cuotas de cuenta corriente son varias
