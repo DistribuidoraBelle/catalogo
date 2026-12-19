@@ -42080,7 +42080,10 @@ function ppRender(soloTabla){
       var act=_ppFilt===f;
       h+='<button onclick="ppOnFilt(\''+f+'\')" style="padding:.22rem .55rem;font-size:.7rem;border-radius:5px;cursor:pointer;border:1px solid '+(act?'var(--acc)':'var(--bd)')+';background:'+(act?'var(--acc)':'transparent')+';color:'+(act?'#000':'var(--tx3)')+'">'+labels[i]+'</button>';
     });
-    h+='<button onclick="ppAgregarTodos()" class="btn" style="background:var(--green);color:#fff;font-size:.7rem;margin-left:auto">+ Todos al stock</button>';
+    // 2026-12-19: se sacaron "+ Todos al stock" y "+ Stock". Sumaban por su cuenta (sin el control del pedido ni la función del
+    // servidor): no anotaban faltantes ni costo, un reintento podía sumar dos veces y con menos unidades daban por entrado todo.
+    // Nunca se usaron (no hay un solo movimiento con ese origen). La mercadería entra por Controlar → Agregar al stock.
+    h+='<span style="margin-left:auto;font-size:.66rem;color:var(--tx3)">Para ingresar mercadería: en la lista de pedidos, <b>Controlar</b> → <b>Agregar al stock</b></span>';
     h+='</div>';
     h+='<div id="ppTablaWrap"></div>';
     panel.innerHTML=h;
@@ -42131,7 +42134,6 @@ function ppRender(soloTabla){
       t+='</div>';
       if(pedNoms.length)t+='<div style="display:flex;gap:.25rem;flex-wrap:wrap;margin-bottom:.45rem">'+pedNoms.map(function(n){return '<span style="font-size:.6rem;background:var(--sur3);border:1px solid var(--bd);border-radius:10px;padding:.08rem .4rem;color:var(--tx3)">'+n+'</span>';}).join('')+'</div>';
       t+='<div style="display:flex;gap:.3rem;flex-wrap:wrap">';
-      if(isMach)t+='<button data-key="'+g.key+'" onclick="ppAgregarStock(this)" style="font-size:.7rem;padding:.3rem .6rem;border-radius:5px;cursor:pointer;border:1px solid var(--green);background:var(--green);color:#fff">+ Al stock</button>';
       t+='<button data-key="'+g.key+'" onclick="ppMachear(this)" style="font-size:.7rem;padding:.3rem .6rem;border-radius:5px;cursor:pointer;border:1px solid var(--cyan);background:transparent;color:var(--cyan)">\ud83d\udd0d '+(isMach?'Cambiar':'Machear')+'</button>';
       t+='<button data-key="'+g.key+'" onclick="ppVerItems(this)" style="font-size:.7rem;padding:.3rem .6rem;border-radius:5px;cursor:pointer;border:1px solid var(--bd);background:transparent;color:var(--tx2)">Ver \u00edtems</button>';
       t+='</div>';
@@ -42166,7 +42168,6 @@ function ppRender(soloTabla){
       t+='<td style="padding:.4rem .5rem;text-align:center;font-weight:700;color:'+evCol+'">'+(ev||'\u2014')+'</td>';
       t+='<td style="padding:.4rem .5rem;text-align:right"><span data-key="'+g.key+'" onclick="ppEditarPrecio(this)" style="cursor:pointer;color:var(--acc);font-weight:600;white-space:nowrap">u$d '+(g.pprom||'\u2014')+' \u270f\ufe0f</span></td>';
       t+='<td style="padding:.4rem .5rem;text-align:center"><div style="display:flex;gap:.25rem;justify-content:center;flex-wrap:wrap">';
-      if(isMach)t+='<button data-key="'+g.key+'" onclick="ppAgregarStock(this)" title="Agregar al stock" style="font-size:.64rem;padding:.2rem .4rem;border-radius:4px;cursor:pointer;border:1px solid var(--green);background:var(--green);color:#fff">+ Stock</button>';
       t+='<button data-key="'+g.key+'" onclick="ppVerItems(this)" title="Ver \u00edtems" style="font-size:.64rem;padding:.2rem .4rem;border-radius:4px;cursor:pointer;border:1px solid var(--bd);background:transparent;color:var(--tx2)">\u00cdtems</button>';
       t+='<button data-key="'+g.key+'" onclick="ppMachear(this)" title="Buscar/asignar producto del cat\u00e1logo" style="font-size:.74rem;padding:.2rem .4rem;border-radius:4px;cursor:pointer;border:1px solid var(--cyan);background:transparent;color:var(--cyan)">\ud83d\udd0d</button>';
       t+='</div></td></tr>';
@@ -42284,136 +42285,39 @@ function ppConfirmarMatch(btn){
   var prodNom=btn.dataset.pnom;
   var key=window._ppMatchKey;
   var g=_ppData.find(function(g){return g.key===key;});
-  if(!g)return;
-  var proms=g.items.map(function(it){return apiPatch('pedidos_proveedor_items',{producto_id:prodId,estado_item:'macheado'},'id=eq.'+it.id);});
-  var allProds=(typeof prods!=='undefined'&&prods)?prods:[];
-  var p=allProds.find(function(x){return x.id===prodId;});
-  if(p&&g.qtot>0){
-    var enViajeAntes=p.en_viaje||0;
-    var nv=enViajeAntes+g.qtot;
-    p.en_viaje=nv;
-    proms.push(apiPatch('productos',{en_viaje:nv},'id=eq.'+prodId).then(function(){
-      // FIX 3 (2026-05-11): loguear match de pedidos pendientes a producto
-      _logMovStock({pid:prodId,nombre:prodNom||p.nombre||('Prod #'+prodId),
-        tipo:'ajuste',cantidad:g.qtot,
-        stockAntes:enViajeAntes,stockDespues:nv,
-        motivo:'En_viaje +'+g.qtot+' por match panel productos (key '+key+')'});
-    }));
-  }
-  Promise.all(proms).then(function(){
-    toast('Macheado: '+_nomMl(prodNom,prodId),'tok');
+  if(!g||!prodId)return;
+  if(btn.dataset.ocupado==='1')return; btn.dataset.ocupado='1';
+  // 2026-12-19: rehecho con la regla única del "en viaje" (_ppEnViajeDe) y por ajustar_stock. Antes "Cambiar" sumaba lo
+  // pedido al producto nuevo SIN restarlo del anterior (elegir el mismo lo sumaba dos veces), escribía el valor absoluto
+  // tomado de la memoria del panel y, si el producto no estaba en memoria, no sumaba nada.
+  // Renglón por renglón y en orden: primero se guarda el renglón; recién si quedó guardado se mueve el "en viaje".
+  var fallas=0, cadena=Promise.resolve();
+  (g.items||[]).forEach(function(it){
+    cadena=cadena.then(function(){
+      var antes=it.producto_id?_ppEnViajeDe(it.estado_item,it.cantidad_pedida,it.cantidad_recibida,false):0;
+      var despues=_ppEnViajeDe('macheado',it.cantidad_pedida,it.cantidad_recibida,false);
+      return apiPatch('pedidos_proveedor_items',{producto_id:prodId,estado_item:'macheado',es_nuevo:false},'id=eq.'+it.id).then(function(){
+        if(it.producto_id===prodId && antes===despues) return;
+        var pasos=Promise.resolve();
+        if(it.producto_id && antes>0) pasos=pasos.then(function(){ return _pvAjustarEnViaje(it.producto_id,-antes,'Cambio de producto en Productos en viaje (renglón '+it.id+')'); });
+        if(despues>0) pasos=pasos.then(function(){ return _pvAjustarEnViaje(prodId,+despues,'Macheo en Productos en viaje (renglón '+it.id+')'); });
+        return pasos;
+      }).catch(function(e){ fallas++; console.error('[pp] machear renglón '+it.id,e); });
+    });
+  });
+  cadena.then(function(){
+    btn.dataset.ocupado='';
+    if(fallas) toast('⚠️ '+fallas+' renglón(es) no se pudieron machear. Probá de nuevo: los que ya quedaron no se repiten.','terr');
+    else toast('Macheado: '+_nomMl(prodNom,prodId),'tok');
     cerrarModal('ppMoMatch');
     ppLoad();
-  }).catch(function(e){toast('Error: '+e.message,'terr');});
-}
-
-function ppAgregarStock(btn){
-  // FIX 2026-05-16: agregar guard de idempotencia con _lockClick para prevenir doble-click
-  var key=btn.dataset.key;
-  // Lock del botón inmediato
-  if(btn.dataset.processing === '1'){
-    toast('Ya se está procesando','twarn');
-    return;
-  }
-  var g=_ppData.find(function(g){return g.key===key;});
-  if(!g||!g.pid){toast('No macheado','twarn');return;}
-  var allProds=(typeof prods!=='undefined'&&prods)?prods:[];
-  var p=allProds.find(function(x){return x.id===g.pid;});
-  if(!p){toast('Producto no encontrado en catálogo. Cargá stock primero.','twarn');return;}
-  _bellePedir({titulo:'Agregar al stock',texto:_prodMl(p),label:'Unidades a agregar (en pedidos: '+g.qtot+', en viaje cat.: '+(p.en_viaje||0)+')',tipo:'number',valor:g.qtot}).then(function(v){
-  if(v===null) return;
-  var qty=parseInt(v)||0;
-  if(!qty||qty<=0)return;
-  // Bloquear el botón
-  btn.dataset.processing = '1';
-  btn.disabled = true;
-  btn.style.opacity = '.5';
-  var origText = btn.textContent;
-  btn.textContent = 'Agregando...';
-  // FIX 3 (2026-05-11): leer stock fresco para tener antes/después correctos en el log.
-  var stockAntes=p.stock_actual||0;
-  // 🛠️ 2026-08 AUDITORÍA: marcar los items como en_stock (antes quedaban "macheado" y el
-  // pedido/panel los podía volver a sumar → stock duplicado).
-  var _itemIds=(g.items||[]).map(function(x){return x.id;}).filter(Boolean);
-  Promise.all([
-    patchStockFresco(g.pid,{stock_actual:+qty,en_viaje:-qty},'Agregar stock pedido viaje')
-      .then(function(){
-        _logMovStock({pid:g.pid,nombre:p.nombre,tipo:'ingreso_pedido',
-          cantidad:qty,stockAntes:stockAntes,stockDespues:stockAntes+qty,
-          motivo:'Ingreso panel productos en viaje'});
-      }),
-    _itemIds.length?apiPatch('pedidos_proveedor_items',{estado_item:'en_stock'},'id=in.('+_itemIds.join(',')+')&estado_item=in.(borrador_match,macheado,controlado)').catch(function(e){console.error('[pp] marcar items:',e);}):Promise.resolve()
-  ]).then(function(){
-    toast(qty+'u agregadas al stock ✅','tok');
-    btn.dataset.processing = '';
-    btn.disabled = false;
-    btn.style.opacity = '1';
-    btn.textContent = origText;
-    ppLoad();
     if(typeof _reloadStock==='function')_reloadStock();
-  })
-  .catch(function(e){
-    btn.dataset.processing = '';
-    btn.disabled = false;
-    btn.style.opacity = '1';
-    btn.textContent = origText;
-    toast('Error: '+e.message,'terr');
-  });
-  }); // fin _bellePedir
-}
-
-function ppAgregarTodos(){
-  // FIX 2026-05-16: agregar lock global + reparar bug `nS` no definida en log
-  if(window._ppAgregarTodosLock){
-    toast('Ya se está procesando','twarn');
-    return;
-  }
-  var allProds=(typeof prods!=='undefined'&&prods)?prods:[];
-  var lista=_ppData.filter(function(g){return g.pid&&g.qtot>0;});
-  if(!lista.length){toast('Sin productos macheados','twarn');return;}
-  bellConfirm('Agregar '+lista.length+' referencias al stock?', function(){
-  window._ppAgregarTodosLock = true;
-  var _ppTimeout = setTimeout(function(){window._ppAgregarTodosLock = false;}, 60000);
-  function _liberarPp(){clearTimeout(_ppTimeout);window._ppAgregarTodosLock = false;}
-
-  var proms=[];
-  lista.forEach(function(g){
-    var p=allProds.find(function(x){return x.id===g.pid;});
-    if(!p)return;
-    // FIX: stock_antes correcto (era `nS` no definida → NaN en BD)
-    var stockAntes = p.stock_actual || 0;
-    var stockDespues = stockAntes + g.qtot;
-    proms.push(patchStockFresco(g.pid,{stock_actual:+g.qtot,en_viaje:-g.qtot},'Agregar todos al stock'));
-    // 🛠️ 2026-08 AUDITORÍA: marcar los items en_stock para que no se vuelvan a sumar
-    var _ids=(g.items||[]).map(function(x){return x.id;}).filter(Boolean);
-    if(_ids.length) proms.push(apiPatch('pedidos_proveedor_items',{estado_item:'en_stock'},'id=in.('+_ids.join(',')+')&estado_item=in.(borrador_match,macheado,controlado)').catch(function(e){console.error('[pp] marcar items:',e);}));
-    proms.push(apiPost('movimientos_stock',{
-      producto_id:g.pid,
-      producto_nombre:p.nombre,
-      tipo:'ingreso_pedido',
-      cantidad:g.qtot,
-      stock_antes:stockAntes,
-      stock_despues:stockDespues,
-      motivo:'Ingreso masivo productos en viaje',
-      usuario:'admin',
-      periodo:(typeof periodoActual!=='undefined'?periodoActual:'')||''
-    }).catch(function(e){console.error("[belle] error silencioso log:",e);}));
-  });
-  Promise.all(proms).then(function(){
-    _liberarPp();
-    toast('Stock actualizado: '+lista.length+' productos ✅','tok');
-    ppLoad();
-    if(typeof _reloadStock==='function')_reloadStock();
-  })
-  .catch(function(e){
-    _liberarPp();
-    toast('Error: '+e.message,'terr');
-  });
   });
 }
 
+function ppAgregarStock(){ toast('La mercadería entra por el control del pedido: Controlar → Agregar al stock (ahí quedan los faltantes, los fallados y el costo).','twarn'); }
+function ppAgregarTodos(){ ppAgregarStock(); }
 
-//== PANEL INCIDENCIAS DE PRODUCTOS ==
 var _incTab='faltantes';
 var _incData={falt:[],fall:[],devs:[],hist:[],pedMap:{}};
 
@@ -44408,7 +44312,9 @@ function _notasAdmActualizarMaestras(claveVieja, claveNueva, nuevoNombre, nuevaF
     var existeDestino = Array.isArray(r) && r.length>0;
     var p;
     if(existeDestino){
-      p = apiPatch('notas_maestras', payload, 'id=eq.'+r[0].id);
+      // 2026-12-19: si es una FUSIÓN (la nota cambió de nombre al de otra que ya existía), la que queda conserva su foto,
+      // categoría y texto. Antes se los pisaba con los del formulario de la nota que desaparecía.
+      p = (claveVieja && claveVieja !== claveNueva) ? Promise.resolve() : apiPatch('notas_maestras', payload, 'id=eq.'+r[0].id);
     } else {
       p = apiPost('notas_maestras', payload);
     }
@@ -45762,7 +45668,7 @@ function _homeGuardarSeccion(id){
   var colorFondo=(document.getElementById("_hsColorFondo")||{}).value||"#1a1a1a";
   var colorTexto=(document.getElementById("_hsColorTexto")||{}).value||"#ffffff";
   var alto=parseInt((document.getElementById("_hsAlto")||{}).value)||220;
-  var overlay=parseFloat((document.getElementById("_hsOverlay")||{}).value)||0.3;
+  var overlay=parseFloat((document.getElementById("_hsOverlay")||{}).value); if(isNaN(overlay)) overlay=0.3;   // 2026-12-19: 0 es un valor válido
   var maxDest=parseInt((document.getElementById("_hsMaxDest")||{}).value)||6;
 
   var cfg={};
@@ -45778,7 +45684,7 @@ function _homeGuardarSeccion(id){
   // Leer panel_ids seleccionados
   var panelChks=document.querySelectorAll('._hsPanelChk:checked');
   if(panelChks.length){
-    cfg.panel_ids=Array.from(panelChks).map(function(el){return parseInt(el.getAttribute('data-id'));});
+    cfg.panel_ids=Array.from(panelChks).map(function(el){var _v=el.getAttribute('data-id');return _v==='general'?'general':parseInt(_v);}).filter(function(v){return v==='general'||!isNaN(v);});   // 2026-12-19: 'general' es texto (parseInt lo dejaba en nulo y no se guardaba)
   }
   var destGenEl=document.getElementById('_hsDest_general');
   if(destGenEl)cfg.incluir_generales=destGenEl.checked;
@@ -45835,8 +45741,11 @@ function _homeGuardarSeccion(id){
     imagen_url:imagen,imagen_mobile_url:imagenMobile||null,link_destino:destino,
     color_fondo:colorFondo,color_texto:colorTexto,
     slug_pestana:_homeCtxPestana||'inicio',
-    activo:true,config:JSON.stringify(cfg)
+    config:JSON.stringify(cfg)
   };
+  // 2026-12-19: "visible" solo al crear. Antes iba siempre: corregirle un texto a una sección oculta (o a una copia de
+  // "Duplicar", que nace oculta) la publicaba en el catálogo.
+  if(!id) data.activo=true;
 
   var prom=id
     ?apiPatch("home_sections",data,"id=eq."+id)
@@ -46301,7 +46210,7 @@ function _dashV2Load(){
     _prodsActivos('id,nombre,empresa,stock_actual,reserva,en_viaje,costo_ars,costo_ind,costo_log,precio_may_ars,tipo,cat,cat_catalogo,ml').catch(function(){return [];}),
     Promise.resolve([]),   // 2026-12-11: ya no se usa (se sacaron esos bloques del dashboard)
     Promise.resolve([]),   // gastos: vienen con el resumen de Reportes
-    apiGet('movimientos_stock','select=producto_id,tipo,cantidad,stock_despues,created_at&created_at=gte.'+_v2Fecha(hoy,-8)+'T03:00:00&limit=5000').catch(function(){return [];}),
+    apiGet('movimientos_stock','select=producto_id,tipo,cantidad,stock_antes,stock_despues,created_at&created_at=gte.'+_v2Fecha(hoy,-8)+'T03:00:00&limit=5000').catch(function(){return [];}),
     // 2026-10-10: los combos se costean por sus componentes (antes entraban a costo cero)
     apiGet('combos','select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000').catch(function(){return [];}),   // igual a la de _repResumenRangos: sale una sola
     // los números de cabecera (hoy, semana, mes y sus comparaciones) salen EXACTAMENTE del cálculo de Reportes por período
@@ -46638,7 +46547,7 @@ function _dashV2Strip(D){
 window._SINC_CFG={
   paginaActual:function(){ var p=Array.prototype.find.call(document.querySelectorAll('.page'),function(x){ return x.style.display==='block'; }); return p?p.id.replace(/^page-/,''):null; },
   activo:function(){ var a=document.getElementById('app'); return !!(a&&a.style.display!=='none'); },
-  excluir:['rpc/datos_version','rpc/fn_pedidos_de_cliente','notificaciones','notif_campanias','campanias_log','cobranza_comunicaciones','actividad_log'],
+  excluir:['rpc/datos_version','rpc/fn_pedidos_de_cliente','rpc/saldos_vendedores','rpc/caja_explicaciones','rpc/caja_ver','rpc/caja_mes','notificaciones','notif_campanias','campanias_log','cobranza_comunicaciones','actividad_log'],
   invalidar:function(){ try{ _repCacheApps=null; _repCacheCobros=null; _repCacheVendedores=null; _repCacheClientes=null; _repCacheProductos=null; }catch(e){} },
   // ante cambios de otros paneles, estas pantallas actualizan en el lugar lo que no molesta (además del cartel)
   enVivo:{ dashboard:'_dashPendRefrescar' },

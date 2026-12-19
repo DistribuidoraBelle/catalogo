@@ -64,4 +64,17 @@ const ROOT=process.argv[2]; let fallas=0; const ok=(c,m)=>{ console.log((c?'  OK
  prod(40).stock_actual=5; W.length=0;
  await p.evaluate(()=>_adminReactivarPedido(7001)); await p.waitForTimeout(1800);
  const lr=W.find(w=>/rpc\/cobro_atomico/.test(w.u)); ok(!!lr,'con 5 en stock sí manda el lote'); if(lr){ const aj=(lr.b.p_lote.ajustes||[])[0]||{}; ok(aj.stock_actual===-3&&aj.reserva===3,'aparta 3 → '+JSON.stringify(aj)); }
+ // ── F. Productos en viaje: cambiar el producto de un renglón ──
+ console.log('F. Productos en viaje · "Cambiar" el producto de un renglón ya macheado (4 pedidas)');
+ T.pedidos_proveedor.length=0; T.pedidos_proveedor.push({id:3,nro_pedido:'PED-3',proveedor:'STAR',estado:'pendiente'});
+ T.pedidos_proveedor_items.length=0; T.pedidos_proveedor_items.push({id:301,pedido_id:3,producto_id:5,cantidad_pedida:4,cantidad_recibida:0,cantidad_fallada:0,estado_item:'borrador_match',nombre_proveedor:'Z',es_nuevo:false});
+ prod(5).en_viaje=4; prod(6).en_viaje=0; W.length=0;
+ const mach=async(pid)=>{ await p.evaluate((pid)=>{ var it=null; return apiGet('pedidos_proveedor_items','select=*&id=eq.301').then(function(r){ it=r[0]; _ppData=[{key:'c'+it.producto_id,pid:it.producto_id,qtot:4,items:[it]}]; window._ppMatchKey='c'+it.producto_id; ppConfirmarMatch({dataset:{pid:String(pid),pnom:'X'}}); }); },pid); await p.waitForTimeout(1500); };
+ await mach(6);
+ ok(prod(5).en_viaje===0&&prod(6).en_viaje===4,'pasa del producto 5 al 6: en viaje 5→0, 6→4 (antes: 5 seguía en 4 y 6 sumaba 4) → '+prod(5).en_viaje+' / '+prod(6).en_viaje);
+ ok(T.pedidos_proveedor_items[0].producto_id===6&&T.pedidos_proveedor_items[0].estado_item==='macheado','el renglón quedó en el producto 6');
+ await mach(6);
+ ok(prod(6).en_viaje===4,'elegir el mismo producto otra vez no suma de nuevo → '+prod(6).en_viaje);
+ const botones=await p.evaluate(()=>{ try{ ppRender(); }catch(e){} var pn=document.getElementById('ppProductosPanel'); var t=pn?pn.innerHTML:''; return t.indexOf('ppAgregar')>=0; });
+ ok(!botones,'ya no están los botones "+ Stock" / "+ Todos al stock"');
  console.log('\nerrores de página:',errs.length,JSON.stringify(errs.slice(0,5))); console.log(fallas?('\n>>> '+fallas+' FALLA(S)'):'\n>>> TODO OK'); await b.close(); })();
