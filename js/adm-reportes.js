@@ -615,7 +615,7 @@ function _repCargarFinanciero(){
     // 💵 Pagos a cuenta: parte de los pagos CC que fue a pedidos que siguen SIN saldar (todavía no son ventas)
     var appsPorPago = {}; (cobros.apps||[]).forEach(function(a){ (appsPorPago[a.pago_id] = appsPorPago[a.pago_id] || []).push(a); });
     var aCuentaTot = 0, aCuentaN = 0, aCuentaPed = {};
-    (cobros.apps||[]).forEach(function(a){ if(a.cubrio_pedido_completo) return; aCuentaTot += parseFloat(a.monto_aplicado)||0; aCuentaN++; if(a.pedido_id) aCuentaPed[a.pedido_id]=1; });
+    (cobros.apps||[]).forEach(function(a){ if(a.cubrio_pedido_completo) return; if(a.pedidos_catalogo && a.pedidos_catalogo.estado==='cobrado') return; /* 2026-12-19: el pedido ya se saldó después */ aCuentaTot += parseFloat(a.monto_aplicado)||0; aCuentaN++; if(a.pedido_id) aCuentaPed[a.pedido_id]=1; });
     function _descPago(p){
       var as = appsPorPago[p.id]||[]; if(!as.length) return p.nota||"";
       return as.map(function(a){ var pd=a.pedidos_catalogo||{}; var nro=pd.nro_orden||("#"+a.pedido_id); if(a.cubrio_pedido_completo) return "saldó "+nro; var falta=Math.max(0,(parseFloat(pd.total)||0)-(parseFloat(pd.cobrado_total)||0)); return "a cuenta de "+nro+(falta>0?" · faltan "+fmt(falta):""); }).join(" · ")+(p.nota?" — "+p.nota:"");
@@ -680,7 +680,8 @@ function _repCargarFinanciero(){
     var iconos = {efectivo:"💵", transferencia:"🏦", tarjeta:"💳", otro:"📌"};
     var nombresForma = {efectivo:"Efectivo", transferencia:"Transferencia", tarjeta:"Tarjeta", otro:"Otro"};
     Object.keys(porForma).forEach(function(k){
-      var pct = totalIngresos > 0 ? (porForma[k]/totalIngresos*100) : 0;
+      var _totForma = Object.keys(porForma).reduce(function(t,x){ return t+(porForma[x]||0); },0);   // 2026-12-19: sobre lo cobrado por forma (antes sobre el total con devoluciones restadas: sumaban más de 100 %)
+      var pct = _totForma > 0 ? (porForma[k]/_totForma*100) : 0;
       h += "<div style='background:var(--sur2);border-radius:8px;padding:.6rem .8rem'>";
       h += "<div style='display:flex;justify-content:space-between;align-items:center'>";
       h += "<span style='font-size:.78rem;color:var(--tx2)'>"+iconos[k]+" "+nombresForma[k]+"</span>";
@@ -1270,7 +1271,7 @@ function _repCompraExport(){
     ws['!cols']=[{wch:12},{wch:42},{wch:18},{wch:6},{wch:10},{wch:10},{wch:9},{wch:12},{wch:12},{wch:12},{wch:13},{wch:13},{wch:16},{wch:16},{wch:9},{wch:14},{wch:13},{wch:14}];
     var wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,'Sugerido de compra');
-    XLSX.writeFile(wb,'sugerido_compra_'+new Date().toISOString().slice(0,10)+'.xlsx');
+    XLSX.writeFile(wb,'sugerido_compra_'+_hoyAR()+'.xlsx');
     toast('Excel descargado: '+lista.length+' productos 🛒','tok');
   };
   if(typeof XLSX==='undefined'){
@@ -1295,10 +1296,13 @@ window._repMg = null;
 function _repCargarMargenes(){
   var r=_repCalcRango(window._repPeriodo);
   Promise.all([
-    apiGetAll("ventas","select=producto_id,producto_nombre,cantidad,total,costo_unit,segmento,vendedor_id,created_at&estado=in.(confirmada,archivada_periodo)&limit=60000").catch(function(){return [];}),
+    // 2026-12-19: trae id / nro_orden / combo_id y espera las aplicaciones (cargan el costo de cada pedido financiado):
+    // sin eso las cuotas de financiación entraban con costo $0 y la ganancia salía inflada.
+    apiGetAll("ventas","select=id,nro_orden,combo_id,producto_id,producto_nombre,cantidad,total,costo_unit,segmento,vendedor_id,created_at&estado=in.(confirmada,archivada_periodo)&limit=60000").catch(function(){return [];}),
     apiGetAll("productos","select=id,nombre,empresa,ml,costo_ind,costo_log,costo_ars&limit=8000").catch(function(){return [];}),
     apiGet("combos","select=id,nombre,combo_items(producto_id,cantidad,es_decan)&limit=2000").catch(function(){return [];}),
-    _repGastos("", {conDevol:true, conRetiros:true}).catch(function(){return [];})
+    _repGastos("", {conDevol:true, conRetiros:true}).catch(function(){return [];}),
+    _repObtenerAplicaciones().catch(function(){return [];})
   ]).then(function(d){
     var ventas=d[0]||[], productos=d[1]||[], combos=d[2]||[], gastos=d[3]||[];
     var cf=_repCostoFactory(productos, combos), cotiz=cf.cotiz;
@@ -1327,14 +1331,16 @@ function _repCargarMargenes(){
       return t>=r.desde.getTime() && t<r.hasta.getTime();
     });
     var gs=gastos.map(function(g){
-      return {monto:parseFloat(g.monto)||0, cat:_repGastoCat(g), concepto:g.concepto||'',
+      return {monto:parseFloat(g.monto)||0, cat:_repGastoCat(g), concepto:g.concepto||'', k:_repGastoClase(g),
               vend:g.vendedor_id||null, fecha:g.created_at, mes:_repMesKey(g.created_at)};
     }).filter(function(g){ return g.monto>0; });
     var gsRango=gs.filter(function(g){
       var t=new Date(g.fecha).getTime();
       return t>=r.desde.getTime() && t<r.hasta.getTime();
     });
-    window._repMg={ filas:filas, enRango:enRango, gastos:gs, gastosRango:gsRango, cotiz:cotiz, orden:'gan', dir:-1, dim:'marca' };
+    // 2026-12-19: capital de socios y devoluciones van APARTE, igual que en Panorama y Rentabilidad (criterio de Ger)
+    var _apMg={retiros:0,devol:0,devolCosto:0}; try{ _apMg=_repAparte(r, cf.costoUnit); }catch(e){}
+    window._repMg={ filas:filas, enRango:enRango, gastos:gs, gastosRango:gsRango, aparte:_apMg, cotiz:cotiz, orden:'gan', dir:-1, dim:'marca' };
     _repMgRender();
   }).catch(function(e){
     console.error("[belle] _repCargarMargenes error:", e);
@@ -1437,8 +1443,12 @@ function _repMgRender(){
   var fact=0, costo=0, gan=0, unid=0;
   f.forEach(function(x){ fact+=x.fact; costo+=x.costo; gan+=x.gan; unid+=x.q; });
   var margen = fact>0 ? gan/fact*100 : 0;
-  var gastos = (st.gastosRango||[]).reduce(function(a,g){return a+g.monto;},0);
-  var neta = gan-gastos;
+  // Gastos operativos por un lado; capital / sueldos del equipo y devoluciones por el suyo (misma cuenta que Panorama)
+  var gastos = (st.gastosRango||[]).reduce(function(a,g){return a+(g.k==='op'||!g.k?g.monto:0);},0);
+  var _nGasOp = (st.gastosRango||[]).filter(function(g){return g.k==='op'||!g.k;}).length;
+  var _ap = st.aparte||{retiros:0,devol:0,devolCosto:0};
+  var _devNeta = (_ap.devol||0)-(_ap.devolCosto||0);
+  var neta = gan-gastos-(_ap.retiros||0)-_devNeta;
   var margenNeto = fact>0 ? neta/fact*100 : 0;
 
   // ── lo que se vendió por debajo del costo ──
@@ -1465,10 +1475,12 @@ function _repMgRender(){
   h+=_repKPI("💵 Facturado", fmt(fact), {sub:_repMiles(unid)+" unidades · "+f.length+" ventas"});
   h+=_repKPI("📦 Costo de la mercadería", fmt(costo), {color:"var(--tx3)"});
   h+=_repKPI("💎 Ganancia bruta", fmt(gan), {color:gan>=0?"var(--green)":"var(--red)", sub:"margen "+margen.toFixed(1)+"%"});
-  h+=_repKPI("🧾 Gastos aprobados", fmt(gastos), {color:gastos>0?"var(--yel)":"var(--tx3)", sub:(st.gastosRango||[]).length+" gastos en el período"});
+  h+=_repKPI("🧾 Gastos operativos", fmt(gastos), {color:gastos>0?"var(--yel)":"var(--tx3)", sub:_nGasOp+" gastos en el período"});
+  if((_ap.retiros||0)>0) h+=_repKPI("👥 Capital / sueldos del equipo", fmt(_ap.retiros), {color:"var(--yel)", sub:"va aparte de los gastos operativos"});
+  if((_ap.devol||0)>0) h+=_repKPI("↩️ Devoluciones", fmt(_ap.devol), {color:"var(--yel)", sub:(_ap.devolCosto>0?"vuelve mercadería por "+fmt(_ap.devolCosto)+" de costo":"plata devuelta a clientes")});
   h+=_repKPI("🏆 GANANCIA NETA", fmt(neta), {color:neta>=0?"var(--green)":"var(--red)", sub:"margen neto "+margenNeto.toFixed(1)+"%"});
   h+="</div>";
-  h+="<div style='font-size:.68rem;color:var(--tx3);margin:-.5rem 0 1rem;line-height:1.5'>La <b>neta</b> es la bruta menos los gastos de vendedores aprobados del período. No descuenta sueldos, alquiler ni impuestos: eso no está cargado en el sistema, así que sería inventarlo.</div>";
+  h+="<div style='font-size:.68rem;color:var(--tx3);margin:-.5rem 0 1rem;line-height:1.5'>La <b>neta</b> es la bruta menos los gastos operativos aprobados, el capital / sueldos del equipo y las devoluciones del período (misma cuenta que Panorama y Rentabilidad). No descuenta alquiler ni impuestos: eso no está cargado en el sistema.</div>";
 
   if(factSinCosto>0){
     h+=_repAlerta("yel","📋","Hay "+fmt(factSinCosto)+" facturados sin costo cargado",
@@ -1542,7 +1554,8 @@ function _repMgRender(){
 
   // ── cruces ──
   h+=_repMgTabla("🏷 Por marca","Qué marcas dejan plata de verdad, no solo las que más facturan.", _repMgAgrupar(f,function(x){return x.marca;}));
-  var gVend={}; (st.gastosRango||[]).forEach(function(g){ var k=String(g.vend); gVend[k]=(gVend[k]||0)+g.monto; });
+  // por vendedor: solo sus gastos operativos (el capital del equipo no es un gasto de quien lo cargó); sin vendedor → '—'
+  var gVend={}; (st.gastosRango||[]).forEach(function(g){ if(g.k && g.k!=='op') return; var k=String(g.vend||'—'); gVend[k]=(gVend[k]||0)+g.monto; });
   h+=_repMgTablaVend(_repMgAgrupar(f,function(x){return x.vend;}), gVend);
   h+=_repMgTabla("🧾 Por tipo de venta","Dónde está el margen: mayorista, mediano, minorista, decan o combo.", _repMgAgrupar(f,function(x){return x.seg;}), function(k){ return _labelSegmento(k); });
   h+=_repMgTabla("💎 Por producto (top 30)","Los 30 que más ganancia dejaron.", _repMgAgrupar(f,function(x){return x.nombre;}).sort(function(a,b){return b.gan-a.gan;}).slice(0,30), function(k){ return _nomMl(k); });
@@ -1635,7 +1648,7 @@ function _repMgExport(){
     var wsG=XLSX.utils.aoa_to_sheet(rowsG);
     wsG['!cols']=[{wch:12},{wch:14},{wch:20},{wch:38},{wch:13}];
     XLSX.utils.book_append_sheet(wb,wsG,'Gastos');
-    XLSX.writeFile(wb,'margenes_'+new Date().toISOString().slice(0,10)+'.xlsx');
+    XLSX.writeFile(wb,'margenes_'+_hoyAR()+'.xlsx');
     toast('Excel descargado 📐','tok');
   };
   if(typeof XLSX==='undefined'){
@@ -1902,7 +1915,7 @@ function _repMuertosExport(){
     ws['!cols']=[{wch:42},{wch:18},{wch:15},{wch:6},{wch:8},{wch:10},{wch:16},{wch:16},{wch:14},{wch:18},{wch:18},{wch:15}];
     var wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,'Productos muertos');
-    XLSX.writeFile(wb,'productos_muertos_'+new Date().toISOString().slice(0,10)+'.xlsx');
+    XLSX.writeFile(wb,'productos_muertos_'+_hoyAR()+'.xlsx');
     toast('Excel descargado 💀','tok');
   };
   if(typeof XLSX==='undefined'){
