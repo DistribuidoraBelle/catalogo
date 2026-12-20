@@ -323,3 +323,9 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
   Voz nueva ≈ 44 créditos (voz grave y bonachona, NO la de Dante) + sincronización de labios (`sync-lipsync-v3`) ≈ 2.400–4.700.
   Ger eligió esperar a la renovación de créditos para hacerlo con la boca sincronizada (sin sincronizar queda trucho).
   **El archivo del video no queda guardado: pedírselo de nuevo a Ger si no está en la sesión.**
+  **HECHO el 2026-12-20:** voz "Abuelo Ramon" (`sRJO39TFBL0JSuZYwaTn`, argentino, cálida y ronca), `eleven_v4`, texto con
+  `[cheerful, warm, jolly]` y `[laughs heartily]`; boca con `sync-lipsync-v3` (`cut_off`: el video queda del largo de la voz, 7,8 s).
+  Costó 6.254 créditos la sincronización + 219 las 3 tomas de voz (la estimación NO se cobró a la mitad esta vez). Flujo
+  `OBHZLvCHITqoy2p0PBwn`. Para pasarle un video local a ElevenLabs: subirlo a Higgsfield (`media_upload`, host
+  `upload.higgsfield.ai` habilitado) y usar la dirección de cloudfront con `creative_attach_reference_file`.
+- **Rayhaan en plastilina: Ger la cortó el 2026-12-20 ("no funcionó, no pegó"). No hacer la fila 3.**
