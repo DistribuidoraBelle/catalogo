@@ -328,4 +328,9 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
   Costó 6.254 créditos la sincronización + 219 las 3 tomas de voz (la estimación NO se cobró a la mitad esta vez). Flujo
   `OBHZLvCHITqoy2p0PBwn`. Para pasarle un video local a ElevenLabs: subirlo a Higgsfield (`media_upload`, host
   `upload.higgsfield.ai` habilitado) y usar la dirección de cloudfront con `creative_attach_reference_file`.
+  **v2 (mismo día, Ger: "más de hombre grande, más de Papá Noel" + música suave):** para no pagar otra sincronización se le
+  cambió el TIMBRE a la misma voz con `eleven_voice_changer_v2` (mismo ritmo → la boca sigue coincidiendo) usando "Jerry B. -
+  Santa Claus" (`MDLAMJ0jxkpYkjXbmG4t`) y se bajó 2 semitonos con `rubberband` (pitch 0.9, formantes corridos): de 214 a 154 Hz.
+  Música: `eleven_music_v2_5`, 10 s instrumental (celesta, cascabeles, cajita musical), 13 dB abajo y se corre cuando habla.
+  **Truco para cambiar solo la voz de un video ya sincronizado: voice changer sobre la misma toma, no TTS nuevo.**
 - **Rayhaan en plastilina: Ger la cortó el 2026-12-20 ("no funcionó, no pegó"). No hacer la fila 3.**
