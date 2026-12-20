@@ -15,6 +15,7 @@ Usan Playwright (ya instalado) y el analizador de TypeScript que viene con Node 
 | `viaje-vend.js <carpeta del sitio>` | Lo mismo para el control del **panel del vendedor** (`ventas.html`); con `FALLA=1` además reintenta y tiene que quedar todo bien. |
 | `cobros-vend.js <carpeta del sitio>` | **Cobros del panel del vendedor** con base de mentira (no toca nada real). Muestra el lote que el panel le mandaría al servidor en cada caso: cuenta corriente con plata a cuenta (A, B), corte de señal y reintento con el mismo identificador (C, D), pedido de Marcela (E), buscador de clientes (F), "Cobrar seleccionados" de Gestionar (G: regalo de $0, renglón barato, plan de cuotas), editar una orden unificada (H), entrega + cobro en ruta (I) y pago repartido entre pedidos cuando el pedido cambió (J). Tiene que terminar con `errores de página 0`. |
 | `varios-vend.js <carpeta del sitio>` | Panel del vendedor: campanita de la PC (numerito, lista y que al abrir queden TODAS leídas), transferir el carrito con cliente y regalo, y Rutas cuando la lista de borradores no se puede leer (no tiene que escribir nada). |
+| `marcela.js <carpeta del sitio>` | **Panel de Marcela**: transferir el carrito a David en una sola llamada (con y sin reserva, corte de señal y reintento con el mismo identificador y número, rechazo por stock, doble toque). No tiene que aparecer ningún `ajustar_stock` ni alta de pedido suelta. |
 
 Receta para comparar contra lo publicado:
 

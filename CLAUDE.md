@@ -1388,6 +1388,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   - Un vendedor no desbloquea a un cliente incobrable (`_cliEsIncobrableV`).
   - Devoluciones: lo ya `aplicado` no se reabre ni se cancela.
   - El inicio del período sale de `historial_periodos.fecha_cierre` (no del saldo arrastrado de David).
+  - **Panel de Marcela (`marcela.html`):** solo entra el rol `deposito` y ve Catálogo, Comisiones, Depósito y Pedidos en viaje
+    (el resto del archivo —cancelar / editar pedidos, control de pedidos, dinero, gastos, reclamos— no tiene entrada). **Transferir
+    el carrito a David** (`marcTransferirCarrito`) va en UNA llamada a `pedido_crear_atomico` (antes apartaba producto por
+    producto y después creaba el pedido): ajustes con `exacto:true` (si el disponible no alcanza no guarda nada; antes se podía
+    apartar más de lo que había), las cajas apartan sus unidades, identificador que se reusa si se cortó la señal
+    (`window._marcAltaPend`) y traba de doble toque. Probado contra la función real en un `DO … raise exception`. Banco:
+    `docs/herramientas/panel-pruebas/marcela.js`. En ese archivo `api()` RECHAZA en un GET fallido (no devuelve null).
   **Sin arreglar, a propósito o por menor:** el selector de plan de cuotas al reservar un pedido de cuenta corriente NUNCA se
   abrió (corre cuando el cliente del carrito ya se limpió): quedó apagado hasta que Ger decida (con un solo plan genera las
   cuotas con recargo sin preguntar) · Rutas: un pedido que está en dos borradores se marca en el primero que lo contenga,
@@ -1397,7 +1404,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   sale de `ventas.origen` (casi siempre `catalogo`) · condonar mora son dos escrituras · agenda: horas en hora de Londres y
   el numerito cuenta cosas que no se pueden bajar · código sin entrada (cierre de caja viejo `_ccj*` salvo `_ccjCargar`,
   `_ccAplicarPagoACuotasPedido`, `_ecAplicarPagoACuentaFIFO`, `_ccVerificarYConsolidarPedidoCC`, calculadora / cotizaciones /
-  encargos, `_vcConfirmarPedido`; en `marcela.html`: `addProdToEditPed` / `filtrarBepProds`).
+  encargos, `_vcConfirmarPedido`; en `marcela.html`: `addProdToEditPed` / `filtrarBepProds` y todo lo de las pestañas ocultas) ·
+  **Comisiones de Marcela (su pantalla):** `_calcCom` no usa la regla real (`_mcCalc` de `ventas.html`): ignora la comisión
+  especial / simple, cuenta regalería y bonificados como perfumes y "Aprobadas" suma toda la historia; lo que se le PAGA sale de
+  `gastos_vendedor` y está bien, lo que ella VE puede no coincidir. Falta portar la regla o leer de `gastos_vendedor` · la
+  campanita de Marcela no carga nada (hoy nadie le manda avisos) · el tope de cantidad de su carrito es disponible + apartado
+  (el servidor ya frena al transferir con reserva).
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**

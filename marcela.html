@@ -731,7 +731,7 @@ function patchStockFresco(prodId, delta, motivo){
     console.error('[stock] ajustar_stock falló', pid, delta, detalle);
     return Promise.reject(err);
   }
-  return apiPost('rpc/ajustar_stock',{ p_pid:pid, p_stock:delta.stock_actual||0, p_reserva:delta.reserva||0, p_vd:delta.vendido_david||0, p_vf:delta.vendido_facu||0, p_en_viaje:delta.en_viaje||0 })
+  return apiPost('rpc/ajustar_stock',{ p_pid:pid, p_stock:delta.stock_actual||0, p_reserva:delta.reserva||0, p_vd:delta.vendido_david||0, p_vf:delta.vendido_facu||0, p_en_viaje:delta.en_viaje||0, p_motivo:(motivo?String(motivo).slice(0,200):null) })
     .then(function(res){
       if(res && res.ok){ sincronizar(res); return res; }
       return fallo((res && res.error) || 'respuesta inválida');
@@ -1420,7 +1420,7 @@ if(r.decan>0&&p.precio_decan!==-1){
       (inCartDecan?"<span class='in-cart'>"+inCartDecan.qty+"</span>":"")+
       "</div>";
   }
-  return"<div class='pc"+(nostock?" nostock":"")+" style='position:relative' id='pc-"+id+"'>"+
+  return"<div class='pc"+(nostock?" nostock":"")+"' style='position:relative' id='pc-"+id+"'>"+
     (function(){var _e=p.etiqueta||"";if(!_e&&p.created_at){var _d=Math.floor((Date.now()-new Date(p.created_at).getTime())/864e5);if(_d<=7)_e="NOVEDAD";}if(!_e)return"";var _ec={"NOVEDAD":"#c4965a","OFERTA":"#4caf82","ULTIMAS UNIDADES":"#e05c5c","LANZAMIENTO":"#5b8dee","EXCLUSIVO":"#9b59b6"};return"<div style='position:absolute;top:0;left:10px;z-index:5;background:"+(_ec[_e]||"#5b8dee")+";color:#fff;font-size:.48rem;font-weight:700;padding:.13rem .4rem;border-radius:0 0 5px 5px;text-transform:uppercase'>"+_e+"</div>";})()+
     "<div class='pc-top'>"+
     "<div class='pc-info'>"+
@@ -2810,7 +2810,7 @@ function _depCargarAlertas(prodsDep){
   if(desde<hace30)desde=hace30;
   var ids=con.map(function(p){return p.id;}).join(",");
   return Promise.all([
-    apiGet("ventas","select=id,producto_id,producto_nombre,cantidad,created_at,vendedor_id,nro_orden,segmento&estado=eq.confirmada&segmento=neq.decan&producto_id=in.("+ids+")&created_at=gte."+encodeURIComponent(desde.toISOString())+"&order=created_at.desc&limit=500"),
+    apiGet("ventas","select=id,producto_id,producto_nombre,cantidad,created_at,vendedor_id,nro_orden,segmento&estado=in.(confirmada,archivada_periodo)&segmento=neq.decan&producto_id=in.("+ids+")&created_at=gte."+encodeURIComponent(desde.toISOString())+"&order=created_at.desc&limit=500"),
     apiGet("deposito_ventas_revision","select=venta_id&created_at=gte."+encodeURIComponent(desde.toISOString())+"&limit=5000")
   ]).then(function(r){
     var ventas=Array.isArray(r[0])?r[0]:[];
@@ -2993,6 +2993,7 @@ function _depGuardar(id, cur, motivo){
   var nv=_depGuardando[id];
   var el=document.getElementById("dm-"+id);
   var dp=(window._depProds||[]).find(function(x){return x.id===id;});
+  window._depUltEscr=Date.now();
   apiPatch("productos",{deposito_m:nv},"id=eq."+id).then(function(res){
     var row=Array.isArray(res)?res[0]:null;
     if(!row||parseInt(row.deposito_m)!==nv)throw new Error("La base no confirmó el cambio");
@@ -4234,7 +4235,8 @@ function marcTransferirCarrito(){
   var totalDecansUn=decans.reduce(function(s,i){return s+i.qty;},0);
   var segTotal=totalUn>=10?"pm":totalUn>=3?"pe":"pi";
   var comUnBase=segTotal==="pi"?_comisiones.minorista:_comisiones.perfume;
-  var comUn=totalDecansUn>0?(comUnBase+_comisiones.decan):comUnBase;
+  // 2026-12-20 (auditoría): el estimado sumaba el decant dos veces (3 perfumes + 1 decant daba $8.000 en vez de $6.500)
+  var comUn=comUnBase;
   var totalCom=(totalUn*comUn)+(totalDecansUn*_comisiones.decan);
   var totalVenta=allItems.reduce(function(s,i){return s+(i.isRegalo?_rgVTotItem(i):(i.price*i.qty));},0);
   var resumen=allItems.map(function(it){return it.qty+"x "+(it.isRegalo?"🎁 "+it.nombre:_prodMl(it.nombre, _mlDe(it.producto_id||it.id||it.prodId)));}).join(", ");
@@ -4272,32 +4274,38 @@ function marcTransferirCarrito(){
     return _it;
   });
 
-  // If con reserva: discount stock now
-  var stockProms=[];
+  // 2026-12-20 (auditoría): el pedido y la mercadería apartada van en UNA llamada (pedido_crear_atomico), todo o nada, como
+  // en el panel de ventas. Antes se apartaba producto por producto y DESPUÉS se creaba el pedido: si algo fallaba en el
+  // medio quedaba mercadería apartada sin pedido, y al reintentar se apartaba otra vez. Además:
+  //  · "exacto": si el disponible no alcanza NO se guarda nada (antes se podía apartar más de lo que había: el stock quedaba
+  //    en 0 y lo apartado de más, y al cancelar "volvían" unidades que nunca existieron);
+  //  · las cajas (cosmética) apartan sus unidades (antes no apartaban nada y el pedido decía "con reserva");
+  //  · mismo carrito reintentado (se cortó la señal) → mismo identificador y mismo número: no se duplica.
+  if(allItems.some(function(it){ return it.isCombo; })){ toast("Los combos no se transfieren desde acá: pedile a David que lo cargue.","twarn",6000); return; }
+  itemsData.forEach(function(d,k){ var it=allItems[k]; if(it && it.isCosm && !it.isRegalo){ d.producto_id=it.prodId||null; d.isCosm=true; d.cajaCant=it.cajaCant||1; } });
+  var ajustes=[], movs=[];
   if(conReserva){
-    perfs.forEach(function(item){
-      var p=prods.find(function(x){return x.id===item.id;});
-      if(p){
-        var ns=Math.max(0,(p.stock_actual||0)-item.qty);
-        var nr=(p.reserva||0)+item.qty;
-        stockProms.push(patchStockFresco(item.id,{stock_actual:-item.qty,reserva:+item.qty},'Transferir carrito'));
-      }
+    var _porProd={}, _nomProd={};
+    allItems.forEach(function(it){
+      if(it.isDecan) return;
+      var pid=Number(it.isRegalo||it.isCosm?it.prodId:it.id); if(!pid) return;
+      _porProd[pid]=(_porProd[pid]||0)+(it.qty||0)*(it.isCosm&&!it.isRegalo?(it.cajaCant||1):1);
+      _nomProd[pid]=it.nombre||('Producto #'+pid);
     });
-    // 2026-10-09: regalería reserva en UNIDADES (qty), mismo circuito que los perfumes
-    regalos.forEach(function(item){
-      var pid=Number(item.prodId); if(!pid) return;
-      stockProms.push(patchStockFresco(pid,{stock_actual:-item.qty,reserva:+item.qty},'Transferir carrito'));
+    Object.keys(_porProd).forEach(function(k){
+      var q=_porProd[k]; if(!(q>0)) return;
+      ajustes.push({ pid:Number(k), stock_actual:-q, reserva:+q, motivo:'Reserva transfer '+nroOrden+' (Marcela)', exacto:true, nombre:_nomProd[k] });
+      movs.push({ producto_id:Number(k), producto_nombre:_nomProd[k], tipo:'reserva', cantidad:q, motivo:'Reserva transfer '+nroOrden, usuario:VENDEDOR_NOMBRE, periodo:periodo });
     });
   }
+  var _firma=JSON.stringify([conReserva, itemsData]);
+  var _pd=window._marcAltaPend;
+  if(_pd && _pd.firma===_firma && (Date.now()-_pd.t)<20*60000){ nroOrden=_pd.nro; ajustes.forEach(function(a){ a.motivo='Reserva transfer '+nroOrden+' (Marcela)'; }); movs.forEach(function(m){ m.motivo='Reserva transfer '+nroOrden; }); }
+  else _pd=window._marcAltaPend={ firma:_firma, nro:nroOrden, t:Date.now(), token:'mar-3-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10) };
+  if(window._marcTransfiriendo) return; window._marcTransfiriendo=true;
 
-  Promise.all(stockProms).then(function(){
-    // ═══════════════════════════════════════════════════════════════
-    // UNIFICACIÓN: ahora escribimos en pedidos_catalogo (sistema único)
-    // en lugar de ventas_transferidas. La trazabilidad va por
-    // transferida_por_id (Marcela=3) y vendedor_id queda null para que
-    // David (o quien sea) lo "tome".
-    // ═══════════════════════════════════════════════════════════════
-    return apiPost("pedidos_catalogo",{
+  apiPost("rpc/pedido_crear_atomico",{ p_token:_pd.token,
+    p_pedido:{
       nro_orden: nroOrden,
       items: itemsData,
       total: totalVenta,
@@ -4305,25 +4313,24 @@ function marcTransferirCarrito(){
       transferida_por_id: 3,                     // Marcela
       transferida_at: new Date().toISOString(),
       con_reserva: conReserva,
-      reserva_ejecutada: conReserva,             // si reservó, ya se ejecutó (descontamos arriba)
+      reserva_ejecutada: conReserva,
       estado: 'pendiente',
       confirmado_cobro: null,
       origen: 'transferencia',
       periodo: periodo,
       notas_transferencia: "De "+VENDEDOR_NOMBRE+" (deposito)"+(conReserva?" [CON RESERVA]":"")
-    });
-  }).then(function(rows){
-    // Log de auditoría
-    var pedNew = Array.isArray(rows) && rows[0];
-    if(pedNew && pedNew.id){
-      apiPost("pedidos_estados_log",{
-        pedido_id: pedNew.id,
-        pedido_tabla: "pedidos_catalogo",
-        estado: "transferido",
-        nota: "Transferido de "+VENDEDOR_NOMBRE+" (deposito) — pendiente de tomar",
-        usuario: VENDEDOR_NOMBRE
-      }).catch(function(e){console.error("[belle] log silencioso:",e);});
-    }
+    },
+    p_ajustes: ajustes, p_movs: movs,
+    p_log:{ estado:"transferido", nota:"Transferido de "+VENDEDOR_NOMBRE+" (deposito) — pendiente de tomar", usuario:VENDEDOR_NOMBRE }
+  }).then(function(res){
+    if(!res || res.ok!==true) throw new Error((res&&(res.error||res.message))||'el servidor no confirmó el pedido');
+    window._marcTransfiriendo=false; window._marcAltaPend=null;
+    try{
+      (res.stocks||[]).forEach(function(st){
+        var pm=(prods||[]).find(function(x){ return x.id===st.pid; });
+        if(pm) ['stock_actual','reserva','vendido_david','vendido_facu','en_viaje'].forEach(function(k){ if(st[k]!==undefined) pm[k]=st[k]; });
+      });
+    }catch(_e){}
     // La comisión real se anota cuando David cobra el pedido (en gastos_vendedor),
     // igual que antes — solo cambió la fuente del pedido (ahora pedidos_catalogo).
     cart={};cstate={};decanState={};
@@ -4335,8 +4342,13 @@ function marcTransferirCarrito(){
       if(pg && pg.innerHTML) loadDepositoMarcela();
     }
   }).catch(function(e){
+    window._marcTransfiriendo=false;
     console.error("Transfer error:",e);
-    toast("Error al transferir: "+(e.message||"ver consola"),"terr");
+    var _m=String((e&&e.message)||e||'');
+    // sin respuesta (señal): el identificador se conserva y al tocar de nuevo NO se duplica; si lo rechazó el servidor, se descarta
+    var _red=(e&&e.name==='TypeError') || /failed to fetch|networkerror|load failed|network request failed/i.test(_m);
+    if(!_red) window._marcAltaPend=null;
+    toast(/Stock insuficiente/i.test(_m) ? ("No se transfirió: "+_m.replace(/\. No se guardó nada\.?/,'.')+" Bajá la cantidad y probá de nuevo.") : (_red ? "Sin conexión: no se sabe si llegó. Tocá Transferir de nuevo (no se duplica)." : ("No se transfirió: "+(_m||"ver consola"))),"terr",8000);
   });
   });
 }
@@ -5521,7 +5533,8 @@ window._SINC_CFG={
   excluir:['rpc/datos_version','rpc/fn_pedidos_de_cliente','notificaciones','notif_campanias','campanias_log','cobranza_comunicaciones','actividad_log'],
   paginas:{
     catalogo:function(){ apiGet("productos","select=id,stock_actual,reserva,en_viaje&activo=is.true&limit=2000").then(function(d){ if(!Array.isArray(d)||!Array.isArray(prods)) return; var m={}; d.forEach(function(x){ m[x.id]=x; }); var cambio=false; prods.forEach(function(p){ var n=m[p.id]; if(!n) return; ['stock_actual','reserva','en_viaje'].forEach(function(k){ if(p[k]!==n[k]){ p[k]=n[k]; cambio=true; } }); }); if(cambio&&typeof renderCat==='function') renderCat(); }); },
-    'pedidos-web':'loadPedidosWeb', historial:'loadHistorial', dinero:'loadDineroData', comisiones:'loadDepositoMarcela', 'stock-deposito':'loadDeposito', gastos:'loadGastos',
+    'pedidos-web':'loadPedidosWeb', historial:'loadHistorial', dinero:'loadDineroData', comisiones:'loadDepositoMarcela', 'stock-deposito':function(){ if(Date.now()-(window._depUltEscr||0)<6000) return; loadDeposito(); },   // 2026-12-20: sus propios + / − no recargan la pantalla (borraba la búsqueda y se perdía un toque)
+    gastos:'loadGastos',
     rendicion:function(){ loadDineroData(); setTimeout(loadRendicion,150); }, reclamo:'loadReclamo', 'pedidos-prov':'loadPedidosProveedorDavid'
   }
 };
