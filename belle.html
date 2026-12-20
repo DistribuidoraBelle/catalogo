@@ -24980,12 +24980,31 @@ window._txComision = function(tx, ped, vendId, periodo){
   if((tx._comis||[]).some(function(c){ return c.ped && c.ped.nro_orden===ped.nro_orden; })) return;   // 2026-12-19: una sola vez por pedido
   (tx._comis = tx._comis || []).push({ ped:{ transferida_por_id:3, nro_orden:ped.nro_orden, items:ped.items }, vendId:vendId, periodo:periodo });
 };
+// 2026-12-20 (auditoría, igual que en el panel de ventas): "firma" de lo que se quiso hacer (qué pedidos, cuánta plata, cómo,
+// a qué cliente), que NO depende de cómo está el pedido en la base. Si un envío se queda sin respuesta, el reintento de lo
+// mismo viaja con el MISMO identificador: si el primero había entrado, el servidor contesta "ya estaba" y no lo aplica dos
+// veces (antes cada intento llevaba un identificador nuevo).
+window._txFirma = function(tx, token){
+  var peds={}, pg=tx.pago||{};
+  (tx.guardas||[]).forEach(function(g){ if(g&&g.pedido_id!=null) peds[g.pedido_id]=1; });
+  (tx.pedidos||[]).forEach(function(q){ if(q&&q.id!=null) peds[q.id]=1; });
+  if(tx.pedido_id!=null) peds[tx.pedido_id]=1;
+  return [ String(token||'').split('-').slice(0,2).join('-'), Object.keys(peds).sort().join('.'), Math.round((parseFloat(pg.monto)||0)*100), pg.forma_pago||'', pg.cliente_id||'',
+    tx.deshacer?(tx.deshacer.tipo+':'+tx.deshacer.pedido_id):'', (tx.guardas_fin||[]).map(function(g){ return g.cuota_id; }).sort().join('.'),
+    tx.anular?('a'+tx.anular.pedido_id):'', tx.borrar_pago?('b'+tx.borrar_pago.pago_id):'', (tx.encargos||[]).length, (tx.financiaciones||[]).length ].join('|');
+};
+window._txPend = null;
 window._txEnviar = function(tx, token){
   if(_txVacio(tx)) return Promise.resolve({ok:true, vacio:true});
   var comis = tx._comis || []; delete tx._comis;          // no viaja al servidor
+  token = token || _txToken();
+  var _fi = _txFirma(tx, token), _pd = window._txPend, _reuso = false;
+  if(_pd && _pd.firma===_fi && (Date.now()-_pd.t)<15*60000){ token=_pd.token; _reuso=true; }
   window._cobroLoteUltimo = { token:token, lote:tx };   // para diagnóstico
-  return apiPost('rpc/cobro_atomico',{ p_token:token||_txToken(), p_lote:tx }).then(function(res){
+  return apiPost('rpc/cobro_atomico',{ p_token:token, p_lote:tx }).then(function(res){
     if(!res || res.ok!==true) throw new Error((res&&(res.error||res.message))||'el servidor no confirmó el cobro');
+    window._txPend=null;
+    if(res.repetida && _reuso){ try{ toast("✔ Eso ya había entrado en el intento anterior: no se duplicó","tok"); }catch(_e){} }
     comis.forEach(function(c){ try{ if(typeof _admCrearComisionMarcelaSiAplica==='function') _admCrearComisionMarcelaSiAplica(c.ped, c.vendId, c.periodo); }catch(e){ console.error('[comision marcela]', e); } });
     try{
       (res.stocks||[]).forEach(function(s){
@@ -24996,6 +25015,8 @@ window._txEnviar = function(tx, token){
     return res;
   }, function(e){
     // el servidor no aceptó el cobro (o no hubo conexión): queda anotado para el control de cada noche
+    if(!(e&&e.status) && /^Sin conexi[oó]n/i.test(String((e&&e.message)||''))){ window._txPend={ firma:_fi, token:token, t:Date.now() }; try{ e._sinRespuesta=true; }catch(_e){} }
+    else window._txPend=null;
     try{
       if(typeof _logAct==='function') _logAct('cobro_lote', { pedido_id:tx.pedido_id||((tx.guardas[0]||{}).pedido_id)||null, nro_orden:((tx.ventas[0]||{}).nro_orden)||((tx.anular||{}).nro_orden)||((tx.deshacer||{}).nro_orden)||null,
         monto:tx.pago?(parseFloat(tx.pago.monto)||0):tx.ventas.reduce(function(s,v){ return s+(parseFloat(v.total)||0); },0), token:token||null,
