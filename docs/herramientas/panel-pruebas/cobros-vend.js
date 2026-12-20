@@ -71,5 +71,17 @@ const lotes=[], busq=[]; let modo='ok';
  T.pedidos_catalogo.push(ped(21,{nro_orden:'UNI-21',total:300000,notas:'Cliente: X | Entrega: 2026-12-24',cliente_id:null,items:JSON.stringify([{producto_id:1,nombre:'A',qty:2,precio:100000,total:200000,segmento:'pi'},{producto_id:1,nombre:'A',qty:1,precio:100000,total:100000,segmento:'pi',de_orden:'ORD-9'},{producto_id:2,nombre:'B',qty:1,precio:0,total:0,segmento:'bonificado',isBonificado:true},{producto_id:2,nombre:'B',qty:3,precio:1,total:3,segmento:'pi'}])}));
  await p.evaluate(()=>{ try{ editarPedido(21); }catch(e){} }); await p.waitForTimeout(1500);
  L('H) editar UNI: carrito', await p.evaluate(()=>Object.keys(cart).map(function(k){ return k+'×'+cart[k].qty+(cart[k].isBonificado?'(regalo)':''); }).join('  ')));
+ // I) Entrega + cobro en ruta (_ecEjecutar)
+ let finAct=false; await ctx.route('**/rest/v1/financiaciones*',r=>{ const u=new URL(r.request().url()); if(/pedido_id=eq\./.test(u.search)) return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify(finAct?[{id:9,estado:'activa'}]:[])}); return r.fallback(); });
+ const ruta=async (rec,modo)=>{ const n0=lotes.length; await p.evaluate(([rec,modo])=>{ window.__t=[]; window.toast=function(m){ window.__t.push(String(m).slice(0,170)); }; window._ecPedidoActual=rec; window._ecFormaSel='efectivo'; window._ecModoCobro=modo; window._ecMontoACuenta=50000; try{ _ecEjecutar(); }catch(e){ window.__t.push('EXC '+e.message); } }, [rec,modo]);
+   await p.waitForTimeout(1800); const l=lotes.length>n0?lotes[lotes.length-1].lote:null;
+   return l?('pago='+(l.pago?l.pago.monto:'-')+' aplic='+JSON.stringify(l.aplicaciones.map(a=>a.monto_aplicado))+' ventas='+l.ventas.length+' estado='+l.pedidos.map(q=>q.patch.estado||'-').join('/')+' comis='+((lotes[lotes.length-1].lote._comis)||'').length):('SIN LOTE · '+(await p.evaluate(()=>(window.__t||[]).slice(-1)[0]||''))); };
+ const R2b=[{producto_id:1,nombre:'A',qty:1,precio:100000,total:100000,segmento:'pi'},{producto_id:2,nombre:'B',qty:1,precio:50000,total:50000,segmento:'pi'}];
+ const pr=(id,extra)=>{ const o=ped(id,Object.assign({total:150000,items:JSON.stringify(R2b)},extra||{})); T.pedidos_catalogo.push(o); return o; };
+ L('I1) común, sin nada a cuenta', await ruta(pr(31),'pedido'));
+ L('I2) común, con 40.000 a cuenta', await ruta(pr(32,{cobrado_parcial:40000,cobrado_total:40000,estado:'cobrado_parcial'}),'pedido'));
+ L('I3) común ya COBRADO (cobrado guardado 0)', (await ruta(pr(33,{estado:'cobrado',confirmado_cobro:true}),'pedido')).slice(0,150));
+ finAct=true; L('I4) con plan de cuotas activo', (await ruta(pr(34),'pedido')).slice(0,190)); finAct=false;
+ L('I5) cuenta corriente sin cuotas, "a cuenta"', (await ruta(pr(35,{es_cc:true}),'a_cuenta')).slice(0,220));
  L('errores de página', errs.length+' '+JSON.stringify([...new Set(errs)].slice(0,4)));
  await b.close(); })();

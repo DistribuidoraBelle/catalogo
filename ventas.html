@@ -20735,12 +20735,13 @@ function _rtAsignarClienteAPedido(pedId){
 // Si el cliente tiene una sola dirección, asignarla directamente
 function _rtConfirmarAsignacion(pedId, cliente, direccion, nombreCli){
   bellConfirm("Asignar pedido a "+nombreCli.trim()+" (#"+cliente.id+")?\nDirección: "+direccion.direccion_completa, function(){
+  // 2026-12-20 (auditoría): asignar el cliente no pisa el estado del envío (un pedido en reparto volvía a "en preparación")
   var patch={
     cliente_id: cliente.id,
-    direccion_entrega_id: direccion.id,
-    estado_envio: "en_preparacion"
+    direccion_entrega_id: direccion.id
   };
   apiPatch("pedidos_catalogo", patch, "id=eq."+pedId).then(function(){
+    apiPatch("pedidos_catalogo",{estado_envio:"en_preparacion"},"id=eq."+pedId+"&estado_envio=is.null").catch(function(){});
     _logEstadoPedidoV(pedId,"cliente_asignado","Cliente "+nombreCli.trim()+" (#"+cliente.id+") + dirección asignados desde Rutas por "+VENDEDOR_NOMBRE);
     apiPatch("clientes",{ultimo_pedido_at:new Date().toISOString()},"id=eq."+cliente.id).catch(function(e){console.error("[belle] silencioso:",e);});
     toast("Cliente y dirección asignados","tok");
@@ -21718,9 +21719,13 @@ function _rbEntregarYCobrarModal(pedId){
     var cobradoYa = Math.max(parseFloat(rec.cobrado_parcial)||0, parseFloat(rec.cobrado_total)||0);
     var saldo = Math.max(0, total - cobradoYa);
     var nroOrden = rec.nro_orden || ('#'+pedId);
-    if(saldo <= 0.01 && !rec.es_cc){
+    // 2026-12-20 (auditoría): un pedido ya COBRADO solo se entrega, aunque su "cobrado" guardado quede por debajo del total
+    // (pasa en pedidos viejos): antes el cartel decía "A cobrar ahora $total" y el vendedor podía cobrarle dos veces al cliente.
+    var _yaCobrado = (rec.estado === 'cobrado' || rec.confirmado_cobro === true);
+    if(_yaCobrado) saldo = 0;
+    if(saldo <= 0.01 && (!rec.es_cc || _yaCobrado)){
       // Ya está saldado — preguntar si solo quiere marcar entregado
-      bellConfirm('Este pedido ya está saldado completamente ('+fmt(cobradoYa)+'/'+fmt(total)+'). ¿Marcar solo como entregado?', function(){
+      bellConfirm('Este pedido ya está '+(_yaCobrado?'cobrado':'saldado completamente ('+fmt(cobradoYa)+'/'+fmt(total)+')')+'. ¿Marcar solo como entregado?', function(){
         _rbEntregarEjecutar(pedId);
       });
       return;
@@ -22080,6 +22085,9 @@ function _ecEjecutar(){
   var total = parseFloat(rec.total||0);
   var cobradoYa = Math.max(parseFloat(rec.cobrado_parcial)||0, parseFloat(rec.cobrado_total)||0);
   var saldo = Math.max(0, total - cobradoYa);
+  // 2026-12-20 (auditoría): un pedido que YA está cobrado solo se entrega (hay pedidos cobrados con el "cobrado" guardado por
+  // debajo del total: el cartel ofrecía cobrarlos de nuevo)
+  if(rec.estado === 'cobrado' || rec.confirmado_cobro === true) saldo = 0;
   var pedId = rec.id;
   var nroOrden = rec.nro_orden || ('#'+pedId);
   var esCC = !!rec.es_cc;
@@ -22105,6 +22113,7 @@ function _ecEjecutar(){
     if(esSaldado){
       patchPed.estado = 'cobrado';
       patchPed.cobrado_at = new Date().toISOString();
+      if(typeof periodoActual!=='undefined' && periodoActual) patchPed.periodo = periodoActual;   // 2026-12-20: como el cobro desde Gestionar
       // FIX 2026-05-18: si NO es CC y se saldó, marcar confirmado_cobro=true
       // (este flag lo usan otros lugares para saber que el cobro está completo)
       if(!esCC){
@@ -22158,8 +22167,29 @@ function _ecEjecutar(){
   var vendSal = rec.vendedor_id || VENDEDOR_ID;
   var optsSal = { vendId:vendSal, forma:forma, origen:'catalogo', motivo:'Venta pedido '+nroOrden+' (entrega+cobro en ruta)' };
   var plan = Promise.resolve();
+  // 2026-12-20 (auditoría): un pedido con PLAN DE CUOTAS activo no se cobra acá (se generaban las ventas del pedido entero y
+  // el plan seguía vivo: plata contada dos veces). Solo se puede marcar entregado; la plata entra por el plan.
+  if(montoCobrar > 0) plan = plan.then(function(){
+    return apiGet("financiaciones","select=id,estado&pedido_id=eq."+pedId+"&estado=eq.activa&limit=1").then(function(ff){
+      if(!Array.isArray(ff)) throw new Error("no se pudo verificar si el pedido tiene plan de cuotas. Probá de nuevo.");
+      if(ff.length) throw new Error("este pedido tiene un plan de cuotas: marcalo solo como Entregado y cobrá desde el plan (💳).");
+    });
+  });
   // Ventas + stock por ítem (cliente común que paga el pedido completo)
   if(debeRegistrarVentas) plan = plan.then(function(){ return _pedSaldarPlan(tx, pedId, optsSal); });
+  // 2026-12-20 (auditoría): pedido COMÚN con plata "a cuenta" (pagos por monto, sin productos marcados): lo que se cobra ahora
+  // también es un pago (con su aplicación). Sin eso quedaban las ventas del pedido entero y la plata nueva sin anotar: la caja
+  // daba de menos (el mismo defecto de ORD-178452, que se había arreglado en Gestionar pero no en el cobro en ruta).
+  if(!esCC && modo === 'pedido' && montoCobrar > 0){
+    var _sumYaE=0; _txArr(rec.items_cobrados).forEach(function(ix){ var t=items[parseInt(ix,10)]; if(t) _sumYaE+=(parseFloat(t.total)||((parseFloat(t.precio)||0)*(parseInt(t.qty)||1))); });
+    if(cobradoYa - _sumYaE > 0.5){
+      tx.pago = { cliente_id:rec.cliente_id||null, monto:montoCobrar, forma_pago:forma, fecha:hoyARG(), vendedor_id:VENDEDOR_ID,
+        registrado_por:VENDEDOR_NOMBRE+' (ruta)', nota:'Cobro final pedido en ruta — '+nroOrden, saldo_a_favor:0 };
+      tx.aplicaciones.push({ pedido_id:pedId, monto_aplicado:montoCobrar, cubrio_pedido_completo:!!esSaldado });
+    }
+  }
+  // Si se salda y vino de Marcela → su comisión (antes solo se creaba en la rama de cuotas)
+  if(esSaldado && !esCC) _txComision(tx, rec);
   // Cuenta corriente: pago + cuotas
   if(esCC && rec.cliente_id && montoCobrar > 0){
     tx.pago = { cliente_id:rec.cliente_id, monto:montoCobrar, forma_pago:forma, fecha:hoyARG(), vendedor_id:VENDEDOR_ID,
@@ -22178,7 +22208,7 @@ function _ecEjecutar(){
           return _pedSaldarPlan(tx, pedId, { vendId:vendSal, forma:forma||'cuenta_corriente', origen:'catalogo', motivo:'Venta CC saldada '+(rec.nro_orden||('CC-'+pedId))+' (consolidación)' });
         }
         // pedido CC saldado en ruta → venta + stock de lo que falte
-        if(esSaldado) return _pedSaldarPlan(tx, pedId, optsSal);
+        if(esSaldado){ _txComision(tx, rec); return _pedSaldarPlan(tx, pedId, optsSal); }
       });
     } else {
       // a cuenta → reparto entre todas las cuotas del cliente, de la más vieja a la más nueva
@@ -22269,6 +22299,11 @@ function _ecFifoPlan(tx, clienteId, monto){
       if(!Array.isArray(todas)) return Promise.reject(new Error('No se pudieron leer las cuotas — no se aplicó el pago, probá de nuevo'));
       var cuotas = todas.filter(function(c){ return c.estado==='pendiente'||c.estado==='parcial'||c.estado==='vencida'; });
       if(!cuotas.length){
+        // 2026-12-20 (auditoría): sin cuotas generadas, el pago "a cuenta" se iba ENTERO a saldo a favor y no bajaba la
+        // deuda de ningún pedido (aunque el cartel decía "se aplica a las cuotas más viejas"). Si el cliente debe pedidos,
+        // no se guarda: se cobra el pedido o se registra el pago desde su cuenta corriente.
+        var _debe=peds.some(function(q){ return (parseFloat(q.total)||0) - Math.max(parseFloat(q.cobrado_total)||0, parseFloat(q.cobrado_parcial)||0) > 0.5; });
+        if(_debe) return Promise.reject(new Error('este cliente no tiene cuotas generadas: un pago "a cuenta" no bajaría la deuda de ningún pedido. Elegí cobrar ESTE pedido, o registrá el pago desde Mis clientes → Cuenta corriente.'));
         tx.saldos.push({ cliente_id:clienteId, delta:monto });
         return {cuotasPagadas:[], cuotasParciales:[], sobraACredito:monto};
       }
@@ -22836,7 +22871,7 @@ function _rbCompletarBorradorEjecutar(volverPendientes){
           estado_envio: null,
           reparto_at: null,
           reparto_orden: null
-        }, "id=eq."+e.id).catch(function(err){
+        }, "id=eq."+e.id+"&estado_envio=eq.en_reparto").catch(function(err){   // 2026-12-20: no "des-entregar" un pedido que ya se entregó por otra ruta
           console.error("[belle] limpieza cancelado al completar pedId="+e.id+":",err);
         })
       );
@@ -22847,7 +22882,7 @@ function _rbCompletarBorradorEjecutar(volverPendientes){
           estado_envio: null,
           reparto_at: null,
           reparto_orden: null
-        }, "id=eq."+e.id).catch(function(err){
+        }, "id=eq."+e.id+"&estado_envio=eq.en_reparto").catch(function(err){
           console.error("[belle] limpieza pendiente al completar pedId="+e.id+":",err);
         })
       );
@@ -22965,7 +23000,7 @@ function _rbEliminarBorrador(id){
         estado_envio: null,
         reparto_at: null,
         reparto_orden: null
-      }, "id=eq."+pid).then(function(){
+      }, "id=eq."+pid+"&estado_envio=eq.en_reparto").then(function(){
         // Log silencioso para tener registro de por qué cambió
         return apiPost("pedidos_estados_log", {
           pedido_id: pid,
@@ -23091,14 +23126,12 @@ function _rbEditarBorrador(id){
 // ── Modal "Agregar pedido a borrador" — abierto desde el botón 🚚 en pedidos ──
 function _rbAgregarPedidoModal(pedId){
   // Asegurar que tenemos los borradores cargados (puede ser primera vez si no entró a Rutas)
-  if(!_rt.borradores || !Array.isArray(_rt.borradores)){
-    apiGet("rutas_borradores","select=*&vendedor_id=eq."+VENDEDOR_ID+"&order=updated_at.desc&limit=20").then(function(rows){
-      _rt.borradores = Array.isArray(rows)?rows:[];
-      _rbAgregarPedidoModalShow(pedId);
-    }).catch(function(){_rt.borradores=[];_rbAgregarPedidoModalShow(pedId);});
-  } else {
+  // 2026-12-20 (auditoría): _rt.borradores nace como lista vacía, así que la carga nunca corría: sin haber abierto Rutas
+  // antes, el botón 🚚 solo ofrecía "Crear nuevo". Ahora se traen siempre frescos (sin los completados).
+  apiGet("rutas_borradores","select=*&vendedor_id=eq."+VENDEDOR_ID+"&estado=neq.completado&order=updated_at.desc&limit=200").then(function(rows){
+    if(Array.isArray(rows)) _rt.borradores = rows;
     _rbAgregarPedidoModalShow(pedId);
-  }
+  }).catch(function(){ _rbAgregarPedidoModalShow(pedId); });
 }
 
 function _rbAgregarPedidoModalShow(pedId){
