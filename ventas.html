@@ -24302,7 +24302,14 @@ function vcAbrirRegistrarPagoFIFO(clienteId, clienteNombre){
     apiGet("pedidos_catalogo","select=id,nro_orden,total,cobrado_total,estado,created_at,vendedor_id,transferida_por_id,items,cc_fecha_vencimiento,cc_ciclo,cc_recargo_mora,cc_nro_cuotas_real&cliente_id=eq."+clienteId+"&estado=neq.cancelado&estado=neq.cobrado&order=created_at.asc")
   ]).then(function(res){
     var c = (res[0]&&res[0][0]) || null;
-    var pedidos = Array.isArray(res[1]) ? res[1] : [];
+    // 2026-12-20 (auditoría): si los pedidos no se pudieron leer NO se abre: antes mostraba "cliente al día" y el pago
+    // entero se iba a saldo a favor, con los pedidos sin tocar.
+    if(!Array.isArray(res[1])){ toast("No se pudieron leer los pedidos del cliente (conexión). Probá de nuevo.","terr",5000); return; }
+    // Los pedidos con PLAN DE CUOTAS (financiación) activo no entran en el reparto: se cobran por sus cuotas (si no, la
+    // plata se contaba por los dos lados y el plan seguía vivo).
+    var _finM=window._finPorPedido||{};
+    var pedidos = res[1].filter(function(p){ var f=_finM[p.id]; return !(f && (f.estado==null || f.estado==='activa')); });
+    if(pedidos.length<res[1].length) setTimeout(function(){ try{ toast("Hay "+(res[1].length-pedidos.length)+" pedido(s) con plan de cuotas: esos se cobran desde su plan (💳), no entran en este pago.","twarn",6500); }catch(_e){} },400);
     if(!c){ toast("Cliente no encontrado","terr"); return; }
     if(!_vcPuedeOperarCliente(c)){
       toast("Solo el vendedor asignado puede registrar pagos a este cliente","twarn");
@@ -24490,12 +24497,20 @@ function _vcFIFOConfirmarPago(clienteId){
       // se relee el pedido: la aplicación queda por lo realmente aplicado (capeado al saldo fresco)
       return apiGet("pedidos_catalogo","select=id,cobrado_total,cobrado_parcial,total,estado,vendedor_id,transferida_por_id,nro_orden,items,items_cobrados,es_cc,confirmado_cobro,forma_pago&id=eq."+a.pedido.id+"&limit=1").then(function(rows){
         if(!Array.isArray(rows)) throw new Error("No se pudo leer un pedido del cliente. Probá de nuevo.");
-        if(!rows[0]) return null;
+        // 2026-12-20 (auditoría): el reparto se calculó al abrir la ventana. Si el pedido ya no existe (lo unieron en otra
+        // orden), ya está cobrado o cancelado, o tiene cobros nuevos, la parte que no entraba NO se aplicaba a nada ni pasaba
+        // a saldo a favor (el cliente perdía la diferencia) y un pedido ya cobrado por otro cambiaba de dueño. Ahora se corta:
+        // no se guarda nada y hay que abrir la ventana de nuevo.
+        var _refF = a.pedido.nro_orden || ('#'+a.pedido.id);
+        var _fF=(window._finPorPedido||{})[a.pedido.id];
+        if(_fF && (_fF.estado==null || _fF.estado==='activa')) throw new Error("el pedido "+_refF+" tiene un plan de cuotas: se cobra desde su plan (💳), no con este pago. Sacalo del reparto (bajá el monto) o cobrá sus cuotas.");
+        if(!rows[0]) throw new Error("PEDIDO_CAMBIO: el pedido "+_refF+" ya no existe (¿lo unieron con otro?). Cerrá esta ventana y abrila de nuevo.");
         var fresh = rows[0];
         var totalPed = parseFloat(fresh.total)||0;
         var saldoFresh = Math.max(0, totalPed - (parseFloat(fresh.cobrado_total)||0));
         var aplicaReal = Math.min(a.aplica, saldoFresh);
-        if(aplicaReal < a.aplica - 0.01) console.warn('[fifo] pedido',a.pedido.id,'ya tenía cobros nuevos — se aplicó',aplicaReal,'en vez de',a.aplica);
+        if(fresh.estado==='cancelado' || fresh.estado==='cobrado' || aplicaReal < a.aplica - 0.01)
+          throw new Error("PEDIDO_CAMBIO: el pedido "+_refF+" cambió desde que abriste la ventana (otro cobro o cambio de estado). Cerrá esta ventana y abrila de nuevo.");
         var nuevoCobrado = (parseFloat(fresh.cobrado_total)||0) + aplicaReal;
         var quedaCompleto = nuevoCobrado >= totalPed - 0.01;
         var patch = { cobrado_total: nuevoCobrado };
@@ -24710,15 +24725,11 @@ function _vcGuardarCuota(clienteId){
 
 function _vcLimpiarCuota(clienteId){
   bellConfirm("¿Quitar la cuota acordada de este cliente? El cliente dejará de ver el aviso de pago.", function(){
-  apiPatch("clientes",{
-    cuota_proxima_monto: null,
-    cuota_proxima_fecha: null,
-    cuota_proxima_dias_gracia: 0,
-    cuota_proxima_nota: null,
-    bloqueado: false,
-    bloqueado_motivo: null
-  },"id=eq."+clienteId).then(function(){
-    toast("Cuota eliminada y cliente desbloqueado","tok");
+  var _pqc={ cuota_proxima_monto: null, cuota_proxima_fecha: null, cuota_proxima_dias_gracia: 0, cuota_proxima_nota: null };
+  var _inc=(typeof _cliEsIncobrableV==='function') && _cliEsIncobrableV(clienteId);
+  if(!_inc){ _pqc.bloqueado=false; _pqc.bloqueado_motivo=null; }   // un incobrable sigue bloqueado
+  apiPatch("clientes",_pqc,"id=eq."+clienteId).then(function(){
+    toast(_inc?"Cuota eliminada (el cliente sigue suspendido)":"Cuota eliminada y cliente desbloqueado","tok");
     var mo = document.getElementById("_moVcCuota"); if(mo) mo.remove();
     if(typeof loadClientesVendedor === "function") loadClientesVendedor();
     _vcRecargarFichaSiAbierta(clienteId);
@@ -24783,7 +24794,10 @@ function _vcGuardarCredito(clienteId){
 // ════════════════════════════════════════════════════════════════════
 // Bloquear / Desbloquear manualmente
 // ════════════════════════════════════════════════════════════════════
+// 2026-12-20 (auditoría): un cliente marcado INCOBRABLE por Ger no lo desbloquea un vendedor (ni a mano ni al quitar una cuota)
+function _cliEsIncobrableV(clienteId){ var x=(window._cliScoreV||{})[clienteId]; return !!(x && (x.incobrable===true || x.score===5)); }
 function vcDesbloquearCliente(clienteId){
+  if(_cliEsIncobrableV(clienteId)){ toast("Este cliente está marcado como incobrable: solo Ger puede desbloquearlo.","twarn",6000); return; }
   bellConfirm("¿Desbloquear este cliente? Volverá a poder hacer pedidos.", function(){
   apiPatch("clientes",{bloqueado:false, bloqueado_motivo:null},"id=eq."+clienteId).then(function(){
     toast("Cliente desbloqueado","tok");
@@ -26279,7 +26293,9 @@ function _colaDespues(it, res){
   if(it.filaCliente && it.filaCliente.cliente_id){
     // el pedido del cliente se crea una sola vez (si un intento anterior ya lo creó, no se repite)
     pasos.push(apiGet('pedidos_catalogo','select=id&nro_orden=eq.'+encodeURIComponent(it.nroOrden)+'&limit=1').then(function(ya){
-      if(Array.isArray(ya) && ya.length) return;
+      // 2026-12-20: si no se pudo leer "¿ya existe?" no se crea a ciegas (podía quedar dos veces): se reintenta después
+      if(!Array.isArray(ya)){ var _er=new Error('Sin conexión (no se pudo verificar el pedido del cliente)'); _er.esRed=true; throw _er; }
+      if(ya.length) return;
       return apiPost('pedidos_catalogo', it.filaCliente).then(function(rows){
         var ped=Array.isArray(rows)&&rows[0];
         if(ped&&ped.id&&typeof _logEstadoPedidoV==='function') _logEstadoPedidoV(ped.id,'cobrado','Venta directa cobro único — registrada por '+VENDEDOR_NOMBRE+' (guardada sin señal)');
@@ -26312,15 +26328,25 @@ function _colaEnviar(manual){
   }
   (function siguiente(){
     if(idx>=pend.length){ fin(); return; }
-    var it=pend[idx++];
+    var it=pend[idx++], _entro=false;
     apiPost('rpc/venta_directa_atomica',{ p_token:it.token, p_ventas:it.lote.ventas, p_ajustes:it.lote.ajustes||[], p_movs:it.lote.movs||[] }).then(function(res){
       if(!res || res.ok!==true) throw Object.assign(new Error((res&&(res.error||res.message))||'respuesta inesperada del servidor'), {status:200});
       // la venta ya está en el servidor: se saca de la cola ANTES de los pasos que siguen (esos se pueden repetir sin duplicar)
       var resto=_colaLeer().map(function(x){ if(x.token===it.token){ x.enviada=true; delete x.error; } return x; });
-      _colaGrabar(resto);
+      _colaGrabar(resto); _entro=true;
       return _colaDespues(it, res).then(function(){ _colaQuitar(it.token); enviadas++; try{ _logAct('venta_carrito',{ nro_orden:it.nroOrden, monto:it.total, enviada_desde_cola:true, repetida:!!res.repetida }); }catch(e){} });
     }).then(siguiente, function(e){
       if(_esFalloDeRed(e) || (e && e.status===401)){ fin(); return; }   // sigue sin señal (o hay que volver a entrar): se prueba más tarde
+      // 2026-12-20 (auditoría): si la VENTA ya entró y lo que falló fue un paso de después (el pedido del cliente, por
+      // ejemplo un cliente suspendido), no se marca "el servidor no la aceptó": antes ofrecía "Descartar (la cargo a mano)"
+      // y cargarla de nuevo duplicaba venta y stock. La venta sale de la cola y se avisa qué faltó.
+      if(_entro){
+        _colaQuitar(it.token); enviadas++;
+        try{ toast('La venta '+(it.nroOrden||'')+' SÍ quedó registrada. Lo que no se pudo anotar fue el pedido en la ficha del cliente ('+String((e&&e.message)||e).slice(0,90)+'). NO la cargues de nuevo: avisale a Ger.','twarn',12000); }catch(_e){}
+        try{ _logAct('venta_carrito',{ nro_orden:it.nroOrden, monto:it.total, enviada_desde_cola:true, paso_posterior_fallo:true },{ exito:false, error_msg:String((e&&e.message)||e).slice(0,300) }); }catch(_e){}
+        console.error('[cola] la venta entró pero falló un paso posterior', it.nroOrden, e);
+        siguiente(); return;
+      }
       var a=_colaLeer().map(function(x){ if(x.token===it.token) x.error=String((e&&e.message)||e).slice(0,200); return x; });
       _colaGrabar(a);
       console.error('[cola] el servidor rechazó la venta guardada', it.nroOrden, e);

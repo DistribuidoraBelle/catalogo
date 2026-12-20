@@ -83,5 +83,17 @@ const lotes=[], busq=[]; let modo='ok';
  L('I3) común ya COBRADO (cobrado guardado 0)', (await ruta(pr(33,{estado:'cobrado',confirmado_cobro:true}),'pedido')).slice(0,150));
  finAct=true; L('I4) con plan de cuotas activo', (await ruta(pr(34),'pedido')).slice(0,190)); finAct=false;
  L('I5) cuenta corriente sin cuotas, "a cuenta"', (await ruta(pr(35,{es_cc:true}),'a_cuenta')).slice(0,220));
+ // J) Pago repartido entre pedidos (_vcFIFOConfirmarPago): el pedido cambió desde que se abrió la ventana
+ const fifo=async (pid,aplica)=>{ const n0=lotes.length; await p.evaluate(([pid,aplica])=>{ window.__t=[]; window.toast=function(m){ window.__t.push(String(m).slice(0,190)); }; window.toastInfo=function(o){ window.__t.push('INFO '+JSON.stringify(o).slice(0,120)); };
+     var old=document.getElementById('__f'); if(old) old.remove(); var d=document.createElement('div'); d.id='__f'; d.innerHTML="<input id='_vcFIFOMonto' value='"+aplica+"'><select id='_vcFIFOForma'><option value='efectivo' selected>e</option></select><input id='_vcFIFOFecha' value=''><input id='_vcFIFONota' value=''><button id='_vcFIFOBtnConfirmar'></button>"; document.body.appendChild(d);
+     window._vcFIFOAplicaciones=[{pedido:{id:pid,nro_orden:'ORD-'+pid},aplica:aplica,cubre:false}]; window._vcFIFOSaldoFavor=0; window._vcFIFOClienteData={id:5,nombre:'X'}; window._finPorPedido={};
+     try{ _vcFIFOConfirmarPago(5); }catch(e){ window.__t.push('EXC '+e.message); } }, [pid,aplica]);
+   await p.waitForTimeout(1600); const l=lotes.length>n0?lotes[lotes.length-1].lote:null;
+   return l?('pago='+l.pago.monto+' aplic='+JSON.stringify(l.aplicaciones.map(a=>a.monto_aplicado))+' estado='+l.pedidos.map(q=>q.patch.estado||'-').join('/')):('SIN LOTE · '+(await p.evaluate(()=>(window.__t||[]).slice(-1)[0]||''))); };
+ T.pedidos_catalogo.push(ped(41,{cobrado_total:300000,cobrado_parcial:300000,estado:'cobrado_parcial'}), ped(42), ped(43,{estado:'cobrado',confirmado_cobro:true,cobrado_total:325900}));
+ L('J1) aplica 100.000 pero ya solo debe 25.900', (await fifo(41,100000)).slice(0,200));
+ L('J2) pedido ya cobrado por otro', (await fifo(43,100000)).slice(0,200));
+ L('J3) el pedido ya no existe (unificado)', (await fifo(999,100000)).slice(0,200));
+ L('J4) normal', await fifo(42,100000));
  L('errores de página', errs.length+' '+JSON.stringify([...new Set(errs)].slice(0,4)));
  await b.close(); })();
