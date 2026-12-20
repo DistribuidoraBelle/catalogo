@@ -1359,12 +1359,41 @@ function api(method,table,data,filters){
 }
 
 
-function apiGet(t,f){return api("GET",t,null,f);}
+// 2026-12-19 (auditoría): la base devuelve como mucho 1.000 filas por consulta, aunque se pida limit=5000. Antes las
+// listas con limit alto venían cortadas sin avisar (ventas, clientes, pedidos, productos…). Ahora apiGet con limit mayor
+// a 1.000 pagina solo, con un orden que no empata. Igual que en el panel admin.
+var _API_SIN_ID={ofertas_campania_productos:1,clientes_score:1,wa_conversaciones:1,staff_perfiles:1,rotacion_plan:1,chequeos_diarios:1,cobros_chequeos:1,bellcito_drafts:1,v_cc_pagos_previos:1,v_cobros_cc_saldo:1,ventas_lotes:1,cobros_lotes:1,pedidos_lotes:1};
+function _apiOrdenEstable(t,f){
+  if(_API_SIN_ID[t] || String(t).indexOf("rpc/")===0) return f;
+  var m=/(^|&)order=([^&]*)/.exec(f);
+  if(!m) return f+"&order=id";
+  if(/(^|,)id(\.|,|$)/.test(m[2])) return f;
+  return f.replace(m[0], m[1]+"order="+m[2]+",id");
+}
+function apiGet(t,f){
+  var m=/(?:^|&)limit=(\d+)/.exec(f||"");
+  if(m && +m[1]>1000 && !/(?:^|&)offset=/.test(f)) return _apiGetTandas(t,f,+m[1]);
+  return api("GET",t,null,f);
+}
+function _apiGetTandas(t,f,tope){
+  f=_apiOrdenEstable(t,(f||"").replace(/(^|&)limit=\d+/g,"$1").replace(/&&+/g,"&").replace(/^&|&$/g,""));
+  var todas=[];
+  function traer(off){
+    var n=Math.min(1000,tope-off);
+    return api("GET",t,null,f+"&limit="+n+"&offset="+off).then(function(tanda){
+      if(!Array.isArray(tanda)) return off===0?tanda:todas;
+      todas=todas.concat(tanda);
+      if(tanda.length===n && off+n<tope) return traer(off+n);
+      return todas;
+    });
+  }
+  return traer(0);
+}
 // apiGetAll — trae TODAS las filas paginando de a 1000 (Supabase corta en 1000 por request).
 // Usar SOLO en consultas que SUMAN/totalizan y pueden superar 1000 filas. Para <1000 hace 1 sola request.
 function apiGetAll(t,f){
-  f=(f||"").replace(/&limit=\d+/g,"").replace(/&offset=\d+/g,"");
-  if(f.indexOf("order=")<0)f+="&order=id";
+  f=(f||"").replace(/(^|&)limit=\d+/g,"$1").replace(/(^|&)offset=\d+/g,"$1").replace(/&&+/g,"&").replace(/^&|&$/g,"");
+  f=_apiOrdenEstable(t,f);   // 2026-12-19: orden sin empates (y sin pedir "id" en las tablas que no lo tienen)
   var PAGE=1000,todas=[];
   function traer(off){
     return apiGet(t,f+"&limit="+PAGE+"&offset="+off).then(function(tanda){
@@ -2552,8 +2581,8 @@ function _loadAutoLog(){
   var lista=document.getElementById('autoLogLista'); if(lista)lista.innerHTML="<div class='loading'><div class='spin'></div>Cargando...</div>";
   var d=(document.getElementById('alDesde')||{}).value||'', h=(document.getElementById('alHasta')||{}).value||'';
   var q="origen=eq.sistema&order=created_at.desc&limit=2000";
-  if(d)q+="&created_at=gte."+d+"T00:00:00";
-  if(h)q+="&created_at=lte."+h+"T23:59:59";
+  if(d)q+="&created_at=gte."+d+"T00:00:00-03:00";   // 2026-12-19: con la zona de Argentina (sin zona se corría 3 horas)
+  if(h)q+="&created_at=lte."+h+"T23:59:59-03:00";
   var pCli=_autoLogClientes?Promise.resolve(_autoLogClientes):apiGet("clientes","select=id,nombre,apellido&limit=8000").then(function(cs){var m={};(cs||[]).forEach(function(c){m[c.id]=((c.nombre||'')+' '+(c.apellido||'')).trim()||('Cliente '+c.id);});_autoLogClientes=m;return m;});
   Promise.all([apiGet("notificaciones_cliente","select=id,cliente_id,titulo,producto_nombre,producto_id,icono,leida,clickeada,created_at&"+q),pCli]).then(function(res){
     _autoLogRows=Array.isArray(res[0])?res[0]:[];
@@ -4843,7 +4872,9 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
       items: items.map(function(it){return {producto_id:it.producto_id, qty:it.qty, total:it.total};}),
       origen: 'mis_clientes'
     });
-    mo.remove();
+    // 2026-12-19 (auditoría): "mo" no existía en esta función: el pedido se creaba bien pero acá saltaba un error y el vendedor
+    // veía "Error al crear pedido" con la ventana todavía abierta.
+    var _moVc=document.getElementById("_moVcPedido"); if(_moVc) _moVc.remove();
     loadClientesVendedor();
     renderCat();
     if(typeof loadPedidosWeb==="function")loadPedidosWeb();
@@ -4852,7 +4883,7 @@ function _vcContinuarPedido(clienteId,clienteNombre,accion,items,total,segKey,sk
     console.error("[belle] _vcConfirmarPedido error:",e);
     var _quedoReservado=!!(e&&e.message&&/RESERVADO/.test(e.message));
     toast(_quedoReservado?e.message:"Error al crear pedido","terr",_quedoReservado?9000:undefined);
-    if(_quedoReservado){ try{ mo.remove(); loadClientesVendedor(); if(typeof loadPedidosWeb==="function")loadPedidosWeb(); }catch(_e){} }
+    if(_quedoReservado){ try{ var _moVc2=document.getElementById("_moVcPedido"); if(_moVc2) _moVc2.remove(); loadClientesVendedor(); if(typeof loadPedidosWeb==="function")loadPedidosWeb(); }catch(_e){} }
     _logAct(accion==="cobrar"?'cobro_al_toque':'reserva_pedido', {
       nro_orden: nroOrden, cliente_id: clienteId, monto: total
     }, { exito:false, error_msg: e&&e.message||String(e) });
@@ -24765,13 +24796,16 @@ function _calCcRenderV(){
   var anio = window._calCcAnioV;
   var primerDia = new Date(anio, mes, 1);
   var ultimoDia = new Date(anio, mes + 1, 0);
-  var primerStr = primerDia.toISOString().slice(0,10);
-  var ultimoStr = ultimoDia.toISOString().slice(0,10);
+  // 2026-12-19 (auditoría): fechas armadas a mano (no por toISOString, que depende de la zona del aparato) y el teléfono se pide
+  // por su nombre real (telefono_principal): la columna "telefono" no existe y esta pantalla fallaba siempre al abrir.
+  var _p2 = function(n){ return (n<10?'0':'')+n; };
+  var primerStr = anio+'-'+_p2(mes+1)+'-01';
+  var ultimoStr = anio+'-'+_p2(mes+1)+'-'+_p2(ultimoDia.getDate());
   var nombresMes = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
   // POR AHORA: vendedor ve TODAS las cuotas (no solo de sus clientes asignados)
   // En el futuro se filtrará por VENDEDOR_ID — ver memoria del proyecto
-  apiGet('clientes','select=id,nombre,apellido,telefono,vendedor_asignado_id&limit=2000').then(function(misClis){
+  apiGet('clientes','select=id,nombre,apellido,telefono:telefono_principal,vendedor_asignado_id&limit=2000').then(function(misClis){
     misClis = Array.isArray(misClis) ? misClis : [];
     if(!misClis.length){
       body.innerHTML = "<div class='empty' style='padding:2.5rem 1rem;text-align:center;color:var(--tx3)'>"+
@@ -24973,11 +25007,11 @@ function _morosRenderV(){
   if(!body) return;
   body.innerHTML = "<div class='empty'>Calculando...</div>";
   var hoy = new Date(); hoy.setHours(0,0,0,0);
-  var hoyStr = hoy.toISOString().slice(0,10);
+  var hoyStr = hoyARG();   // 2026-12-19: el día de Argentina
 
   // POR AHORA: vendedor ve TODOS los morosos (no solo los suyos)
   // En el futuro se filtrará por VENDEDOR_ID
-  apiGet('clientes','select=id,nombre,apellido,telefono,email,vendedor_asignado_id,cc_tasa_mora_pct,cc_bloqueo_atraso,bloqueado&limit=2000').then(function(misClis){
+  apiGet('clientes','select=id,nombre,apellido,telefono:telefono_principal,email,vendedor_asignado_id,cc_tasa_mora_pct,cc_bloqueo_atraso,bloqueado&limit=2000').then(function(misClis){
     misClis = Array.isArray(misClis) ? misClis : [];
     if(!misClis.length){
       body.innerHTML = "<div class='empty' style='padding:2.5rem 1rem;text-align:center'>No hay clientes.</div>";
@@ -25208,7 +25242,7 @@ function _morosExportCSVV(){
   var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
   a.href = url;
-  a.download = 'morosidad_'+VENDEDOR_NOMBRE+'_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.download = 'morosidad_'+VENDEDOR_NOMBRE+'_'+hoyARG()+'.csv';
   a.click();
   setTimeout(function(){URL.revokeObjectURL(url);}, 100);
   toast('CSV descargado','tok');
