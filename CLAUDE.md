@@ -1350,8 +1350,54 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   pedido financiado no toca el plan de cuotas · `recAprobarYAplicar` y generar plan de cuotas de cuenta corriente son varias
   escrituras sueltas · Registros históricos puede contar dos veces venta + pedido cobrado · prender / apagar una campaña cambia la
   pestaña sin mirar si estaba oculta · en Reportes, cambiar de período mientras carga uno lento puede dejar en pantalla los números del anterior (no hay control de "sigue vigente" en los `_repCargar*`) · confirmar pedido del Ayudante y guardar el control siguen siendo varias escrituras desde el navegador · código sin entrada (`epr*`, `gw*`, `inc*`, `_cp*`, páginas `destacados`, `incidencias`,
-  `estadisticas`, `cotiz-historial`). `ventas.html` y `marcela.html` NO se auditaron: pueden tener los mismos patrones (1.000 filas,
-  fechas).
+  `estadisticas`, `cotiz-historial`). `ventas.html` y `marcela.html` se auditaron después (punto siguiente).
+- **Auditoría de `ventas.html` y `marcela.html` (2026-12-20, pedido de Ger).** Mismo método que la del admin: controles
+  automáticos (`chk.js`, `ext.js` + `val.js` = `PROBLEMAS 0` en los dos, ESLint, botones) + lectura completa por tramos +
+  bancos con base de mentira (`docs/herramientas/panel-pruebas/cobros-vend.js`, `varios-vend.js`, `viaje-vend.js`). No se
+  tocó la base. **Reglas que salieron (valen para los tres paneles):**
+  - **Corte de señal:** `api()` de `ventas.html` tira `Error("Sin conexión (…)")` con `esRed=true`; `_esFalloDeRed(e)` ahora lo
+    reconoce (antes solo daba "sí" con el teléfono totalmente sin red: con señal mala la venta sin señal no entraba a la cola).
+    **Toda rama que decida "¿fue la conexión o lo rechazó el servidor?" pasa por `_esFalloDeRed`.**
+  - **Reintento = mismo identificador.** `_txEnviar` (ventas y admin) arma una "firma" de lo que se quiso hacer (`_txFirma`:
+    pedidos + monto + forma + cliente; NO depende del estado del pedido) y, si el envío anterior con esa firma se quedó sin
+    respuesta (`window._txPend`, 15 min), reusa su identificador: el servidor contesta `repetida` y no aplica dos veces.
+    **No pasarle a `_txEnviar` un identificador "fijo" por pantalla ni sacar la firma del estado leído.** Un rechazo del
+    servidor limpia el pendiente (también `_altaPend` del alta de pedido).
+  - **Plata a cuenta:** en cualquier cobro "por el pedido" (Gestionar, cuenta corriente por productos, cobro en ruta), si el
+    pedido ya tiene plata a cuenta (cobrado − suma de los productos ya cobrados > 0), lo nuevo se anota como PAGO + aplicación
+    por lo que falta, no como "el pedido entero otra vez" (ORD-178452). Los casos están en `cobros-vend.js` (A, B, I2).
+  - **"Saldado" = no queda ningún renglón sin cobrar** (no "99 % de la plata"); los renglones de $0 (regalos) entran solos.
+  - **Un pedido con plan de cuotas activo (`financiaciones`) no se cobra por ningún otro camino** (Gestionar, ruta, pago
+    repartido): solo por el plan. Un pedido ya `cobrado` solo se entrega.
+  - **`transferida_por_id = 3` (Marcela) no se pisa nunca** al cobrar o transferir: de ahí sale su comisión
+    (`_txComision(tx, ped)` en toda rama que deja un pedido saldado).
+  - **Una lectura que falla NO es "no hay nada"**: `api()` devuelve `null` en un GET fallido y `apiGetAll` devuelve lo que
+    alcanzó a traer marcado con `._incompleta`. Usar `_leidoOk(x)` antes de mostrar plata / deuda ("No se pudo cargar" +
+    reintentar) y SIEMPRE antes de escribir en base a una lista (Rutas sacaba del reparto todos los pedidos si no podía
+    leer los borradores).
+  - **Pago repartido entre pedidos** (`_vcFIFOConfirmarPago`): si un pedido cambió desde que se abrió la ventana, no se guarda
+    nada (`PEDIDO_CAMBIO`) y hay que abrirla de nuevo.
+  - **Cola de ventas sin señal:** una venta que YA entró no se marca con error si falla un paso posterior (`_entro`).
+  - Editar un pedido no manda `notas` salvo que el vendedor haya escrito algo; el mismo producto en dos renglones (UNI-) se suma.
+  - Stock: `_cpConfirmar` ("Costo de producto") va por `patchStockFresco`; la entrega de un plan (`_finEntregarPlan`) respeta
+    `_pedSinReserva` y los productos ya cobrados.
+  - Control de pedido del vendedor: lo que no se macheó a mano conserva el producto que ya tenía (no el adivinado por parecido);
+    los `es_nuevo` del Ayudante arrancan "Nuevo".
+  - **Campanita de la PC del vendedor** (`abrirVNotif` / `_vNotifBadge`): lee `notificaciones_staff` con la misma regla que la de
+    la app (nunca cargaba nada).
+  - Un vendedor no desbloquea a un cliente incobrable (`_cliEsIncobrableV`).
+  - Devoluciones: lo ya `aplicado` no se reabre ni se cancela.
+  - El inicio del período sale de `historial_periodos.fecha_cierre` (no del saldo arrastrado de David).
+  **Sin arreglar, a propósito o por menor:** el selector de plan de cuotas al reservar un pedido de cuenta corriente NUNCA se
+  abrió (corre cuando el cliente del carrito ya se limpió): quedó apagado hasta que Ger decida (con un solo plan genera las
+  cuotas con recargo sin preguntar) · Rutas: un pedido que está en dos borradores se marca en el primero que lo contenga,
+  confirmar ruta no espera el guardado, las pausas automáticas se pisan; los pedidos web sin tomar (`estado_envio =
+  'pendiente'`) no aparecen en Rutas · financiación: crear plan tras un fallo puede crear otro, refinanciar cierra el viejo
+  antes de crear el nuevo, avisos de cuota vencida duplicados entre vendedores · Historial: el desglose Propias / Web / Transf.
+  sale de `ventas.origen` (casi siempre `catalogo`) · condonar mora son dos escrituras · agenda: horas en hora de Londres y
+  el numerito cuenta cosas que no se pueden bajar · código sin entrada (cierre de caja viejo `_ccj*` salvo `_ccjCargar`,
+  `_ccAplicarPagoACuotasPedido`, `_ecAplicarPagoACuentaFIFO`, `_ccVerificarYConsolidarPedidoCC`, calculadora / cotizaciones /
+  encargos, `_vcConfirmarPedido`; en `marcela.html`: `addProdToEditPed` / `filtrarBepProds`).
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**
