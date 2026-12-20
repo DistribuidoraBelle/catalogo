@@ -51,5 +51,25 @@ const lotes=[], busq=[]; let modo='ok';
  // F
  await p.evaluate(()=>{ var d=document.createElement('div'); d.innerHTML="<input id='_busqCli'><div id='_busqCliResultados'></div>"; document.body.appendChild(d); });
  for(const q of ['3515551234','#12','12','juan perez','o\'brien (x)']){ busq.length=0; await p.evaluate((q)=>{ document.getElementById('_busqCli').value=q; _buscarClienteDrawer(); }, q); await p.waitForTimeout(500); L('F) busca "'+q+'"', (busq[0]||'(sin consulta)').replace(/^\?select=[^&]*&/,'').slice(0,200)); }
+ // G) Gestionar → "Cobrar seleccionados"
+ const gest=async (rec,its,tildados,fin)=>{ const n0=lotes.length; const r=await p.evaluate(([rec,its,tildados,fin])=>{ window.__t=[]; window.toast=function(m){ window.__t.push(String(m).slice(0,150)); }; window.toastInfo=function(o){ window.__t.push('INFO '+JSON.stringify(o).slice(0,150)); };
+     window.bellConfirm=function(m,ok){ ok&&ok(); }; window.bellConfirmP=function(){ return Promise.resolve(true); };
+     window._mgTipo='web'; window._mgId=rec.id; window._mgRec=rec; window._mgItems=its; window._mgCobradoYa=0; window._mgTotalPed=rec.total; window._finPorPedido=fin?{[rec.id]:{id:9,estado:'activa',cuotas:[]}}:{};
+     var old=document.getElementById('__g'); if(old) old.remove(); var d=document.createElement('div'); d.id='__g';
+     d.innerHTML="<select id='_mgForma'><option value='efectivo' selected>e</option></select>"+its.map(function(it,i){ return "<input type='checkbox' class='_mgCb' data-idx='"+i+"' data-qty='"+it.qty+"' data-cajacant='1' data-precio='"+it.precio+"' data-total='"+it.total+"' data-nombre='"+it.nombre+"'"+(tildados.indexOf(i)>=0?" checked":"")+">"; }).join('');
+     document.body.appendChild(d); try{ _mgConfirmarCobro(); }catch(e){ return 'EXC '+e.message; } return 'ok'; }, [rec,its,tildados,fin]);
+   await p.waitForTimeout(1500); const l=lotes.length>n0?lotes[lotes.length-1].lote:null;
+   return r+' · '+(l?('ventas='+l.ventas.length+' ajustes='+l.ajustes.length+' estado='+l.pedidos.map(q=>q.patch.estado||'-').join('/')+' cobrados='+l.pedidos.map(q=>q.patch.items_cobrados||'').join('')+' cobrado='+l.pedidos[0].patch.cobrado_total):'SIN LOTE · '+(await p.evaluate(()=>(window.__t||[]).slice(-1)[0]||''))); };
+ const R3=[{producto_id:1,nombre:'A',qty:1,precio:100000,total:100000,segmento:'pi'},{producto_id:2,nombre:'B',qty:1,precio:50000,total:50000,segmento:'pi'},{producto_id:3,nombre:'REGALO',qty:1,precio:0,total:0,segmento:'bonificado',isBonificado:true}];
+ const R2=[{producto_id:1,nombre:'A',qty:1,precio:100000,total:100000,segmento:'pi'},{producto_id:2,nombre:'BOLSA',qty:1,precio:500,total:500,segmento:'pi'}];
+ const pg=(id,its,tot)=>{ const o=ped(id,{total:tot,items:JSON.stringify(its)}); T.pedidos_catalogo.push(o); return o; };
+ L('G1) tilda A y B, queda el regalo de $0', await gest(pg(11,R3,150000),R3,[0,1],false));
+ L('G2) tilda solo A (de A, B, regalo)', await gest(pg(12,R3,150000),R3,[0],false));
+ L('G3) tilda A, queda la bolsa de $500 (99,5 %)', await gest(pg(13,R2,100500),R2,[0],false));
+ L('G4) pedido con plan de cuotas activo', (await gest(pg(14,R2,100500),R2,[0,1],true)).slice(0,170));
+ // H) editar un pedido con el mismo producto en dos renglones (orden unificada)
+ T.pedidos_catalogo.push(ped(21,{nro_orden:'UNI-21',total:300000,notas:'Cliente: X | Entrega: 2026-12-24',cliente_id:null,items:JSON.stringify([{producto_id:1,nombre:'A',qty:2,precio:100000,total:200000,segmento:'pi'},{producto_id:1,nombre:'A',qty:1,precio:100000,total:100000,segmento:'pi',de_orden:'ORD-9'},{producto_id:2,nombre:'B',qty:1,precio:0,total:0,segmento:'bonificado',isBonificado:true},{producto_id:2,nombre:'B',qty:3,precio:1,total:3,segmento:'pi'}])}));
+ await p.evaluate(()=>{ try{ editarPedido(21); }catch(e){} }); await p.waitForTimeout(1500);
+ L('H) editar UNI: carrito', await p.evaluate(()=>Object.keys(cart).map(function(k){ return k+'×'+cart[k].qty+(cart[k].isBonificado?'(regalo)':''); }).join('  ')));
  L('errores de página', errs.length+' '+JSON.stringify([...new Set(errs)].slice(0,4)));
  await b.close(); })();

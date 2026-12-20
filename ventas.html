@@ -8656,6 +8656,13 @@ function _mgConfirmarCobro(){
   var _yaCob=[];try{_yaCob=Array.isArray(rec.items_cobrados)?rec.items_cobrados:(rec.items_cobrados?JSON.parse(rec.items_cobrados):[]);}catch(ex){}
   seleccionados=seleccionados.filter(function(s){ return _yaCob.indexOf(s.idx)<0; });
   if(!seleccionados.length){toast('Seleccioná al menos un producto (los ✓ ya están cobrados)','twarn');return;}
+  // 2026-12-20 (auditoría): un pedido con PLAN DE CUOTAS activo no se cobra por acá: se generaban las ventas del pedido
+  // entero y el plan seguía vivo (sus cuotas se podían seguir cobrando: plata contada dos veces; y si la mercadería ya se
+  // había entregado por el plan, el stock salía dos veces). Misma regla que el panel admin.
+  var _finAct=(window._finPorPedido||{})[id];
+  if(_finAct && (_finAct.estado==null || _finAct.estado==='activa')){
+    toast('Este pedido tiene un plan de cuotas: cobralo desde el plan (botón 💳 de la tarjeta), no desde acá.','twarn',7000); return;
+  }
 
   // 🐛 FIX 2026-12-11 (ORD-178452): si el pedido ya tiene plata "a cuenta" (pagos por monto, no atados a productos), cobrar por
   // producto sumaba el pedido ENTERO otra vez (quedó cobrado $465.900 sobre $325.900) y la plata nueva no quedaba anotada como
@@ -8698,7 +8705,17 @@ function _mgConfirmarCobro(){
   var cobradosExist=[];try{cobradosExist=Array.isArray(rec.items_cobrados)?rec.items_cobrados:(rec.items_cobrados?JSON.parse(rec.items_cobrados):[]);}catch(ex){}
   var merged=cobradosExist.concat(idxs.filter(function(i){return cobradosExist.indexOf(i)<0;}));
   var nuevoCobrado=cobradoYa+montoCobrar;
-  var esSaldado=nuevoCobrado>=totalPed*0.99;
+  // 2026-12-20 (auditoría): antes "saldado" = 99 % del total cobrado. Destildando un renglón barato (o un bonificado de
+  // $0) el pedido pasaba a COBRADO con ese renglón sin venta y con su mercadería apartada para siempre (un pedido cobrado
+  // ya no se puede gestionar). Ahora: los renglones de $0 que quedaron sin tildar entran solos cuando la plata alcanza, y
+  // el pedido se da por saldado solo si no queda NINGÚN renglón sin cobrar.
+  var _totLin=function(it){ return it ? (it.total!=null ? (parseFloat(it.total)||0) : (parseFloat(it.precio)||0)*(parseInt(it.qty)||1)) : 0; };
+  var _restan=[]; items.forEach(function(it,i){ if(it && merged.indexOf(i)<0) _restan.push(i); });
+  if(_restan.length && nuevoCobrado>=totalPed-1 && _restan.every(function(i){ return _totLin(items[i])<=0.5; })){
+    _restan.forEach(function(i){ var it=items[i]; seleccionados.push({ idx:i, qty:parseInt(it.qty)||1, cajaCant:parseInt(it.cajaCant)||1, precio:0, total:0, nombre:it.nombre }); idxs.push(i); merged.push(i); });
+    _restan=[];
+  }
+  var esSaldado=!_restan.length && nuevoCobrado>=totalPed*0.99;
   var nroOrden=rec.nro_orden||('COB-'+Math.floor(100000+Math.random()*900000));
   var periodo=periodoActual||'general';
 
@@ -8727,8 +8744,8 @@ function _mgConfirmarCobro(){
     } else {
       // Caso B: transferencia automática de OTRO vendedor a quien cobra
       var _nomAnterior=_vendedorNombre(_vendedorAnterior)||("Vendedor #"+_vendedorAnterior);
-      _patchBase.transferida_por_id = _vendedorAnterior;
-      _patchBase.transferida_at = new Date().toISOString();
+      // 2026-12-20: si el pedido vino de Marcela (3) se conserva ese dato: de ahí sale su comisión
+      if(rec.transferida_por_id !== 3){ _patchBase.transferida_por_id = _vendedorAnterior; _patchBase.transferida_at = new Date().toISOString(); }
       _txLog(tx,id,"transferido","Transferencia automática al cobrar — de "+_nomAnterior+" a "+VENDEDOR_NOMBRE);
     }
   }
@@ -9520,15 +9537,19 @@ function _finAdelToggle(){
 }
 // Simula a qué cuotas se aplica el adelanto (preview en vivo)
 function _finAdelCalcular(monto){
-  var f=window._finVerTmp||{}; var resta=monto; var full=[], parcial=null, moraTot=0;
+  var f=window._finVerTmp||{}; var resta=monto; var full=[], parcial=null, moraTot=0, gap=null, corta=false;
   (f.cuotas||[]).filter(function(c){return !c.pagada;}).forEach(function(c){
-    if(resta<=0)return;
+    if(resta<=0||corta)return;
     var mora=_finMoraDe(c,f);                 // ⚖️ cancelar una cuota vencida cuesta monto+mora
     var m=(parseFloat(c.monto)||0)+mora;
     if(resta>=m){ full.push(c); moraTot+=mora; resta-=m; }
+    // 2026-12-20 (auditoría): si alcanza para la cuota pero no para su mora, antes se descontaba TODO de la cuota y quedaba
+    // con monto negativo (cuota $100.000 + mora $20.000 y adelanto $110.000 → cuota en −$10.000). Ahora no se aplica:
+    // queda como sobrante y se avisa cuánto falta para cancelarla.
+    else if(resta>=(parseFloat(c.monto)||0)){ gap={c:c,falta:m-resta,mora:mora}; corta=true; }
     else if(!parcial){ parcial={c:c,aplica:resta,mora:mora}; resta=0; }
   });
-  return {full:full,parcial:parcial,sobra:resta,mora:moraTot};
+  return {full:full,parcial:parcial,sobra:resta,mora:moraTot,gap:gap};
 }
 function _finAdelPreview(){
   var el=document.getElementById('finAdelPrev'); if(!el)return;
@@ -9538,7 +9559,8 @@ function _finAdelPreview(){
   var partes=[];
   if(r.full.length)partes.push("cancela cuota"+(r.full.length>1?"s":"")+" "+r.full.map(function(c){return c.nro;}).join(", ")+(r.mora>0?" <span style='color:var(--red)'>(incluye "+fmt(r.mora)+" de mora)</span>":""));
   if(r.parcial)partes.push("descuenta "+fmt(r.parcial.aplica)+" de la cuota "+r.parcial.c.nro+" (queda "+fmt((parseFloat(r.parcial.c.monto)||0)-r.parcial.aplica)+")");
-  if(r.sobra>0)partes.push("<span style='color:var(--yel)'>sobran "+fmt(r.sobra)+" (el plan queda saldado — no se cobra de más)</span>");
+  if(r.gap)partes.push("<span style='color:var(--yel)'>"+fmt(r.sobra)+" no se aplican: para cancelar la cuota "+r.gap.c.nro+" con su mora ("+fmt(r.gap.mora)+") faltan "+fmt(r.gap.falta)+"</span>");
+  else if(r.sobra>0)partes.push("<span style='color:var(--yel)'>sobran "+fmt(r.sobra)+" (el plan queda saldado — no se cobra de más)</span>");
   el.innerHTML="→ "+partes.join(" · ");
 }
 function _finEditarCuota(cuotaId){
@@ -9560,13 +9582,20 @@ function _finGuardarCuota(cuotaId){
 // ── Financiación, para el lote (2026-12-05) ──────────────────────────
 // Lo que antes escribía _finEntregarStock (la mercadería reservada pasa a vendida), sin escribir.
 function _finEntregarPlan(tx, ped){
-  return apiGet("pedidos_catalogo","select=items,estado_envio&id=eq."+ped.id).then(function(rows){
+  return apiGet("pedidos_catalogo","select=items,estado_envio,origen,con_reserva,items_cobrados&id=eq."+ped.id).then(function(rows){
     if(!Array.isArray(rows)) throw new Error("No se pudo leer el pedido. Probá de nuevo.");
     var p=rows[0]; if(!p)return;
     var items=_txArr(p.items), esperas=[];
-    tx.guardas.push({ pedido_id:ped.id });
-    items.forEach(function(it){
+    // 2026-12-20 (auditoría): (1) un pedido transferido SIN reserva nunca apartó mercadería: sale del disponible, no de
+    // "apartado" (antes le sacaba lo apartado a otros pedidos del mismo producto); (2) los productos que ya se cobraron
+    // (y ya salieron del stock) no se vuelven a pasar a vendido.
+    var _sinRes=(typeof _pedSinReserva==='function') && _pedSinReserva(p);
+    var _yaCobE=_txArr(p.items_cobrados).map(function(x){ return parseInt(x,10); });
+    var _mov=function(cant){ return _sinRes ? _dV(VENDEDOR_ID,+cant,{stock_actual:-cant}) : _dV(VENDEDOR_ID,+cant,{reserva:-cant}); };
+    tx.guardas.push({ pedido_id:ped.id, items_cobrados:_txArr(p.items_cobrados) });
+    items.forEach(function(it, _ix){
       if(!it||it.isDecan)return;
+      if(_yaCobE.indexOf(_ix)>=0) return;
       var qty=(it.qty||1)*(it.cajaCant||1);
       var _cid=comboIdDeItem(it);
       if(_cid){
@@ -9574,7 +9603,7 @@ function _finEntregarPlan(tx, ped){
           if(!Array.isArray(ci)) return;
           ci.filter(function(c){return c.producto_id;}).forEach(function(c){
             var cant=(c.cantidad||1)*(it.qty||1);
-            tx.ajustes.push(Object.assign({ pid:c.producto_id, motivo:"Entrega financiada combo "+(ped.nro_orden||'') }, _dV(VENDEDOR_ID,+cant,{reserva:-cant})));
+            tx.ajustes.push(Object.assign({ pid:c.producto_id, motivo:"Entrega financiada combo "+(ped.nro_orden||'') }, _mov(cant)));
             tx.movs.push({ producto_id:c.producto_id, producto_nombre:c.producto_nombre||('Prod #'+c.producto_id), tipo:'venta', cantidad:cant,
               motivo:'Entrega financiada '+(ped.nro_orden||'')+' (combo)', usuario:VENDEDOR_NOMBRE||'sistema', periodo:periodoActual });
           });
@@ -9582,7 +9611,7 @@ function _finEntregarPlan(tx, ped){
         return;
       }
       if(!_esProductoNumerico(it.producto_id))return;
-      tx.ajustes.push(Object.assign({ pid:parseInt(it.producto_id,10), motivo:"Entrega financiada "+(ped.nro_orden||'') }, _dV(VENDEDOR_ID,+qty,{reserva:-qty})));
+      tx.ajustes.push(Object.assign({ pid:parseInt(it.producto_id,10), motivo:"Entrega financiada "+(ped.nro_orden||'') }, _mov(qty)));
       tx.movs.push({ producto_id:parseInt(it.producto_id,10), producto_nombre:it.nombre||'', tipo:"venta", cantidad:qty,
         motivo:"Entrega financiada "+(ped.nro_orden||'')+" (se cobra por cuotas)", usuario:VENDEDOR_NOMBRE||"vendedor", periodo:periodoActual });
     });
@@ -9613,11 +9642,20 @@ function _finQuedanImpagas(finId, pagandose){
 // Lo que antes escribía _finCompletar. Devuelve la función que avisa, para llamarla DESPUÉS de guardar.
 function _finCompletarPlan(tx, f){
   tx.financiaciones.push({ id:f.id, patch:{ estado:'completada' } });
-  tx.pedidos.push({ id:f.pedido_id, patch:{ estado:'cobrado', confirmado_cobro:true, confirmado_at:new Date().toISOString() } });
+  // 2026-12-20 (auditoría): el pedido que se salda por cuotas queda con el período en curso, como en el cobro común
+  var _pcF={ estado:'cobrado', confirmado_cobro:true, confirmado_at:new Date().toISOString() };
+  if(typeof periodoActual!=='undefined' && periodoActual) _pcF.periodo=periodoActual;
+  tx.pedidos.push({ id:f.pedido_id, patch:_pcF });
   var p=Promise.resolve();
   if(!f.entregado){
     p=_finEntregarPlan(tx, {id:f.pedido_id,nro_orden:f.nro_orden}).then(function(){ tx.financiaciones.push({ id:f.id, patch:{ entregado:true } }); });
   }
+  // …y si vino de Marcela, se crea su comisión (el cobro común la crea; acá faltaba)
+  p=p.then(function(){
+    return apiGet("pedidos_catalogo","select=transferida_por_id,nro_orden,items&id=eq."+f.pedido_id).then(function(pr){
+      var pp=Array.isArray(pr)&&pr[0]; if(pp && typeof _txComision==='function') _txComision(tx, pp);
+    }).catch(function(){});
+  });
   return p.then(function(){
     tx.logs.push({ pedido_id:f.pedido_id, pedido_tabla:'pedidos_catalogo', estado:'cobrado', nota:'Financiación completada: todas las cuotas pagadas. Pedido saldado.' });
     return function(){
@@ -9634,7 +9672,7 @@ function _finAdelantar(finId){
   if(monto<=0){toast("Poné el monto del adelanto","twarn");window._finCobrando=false;return;}
   var r=_finAdelCalcular(monto);
   var aplicado=monto-r.sobra;
-  if(aplicado<=0){toast("No hay cuotas impagas a las que aplicar","twarn");window._finCobrando=false;return;}
+  if(aplicado<=0){toast(r.gap?("Con ese monto no alcanza para cancelar la cuota "+r.gap.c.nro+" con su mora: faltan "+fmt(r.gap.falta)):"No hay cuotas impagas a las que aplicar","twarn",6000);window._finCobrando=false;return;}
   var forma=(document.getElementById('finFormaCobro')||{}).value||'efectivo';
   var totC=(f.cuotas||[]).length||'?';
   var det=r.full.map(function(c){return c.nro;}).join(",")+(r.parcial?(r.full.length?"+":"")+"parte de "+r.parcial.c.nro:"");
@@ -9778,13 +9816,20 @@ function _finEntregarAhora(finId){
   var f=window._finVerTmp; if(!f||f.id!==finId)return;
   bellConfirm("¿Entregar la mercadería ahora? El stock reservado pasa a vendido (la plata sigue entrando por cuotas).", function(){
   // 2026-12-05: el stock de todos los productos y la marca de "entregado" van juntos en UNA llamada (antes, producto por producto)
+  if(window._finEntregando) return; window._finEntregando=true;
   var tx=_txNuevo(f.pedido_id);
-  var _entrega=_finEntregarPlan(tx,{id:f.pedido_id,nro_orden:f.nro_orden}).then(function(){
+  // 2026-12-20 (auditoría): antes de entregar se relee el plan: si ya figura entregado (otro teléfono, o un intento
+  // anterior que sí entró) no se saca el stock otra vez.
+  var _entrega=apiGet("financiaciones","select=id,entregado,estado&id=eq."+finId).then(function(fr){
+    if(!Array.isArray(fr)||!fr[0]) throw new Error("no se pudo leer el plan. Probá de nuevo.");
+    if(fr[0].entregado===true) throw new Error("la mercadería de este plan ya figura entregada.");
+    return _finEntregarPlan(tx,{id:f.pedido_id,nro_orden:f.nro_orden});
+  }).then(function(){
     tx.financiaciones.push({ id:finId, patch:{ entregado:true } });
     return _txEnviar(tx,_txToken('fine'));
   });
-  _entrega.then(function(){ toast("📦 Mercadería entregada ✓","tok"); _finVer(finId); loadPedidosWeb(); })
-  .catch(function(e){toast("No se registró la entrega: "+(_txMsg(e)||""),"terr");});
+  _entrega.then(function(){ window._finEntregando=false; toast("📦 Mercadería entregada ✓","tok"); _finVer(finId); loadPedidosWeb(); })
+  .catch(function(e){ window._finEntregando=false; toast("No se registró la entrega: "+(_txMsg(e)||""),"terr"); if(/ya figura entregada/.test(String(e&&e.message))) _finVer(finId); });
   });
 }
 function _finAgregarCuota(finId){
@@ -10039,8 +10084,22 @@ function editarPedido(pedId){
         if(_rg){ var _pC=(prods||[]).find(function(x){ return x.id===Number(_pidC); }); if(_pC) _rgVReprice(cart[_kC],_pC); }
       } else {
         var prodId=it.producto_id||it.id;
-        cart[prodId]={id:prodId,nombre:it.nombre,qty:it.qty||1,seg:it.segmento||"pi",price:it.precio||0,isDecan:false,cajaCant:1,isCosm:false,isRegalo:false,descuento:parseFloat(it.descuento)||0,descMotivo:it.descuento_motivo||""};   // 2026-09-29: conserva el descuento
-        cstate[prodId]={qty:it.qty||1};
+        // 2026-12-20 (auditoría): el mismo producto en DOS renglones (órdenes unificadas UNI-, o un bonificado del mismo
+        // producto que se compra) se pisaba: el pedido se guardaba con menos unidades y se liberaba esa reserva.
+        var _esBonEd=!!(it.isBonificado||it.segmento==='bonificado');
+        if(cart[prodId] && _esBonEd){
+          // el regalo no pisa lo comprado: queda como bonificado (lo recalcula recomputarBonificados si la oferta sigue)
+          cart['bonif_ed_'+prodId]={id:'bonif_ed_'+prodId,prodId:Number(prodId),nombre:it.nombre,qty:it.qty||1,price:0,seg:'bonificado',isBonificado:true,isDecan:false,precioManual:false,descuento:0,descMotivo:''};
+        } else if(cart[prodId] && !cart[prodId]._esBonEd){
+          cart[prodId].qty+=(it.qty||1); cart[prodId].descuento=(cart[prodId].descuento||0)+(parseFloat(it.descuento)||0);
+          cstate[prodId]={qty:cart[prodId].qty};
+        } else {
+          var _bonPrev=(cart[prodId] && cart[prodId]._esBonEd) ? cart[prodId] : null;   // había entrado primero el regalo
+          cart[prodId]={id:prodId,nombre:it.nombre,qty:it.qty||1,seg:it.segmento||"pi",price:it.precio||0,isDecan:false,cajaCant:1,isCosm:false,isRegalo:false,descuento:parseFloat(it.descuento)||0,descMotivo:it.descuento_motivo||""};   // 2026-09-29: conserva el descuento
+          if(_esBonEd) cart[prodId]._esBonEd=true;
+          cstate[prodId]={qty:it.qty||1};
+          if(_bonPrev) cart['bonif_ed_'+prodId]={id:'bonif_ed_'+prodId,prodId:Number(prodId),nombre:_bonPrev.nombre,qty:_bonPrev.qty||1,price:0,seg:'bonificado',isBonificado:true,isDecan:false,precioManual:false,descuento:0,descMotivo:''};
+        }
       }
     });
     updateCartBar();
@@ -10814,7 +10873,7 @@ function _depCargarAlertas(prodsDep){
   if(desde<hace30)desde=hace30;
   var ids=con.map(function(p){return p.id;}).join(",");
   return Promise.all([
-    apiGet("ventas","select=id,producto_id,producto_nombre,cantidad,created_at,vendedor_id,nro_orden,segmento&estado=eq.confirmada&segmento=neq.decan&producto_id=in.("+ids+")&created_at=gte."+encodeURIComponent(desde.toISOString())+"&order=created_at.desc&limit=500"),
+    apiGet("ventas","select=id,producto_id,producto_nombre,cantidad,created_at,vendedor_id,nro_orden,segmento&estado=in.(confirmada,archivada_periodo)&segmento=neq.decan&producto_id=in.("+ids+")&created_at=gte."+encodeURIComponent(desde.toISOString())+"&order=created_at.desc&limit=500"),
     apiGet("deposito_ventas_revision","select=venta_id&created_at=gte."+encodeURIComponent(desde.toISOString())+"&limit=5000")
   ]).then(function(r){
     var ventas=Array.isArray(r[0])?r[0]:[];
@@ -11118,6 +11177,9 @@ function addGasto(){
   var esComisionMarcela = con.toLowerCase().indexOf("comision marcela")>=0||con.toLowerCase().indexOf("comisión marcela")>=0;
   var extra=!!((document.getElementById("gExtra")||{}).checked);
   var _gastoPc={vendedor_id:VENDEDOR_ID,concepto:con,categoria:cat,monto:monto,periodo:periodoActual,aprobado:false,nro_operacion:nroOp,extraordinario:extra};
+  // 2026-12-20 (auditoría): sin traba, un segundo toque mientras subía la foto cargaba el gasto dos veces; y si el
+  // guardado fallaba no avisaba nada.
+  if(window._gastoGuardando) return; window._gastoGuardando=true;
   window._gfFallo=false;   // 2026-12-05: foto del comprobante opcional (si no sube, el gasto se guarda igual)
   (typeof _gfSubir==='function'?_gfSubir('g'):Promise.resolve(null)).then(function(ruta){ if(ruta) _gastoPc.comprobante=ruta; return apiPost("gastos_vendedor",_gastoPc); }).then(function(){
     if(window._gfFallo) toast("La foto no se pudo subir: el gasto quedó cargado sin ella","twarn",4200);
@@ -11131,8 +11193,9 @@ function addGasto(){
     } else {
       toast("Gasto registrado - pendiente aprobacion","tok");
     }
+    window._gastoGuardando=false;
     loadGastos();
-  });
+  }).catch(function(e){ window._gastoGuardando=false; toast("El gasto NO se guardó: "+((e&&e.message)||"probá de nuevo"),"terr",6000); });
   renderComisionWidget();
 }
 
@@ -11203,18 +11266,21 @@ function _cpConfirmar(){
   var motivoTxt="Costo producto — "+motivo+(det?(" ("+det+")"):"")+" · costo aprox "+fmt(total)+" · por "+vend;
   var btn=document.getElementById('_cpBtn'); if(btn){btn.disabled=true;btn.textContent='Descontando...';}
   // Solo se descuenta del stock de la empresa + queda registrado en movimientos_stock (estadísticas).
+  // 2026-12-20 (auditoría): el descuento va como DIFERENCIA por ajustar_stock (antes leía, restaba acá y escribía el número:
+  // una venta o reserva en el medio se pisaba, y quedaba en el historial como edición directa). Si no alcanza, no descuenta.
   apiGet("productos","select=id,stock_actual&id=eq."+p.id).then(function(rows){
-    var pr=rows&&rows[0]; if(!pr){toast('Producto no encontrado','terr'); if(btn){btn.disabled=false;btn.textContent='Descontar del stock';} return;}
-    var antes=pr.stock_actual||0; var nuevo=Math.max(0,antes-qty);
-    var pm=(prods||[]).find(function(x){return x.id===p.id;}); if(pm)pm.stock_actual=nuevo;
-    return apiPatch("productos",{stock_actual:nuevo},"id=eq."+p.id).then(function(){
+    var pr=Array.isArray(rows)&&rows[0]; if(!pr) throw new Error('no se pudo leer el producto. Probá de nuevo.');
+    var antes=pr.stock_actual||0;
+    if(antes<qty) throw new Error('hay '+antes+' u disponibles y querés descontar '+qty+'.');
+    return patchStockFresco(p.id,{stock_actual:-qty},motivoTxt).then(function(res){
+      var nuevo=(res&&res.stock_actual!=null)?res.stock_actual:(antes-qty);
       return apiPost("movimientos_stock",{producto_id:p.id,producto_nombre:p.nombre,tipo:"costo_producto",cantidad:-qty,stock_antes:antes,stock_despues:nuevo,motivo:motivoTxt,usuario:vend}).catch(function(){});
     });
   }).then(function(){
     var _m=document.getElementById('_moCostoProd'); if(_m)_m.remove();
     toast("Stock descontado ✓ ("+qty+"u de "+_prodMl(p.nombre,p.ml)+")","tok");
     if(typeof renderCat==='function')renderCat();
-  }).catch(function(e){ toast("Error: "+(e&&e.message||''),"terr"); var b=document.getElementById('_cpBtn'); if(b){b.disabled=false;b.textContent='Descontar del stock';} });
+  }).catch(function(e){ toast("No se descontó: "+(e&&e.message||''),"terr"); var b=document.getElementById('_cpBtn'); if(b){b.disabled=false;b.textContent='Descontar del stock';} });
 }
 
 // RENDICION
@@ -11276,9 +11342,11 @@ function addRendicion(){
   var fec=document.getElementById("rFec").value;
   var con=document.getElementById("rConc").value.trim()||"Entrega de dinero";
   if(!monto){toast("Ingresa el monto","twarn");return;}
+  if(window._rendGuardando) return; window._rendGuardando=true;   // 2026-12-20: doble toque = dos órdenes de rendición
   apiPost("rendiciones",{vendedor_id:VENDEDOR_ID,monto:monto,concepto:con,tipo:"entrega_dinero",estado:"pendiente",periodo:periodoActual,equiv_usd:usd,cotiz_pagada:cot,fecha_entrega:fec||null,nro_operacion:"ENT-"+Math.floor(100000+Math.random()*900000)}).then(function(){
+    window._rendGuardando=false;
     toast("Orden generada - esperando aprobacion","tok");loadRendicion();loadDineroData();
-  });
+  }).catch(function(e){ window._rendGuardando=false; toast("La orden NO se generó: "+((e&&e.message)||"probá de nuevo"),"terr",6000); });
 }
 
 // RECLAMO - select from ventas
@@ -11463,10 +11531,10 @@ function _confirmarReservarPedContinuar(){
       if(!_orig.length && Array.isArray(window._editandoPedidoOrigItems)) _orig=window._editandoPedidoOrigItems;
       return _diffReservaPedido(_orig, itemsData);
     }).then(function(diffs){
-      var _patchEd={
-        items:JSON.stringify(itemsData),total:total,
-        notas:"Cliente: "+cliente+(tel?" | Tel: "+tel:"")+(nota?" | "+nota:"")+(entregaStr?" | Entrega: "+entregaStr:"")
-      };
+      var _patchEd={ items:JSON.stringify(itemsData),total:total };
+      // 2026-12-20 (auditoría): al editar, las notas se reescribían desde el formulario, que abre vacío: se perdían la
+      // nota, el teléfono y la fecha de entrega que tenía el pedido. Ahora se tocan solo si el vendedor escribió algo.
+      if(tel||nota||entregaStr) _patchEd.notas="Cliente: "+cliente+(tel?" | Tel: "+tel:"")+(nota?" | "+nota:"")+(entregaStr?" | Entrega: "+entregaStr:"");
       // si el vendedor asignó o cambió el cliente mientras editaba, el pedido lo toma
       if(_carritoCliente&&_carritoCliente.id&&_carritoCliente.id!==window._editandoPedidoClienteId){ _patchEd.cliente_id=_carritoCliente.id; }
       // 2026-10-04: guardado ATÓMICO (pedido + liberaciones + reservas + movimientos en una transacción). El token
@@ -11510,7 +11578,12 @@ function _confirmarReservarPedContinuar(){
          && _carritoCliente.cuenta_corriente_habilitada
          && (_carritoCliente.cc_modalidad || 'cuotas') === 'cuotas'){
         // Trigger asincrónico — no bloquea el flujo de reserva de stock
+        // 2026-12-20 (auditoría): este selector NUNCA llegó a abrirse: cuando corre, el cliente del carrito ya se limpió
+        // (_limpiarCarritoCliente) y fallaba en silencio. Se deja igual de apagado, ahora sin el error, hasta que Ger
+        // decida si lo quiere: con un solo plan configurado genera las cuotas solo (con su recargo), y eso cambia cómo
+        // trabajan hoy los vendedores (el plan se genera a mano desde la ficha: "Generar plan de cuotas").
         setTimeout(function(){
+          if(!_carritoCliente || !_carritoCliente.id) return;
           ccAbrirSelectorPlan(pedCreado.id, _carritoCliente.id, total, function(planId){
             // callback opcional, no hace falta hacer nada extra
           });
@@ -11543,11 +11616,14 @@ function _confirmarReservarPedContinuar(){
 
     // Bug 9 fix: si hay cliente registrado, log + CC + actualizar último_pedido
     if(_carritoCliente&&_carritoCliente.id&&!_editId){
+      // 2026-12-20: el cliente se guarda ANTES de limpiar el carrito (la respuesta llega después y lo leía ya vacío:
+      // no se anotaba el historial del pedido ni la fecha de último pedido del cliente).
+      var _cliRes=_carritoCliente;
       // Buscar el id del pedido recién creado para hacer log y movimientos CC
       apiGet("pedidos_catalogo","select=id&nro_orden=eq."+nroOrden+"&limit=1").then(function(rows){
         var nuevoPedId=rows&&rows[0]&&rows[0].id;
         if(!nuevoPedId)return;
-        var c=_carritoCliente;
+        var c=_cliRes;
         _logEstadoPedidoV(nuevoPedId,"en_preparacion","Pedido reservado para cliente por "+VENDEDOR_NOMBRE);
         // Actualizar último_pedido del cliente
         apiPatch("clientes",{ultimo_pedido_at:new Date().toISOString()},"id=eq."+c.id).catch(function(e){console.error("[belle] error silencioso:",e);});
