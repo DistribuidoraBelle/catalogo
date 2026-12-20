@@ -1810,7 +1810,8 @@ function initApp(){
 function loadConfig(){
   Promise.all([
     apiGet("configuracion","select=clave,valor"),
-    apiGet("rendiciones","select=created_at&tipo=eq.saldo_arrastrado&vendedor_id=eq.1&order=created_at.desc&limit=1")
+    apiGet("rendiciones","select=created_at&tipo=eq.saldo_arrastrado&vendedor_id=eq.1&order=created_at.desc&limit=1"),
+    apiGet("historial_periodos","select=fecha_cierre&order=fecha_cierre.desc&limit=1")
   ]).then(function(res){
     var rows=Array.isArray(res[0])?res[0]:[];
     // 2026-12-20: si la configuración no llegó (sin señal al abrir), se reintenta: antes quedaba el dólar de respaldo
@@ -1823,8 +1824,13 @@ function loadConfig(){
       if(r.clave==="regaleria_min_catalogo") window._rgVMin=parseInt(r.valor)||0;
     });
     // Fecha exacta del último cierre = cuando se creó el saldo arrastrado
-    var hist=Array.isArray(res[1])?res[1]:[];
-    if(hist.length&&hist[0].created_at){
+    // 2026-12-20 (auditoría): el inicio del período sale del último CIERRE (historial_periodos). Antes salía del saldo
+    // arrastrado de David, que solo existe si cerró con saldo a favor de la empresa: una semana sin esa fila dejaba el
+    // inicio del período anterior.
+    var hist=Array.isArray(res[1])?res[1]:[], cier=Array.isArray(res[2])?res[2]:[];
+    if(cier.length&&cier[0].fecha_cierre){
+      _setPeriodoDesde(cier[0].fecha_cierre);
+    } else if(hist.length&&hist[0].created_at){
       _setPeriodoDesde(hist[0].created_at);
     }
   }).catch(function(e){ console.warn('[config]', e); });
@@ -5481,25 +5487,32 @@ window.vcGenerarNotifWA = function(clienteId, tipo){
       var saludo = "Hola "+nombre+"!";
       var msg = "";
       if(tipo === 'mora'){
-        msg = saludo+"\n\nTe escribo desde Belle Distribuidora.\n\n";
-        msg += "Tenés *"+fmt(totalDeuda)+"* vencidos en tu cuenta corriente:\n";
+        // 2026-12-20 (auditoría): el mensaje decía "tenés $X vencidos" con TODA la deuda (también lo no vencido) y, si no
+        // había nada vencido, salía con la lista vacía. Ahora suma solo lo vencido y, si no hay, no arma el mensaje.
+        var _lin="", _venc=0;
         pendientes.forEach(function(p){
           var saldo = (parseFloat(p.total)||0) - (parseFloat(p.cobrado_total)||0);
           var d = _ccDiasHasta(p.cc_fecha_vencimiento);
           if(d !== null && d < 0){
-            msg += "• Pedido "+(p.nro_orden||'#'+p.id)+" — "+fmt(saldo)+" (vencido hace "+(-d)+" días)\n";
+            _venc += saldo;
+            _lin += "• Pedido "+(p.nro_orden||'#'+p.id)+" — "+fmt(saldo)+" (vencido hace "+(-d)+" días)\n";
           }
         });
+        if(!_lin){ toast('Este cliente no tiene nada vencido','twarn'); return; }
+        msg = saludo+"\n\nTe escribo desde Belle Distribuidora.\n\n";
+        msg += "Tenés *"+fmt(_venc)+"* vencidos en tu cuenta corriente:\n"+_lin;
         msg += "\n¿Cuándo podés regularizarlo? Avisame por favor.";
       } else if(tipo === 'recordatorio'){
-        msg = saludo+"\n\nTe escribimos desde Belle Distribuidora para recordarte tus próximos vencimientos:\n\n";
+        var _linR="";
         pendientes.forEach(function(p){
           var saldo = (parseFloat(p.total)||0) - (parseFloat(p.cobrado_total)||0);
           var d = _ccDiasHasta(p.cc_fecha_vencimiento);
           if(d !== null && d >= 0 && d <= 7){
-            msg += "• Pedido "+(p.nro_orden||'#'+p.id)+" — "+fmt(saldo)+" vence "+(d===0?'HOY':d===1?'mañana':'en '+d+' días')+"\n";
+            _linR += "• Pedido "+(p.nro_orden||'#'+p.id)+" — "+fmt(saldo)+" vence "+(d===0?'HOY':d===1?'mañana':'en '+d+' días')+"\n";
           }
         });
+        if(!_linR){ toast('No tiene vencimientos en los próximos 7 días','twarn'); return; }
+        msg = saludo+"\n\nTe escribimos desde Belle Distribuidora para recordarte tus próximos vencimientos:\n\n"+_linR;
         msg += "\nCualquier consulta, acá estamos!";
       } else {
         msg = saludo+"\n\nTu saldo en cuenta corriente:\n*"+fmt(totalDeuda)+"*\n\n";
