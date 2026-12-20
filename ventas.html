@@ -1397,13 +1397,15 @@ function apiGetAll(t,f){
   var PAGE=1000,todas=[];
   function traer(off){
     return apiGet(t,f+"&limit="+PAGE+"&offset="+off).then(function(tanda){
-      if(!Array.isArray(tanda))return todas;
-      todas=todas.concat(tanda);
+      // 2026-12-20 (auditoría): si una tanda falla se sigue devolviendo lo que hubo (compatibilidad), pero MARCADO:
+      // las pantallas de plata miran _incompleta para no mostrar "no hay deuda" cuando en realidad no se pudo leer.
+      if(!Array.isArray(tanda)){ todas._incompleta=true; return todas; }
+      var _inc=todas._incompleta; todas=todas.concat(tanda); if(_inc) todas._incompleta=true;
       if(tanda.length===PAGE&&(off/PAGE)<200)return traer(off+PAGE);
       return todas;
     });
   }
-  return traer(0).catch(function(e){console.error("apiGetAll error",t,e);return todas;});
+  return traer(0).catch(function(e){console.error("apiGetAll error",t,e);todas._incompleta=true;return todas;});
 }
 function apiPost(t,d){return api("POST",t,d);}
 function apiPatch(t,d,f){return api("PATCH",t,d,f);}
@@ -12117,7 +12119,7 @@ function loadReclamo(){
   pg.innerHTML="<div class='loading'><div class='spin'></div>Cargando...</div>";
   // Cargar ventas (todas las del vendedor), gastos y rendiciones
   Promise.all([
-    apiGetAll('ventas','select=id,producto_id,producto_nombre,cantidad,precio_unitario,total,segmento,nro_orden,created_at,forma_cobro&vendedor_id=eq.'+VENDEDOR_ID+'&order=created_at.desc&limit=5000'),
+    apiGetAll('ventas','select=id,producto_id,producto_nombre,cantidad,precio_unitario,total,segmento,nro_orden,created_at,forma_cobro&vendedor_id=eq.'+VENDEDOR_ID+'&estado=not.in.(cancelada,eliminada_admin)&order=created_at.desc&limit=5000'),
     api('GET','gastos_vendedor',null,'vendedor_id=eq.'+VENDEDOR_ID+'&order=created_at.desc&limit=50&select=id,concepto,monto,created_at'),
     api('GET','rendiciones',null,'vendedor_id=eq.'+VENDEDOR_ID+'&tipo=neq.reclamo&order=created_at.desc&limit=50&select=id,concepto,monto,created_at'),
     apiGetAll('pedidos_catalogo','select=id,nro_orden,cliente_id,cliente_nombre,items,total,total_con_envio,estado,estado_envio,es_cc,vendedor_id,created_at'),
@@ -12450,14 +12452,16 @@ function _recToggleProducto(prodLineaId){
 }
 
 function enviarReclamo(){
+  // 2026-12-20: doble toque = dos reclamos iguales (la traba se suelta sola por si el envío falla)
+  if(window._recEnviando && Date.now()-window._recEnviando<8000) return; window._recEnviando=Date.now();
   var categoria=document.getElementById('recCategoria').value;
   var tipoObjeto=document.getElementById('recTipoObjeto').value;
   var titulo=document.getElementById('recTitulo').value.trim();
   var desc=document.getElementById('recDesc').value.trim();
   var fotoInput=document.getElementById('recFoto');
 
-  if(!titulo){toast('Escribí un título para el reclamo','twarn');return;}
-  if(!desc){toast('Describí el problema','twarn');return;}
+  if(!titulo){toast('Escribí un título para el reclamo','twarn');window._recEnviando=0;return;}
+  if(!desc){toast('Describí el problema','twarn');window._recEnviando=0;return;}
 
   // Determinar objeto_id y objeto_desc según tipo
   var objetoId = null;
@@ -12502,7 +12506,7 @@ function enviarReclamo(){
       vendedor_id:VENDEDOR_ID,
       vendedor_nombre:VNOMBRE[VENDEDOR_ID]||'Vendedor',
       tipo_objeto:'reclamo',
-      objeto_id:objetoId,
+      objeto_id:(typeof objetoId==='number')?objetoId:null,   // 2026-12-20: las órdenes sin líneas de venta traen un id de texto ('ped1173_0') y el reclamo no se guardaba
       objeto_desc:objetoDesc,
       categoria:categoria,
       titulo:titulo,
@@ -12593,9 +12597,12 @@ function loadReclamosList(){
 
 function cancelarReclamoDavid(id){
   bellConfirm('¿Cancelar este reclamo?', function(){
-  api('PATCH','reclamos',{estado:'cancelado',updated_at:new Date().toISOString()},'id=eq.'+id).then(function(){
+  // 2026-12-20 (auditoría): una devolución YA APLICADA (stock reingresado, plata descontada) no se cancela ni se reabre:
+  // al quedar cancelada, la misma venta se podía devolver otra vez. Solo se cancela lo que sigue pendiente.
+  api('PATCH','reclamos',{estado:'cancelado',updated_at:new Date().toISOString()},'id=eq.'+id+'&estado=eq.pendiente&aplicado=not.is.true').then(function(r){
+    if(Array.isArray(r) && !r.length){ toast('Ese reclamo ya fue resuelto: no se puede cancelar','twarn',5000); loadReclamosList(); return; }
     toast('Reclamo cancelado','tok');loadReclamosList();
-  });
+  }).catch(function(e){ toast('No se canceló: '+((e&&e.message)||'probá de nuevo'),'terr'); });
   });
 }
 
@@ -12640,7 +12647,7 @@ function enviarMensajeVendedor(reclamoId){
   }).then(function(){
     inp.value='';
     // Actualizar estado a pendiente si estaba resuelto/rechazado
-    api('PATCH','reclamos',{estado:'pendiente',updated_at:new Date().toISOString()},'id=eq.'+reclamoId+'&estado=in.(aceptado,rechazado)').catch(function(){});
+    api('PATCH','reclamos',{estado:'pendiente',updated_at:new Date().toISOString()},'id=eq.'+reclamoId+'&estado=in.(aceptado,rechazado)&aplicado=not.is.true').catch(function(){});
     // 🐛 FIX 2026-08-08: verHiloReclamo es un toggle — con el hilo abierto lo CERRABA
     // y el mensaje recién mandado "desaparecía". Se fuerza el refresh cerrándolo antes.
     var _hiloEl=document.getElementById('hilo-'+reclamoId);
@@ -12892,7 +12899,7 @@ function abrirControlDavid(pedidoId){
       var matchId=it.producto_id||null;
       var accion="pendiente";
       if(it.estado_item==="macheado"||it.producto_id)accion="match";
-      else if(it.estado_item==="nuevo")accion="nuevo";
+      else if(it.estado_item==="nuevo"||it.es_nuevo)accion="nuevo";   // 2026-12-20: los nuevos del Ayudante llegan "pendiente" + es_nuevo: no se adivinan por parecido
       else if(it.estado_item==="pendiente_catalogo")accion="pendiente_catalogo";
       if(!matchId&&accion==="pendiente"&&catData.length>0){
         var words=it.nombre_proveedor.toLowerCase().replace(/[^a-z0-9 ]/g," ").split(/ +/).filter(function(w){return w.length>2;});
@@ -13109,6 +13116,8 @@ function confirmarControlDavid(){
         estadoCatalogo = "faltante";
       } else {
         estadoCatalogo = {match:"macheado",nuevo:"nuevo",pendiente_catalogo:"pendiente_catalogo"}[d.catalogoAccion]||"pendiente_catalogo";
+        // 2026-12-20 (auditoría): "Machear" sin haber elegido producto quedaba macheado SIN producto → va a "agregar después"
+        if(estadoCatalogo==="macheado" && !d.prodId) estadoCatalogo="pendiente_catalogo";
       }
       var obs=d.obsFallada||"";
       if(d.cantFallada>0&&!obs)obs="Fallados: "+d.cantFallada;
@@ -13118,6 +13127,10 @@ function confirmarControlDavid(){
       var prodIdGuardar;
       if(!noLlego && d.catalogoAccion==="nuevo"){
         prodIdGuardar = null;
+      } else if(d.catalogoAccion!=="match"){
+        // 2026-12-20 (auditoría): si el vendedor NO lo macheó ("Después" / sin decidir), se conserva el producto que el
+        // renglón ya tenía. Antes se guardaba el producto ADIVINADO por parecido y se le sumaba "en viaje".
+        prodIdGuardar = f.producto_id || null;
       } else if(noLlego){
         prodIdGuardar = d.prodId || f.producto_id || null;
       } else {
@@ -13187,7 +13200,7 @@ function loadDevoluciones(){
   if(!pg)return;
   pg.innerHTML="<div class='loading'><div class='spin'></div>Cargando...</div>";
   Promise.all([
-    apiGetAll("ventas","select=id,producto_id,producto_nombre,cantidad,precio_unitario,total,segmento,nro_orden,created_at,estado&vendedor_id=eq."+VENDEDOR_ID+"&order=created_at.desc&limit=5000"),
+    apiGetAll("ventas","select=id,producto_id,producto_nombre,cantidad,precio_unitario,total,segmento,nro_orden,created_at,estado&vendedor_id=eq."+VENDEDOR_ID+"&estado=not.in.(cancelada,eliminada_admin)&order=created_at.desc&limit=5000"),
     apiGet("reclamos","select=*&vendedor_id=eq."+VENDEDOR_ID+"&clase=eq.devolucion&order=created_at.desc&limit=100").catch(function(){return [];}),
     apiGet("incidencias","select=*&vendedor_id=eq."+VENDEDOR_ID+"&tipo=eq.devolucion&order=created_at.desc&limit=100").catch(function(){return [];}),
     apiGetAll("pedidos_catalogo","select=id,nro_orden,cliente_id,cliente_nombre,items,total,total_con_envio,estado,estado_envio,es_cc,vendedor_id,created_at"),
@@ -13202,7 +13215,7 @@ function loadDevoluciones(){
     // doble descuento de plata).
     window._dvYaDevuelto={};
     histNuevo.forEach(function(r){
-      if(r.estado==='rechazado'||r.estado==='cancelado')return;
+      if((r.estado==='rechazado'||r.estado==='cancelado') && r.aplicado!==true)return;   // una ya aplicada cuenta siempre
       var its=Array.isArray(r.items)?r.items:[];
       its.forEach(function(i){
         if(i&&i.linea_id!=null) window._dvYaDevuelto[i.linea_id]=(window._dvYaDevuelto[i.linea_id]||0)+(parseInt(i.cantidad)||1);
@@ -14362,6 +14375,8 @@ function _vcbzPlazoDef(){
   return n;
 }
 
+// 2026-12-20 (auditoría): ¿la lectura llegó entera? (api() devuelve null en un GET fallido, sin tirar error)
+function _leidoOk(x){ return Array.isArray(x) && !x._incompleta; }
 function _vcbzCargar(cb){
   return Promise.all([
     // 2026-12-05 (rendimiento): antes traía los 8000 pedidos de la historia. Solo hacen falta los que pueden tener saldo
@@ -14372,6 +14387,8 @@ function _vcbzCargar(cb){
     apiGet("financiacion_cuotas","select=*&pagada=is.false&limit=8000").catch(function(){return [];}),
     apiGet("clientes","select=id,nombre,apellido,telefono_principal,vendedor_asignado_id&limit=8000").catch(function(){return [];})
   ]).then(function(d){
+    // sin pedidos, cuotas o planes no se puede decir "no hay nada para cobrar": se avisa que no cargó
+    if(!_leidoOk(d[0])||!_leidoOk(d[1])||!_leidoOk(d[2])||!_leidoOk(d[3])) throw new Error('No se pudieron leer las cobranzas (conexión). Probá de nuevo.');
     var tengo={}, faltan={}; (d[0]||[]).forEach(function(p){ tengo[p.id]=1; });
     (d[1]||[]).forEach(function(c){ if(c.pedido_id && !tengo[c.pedido_id]) faltan[c.pedido_id]=1; });
     (d[2]||[]).forEach(function(f){ if(f.pedido_id && !tengo[f.pedido_id]) faltan[f.pedido_id]=1; });
@@ -14672,7 +14689,7 @@ function _rgoCliente(clienteId, cb){
   apiGet("pedidos_catalogo","select=id,nro_orden,total,total_con_envio,cobrado_total,estado,created_at,cc_fecha_vencimiento"+
          "&cliente_id=eq."+clienteId+"&order=created_at.desc&limit=300")
   .then(function(peds){
-    peds=Array.isArray(peds)?peds:[];
+    if(!Array.isArray(peds)) throw new Error('lectura');   // 2026-12-20: sin lectura no se guarda "sin deuda" en memoria
     var ids=peds.map(function(p){return p.id;});
     if(!ids.length) return {peds:peds, ccq:[], fins:[], finq:[]};
     var enIds='('+ids.join(',')+')';
@@ -14681,12 +14698,12 @@ function _rgoCliente(clienteId, cb){
              "&pedido_id=in."+enIds+"&estado=in.(pendiente,parcial,vencida)&limit=300").catch(function(){return [];}),
       apiGet("financiaciones","select=id,pedido_id,nro_orden,estado&pedido_id=in."+enIds+"&estado=eq.activa&limit=100").catch(function(){return [];})
     ]).then(function(r){
+      if(!Array.isArray(r[0])||!Array.isArray(r[1])) throw new Error('lectura');
       var fins=r[1]||[];
       if(!fins.length) return {peds:peds, ccq:r[0]||[], fins:[], finq:[]};
       return apiGet("financiacion_cuotas","select=id,financiacion_id,nro,monto,pagada_monto,vencimiento,pagada"+
              "&financiacion_id=in.("+fins.map(function(f){return f.id;}).join(',')+")&pagada=is.false&limit=300")
-        .catch(function(){return [];})
-        .then(function(fq){ return {peds:peds, ccq:r[0]||[], fins:fins, finq:fq||[]}; });
+        .then(function(fq){ if(!Array.isArray(fq)) throw new Error('lectura'); return {peds:peds, ccq:r[0]||[], fins:fins, finq:fq}; });
     });
   })
   .then(function(d){
@@ -14815,6 +14832,7 @@ function _rgoClientesLote(ids, cb){
     apiGet("financiacion_cuotas","select=id,financiacion_id,nro,monto,pagada_monto,vencimiento,pagada&pagada=is.false&limit=8000").catch(function(){return [];}),
     apiGet("clientes","select=id,nombre,apellido,bloqueado,bloqueado_motivo,limite_credito,saldo_cc,cuenta_corriente_habilitada,cc_plazo_dias&id=in."+enIds+"&limit=2000").catch(function(){return [];})
   ]).then(function(d){
+    if(!_leidoOk(d[0])||!_leidoOk(d[1])||!_leidoOk(d[2])||!_leidoOk(d[3])||!_leidoOk(d[4])) throw new Error('lectura');   // 2026-12-20
     var peds=d[0]||[], ccq=d[1]||[], fins=d[2]||[], finq=d[3]||[], clis=d[4]||[];
     var pedCli={}; peds.forEach(function(p){ pedCli[p.id]=p.cliente_id; });
     var finCli={}; fins.forEach(function(f){ if(f.pedido_id&&pedCli[f.pedido_id]!=null) finCli[f.id]=pedCli[f.pedido_id]; });
@@ -15145,7 +15163,7 @@ function _ccjCargar(fecha, cb){
   var d0=f+'T00:00:00-03:00', d1=_ccjMas(f,1)+'T00:00:00-03:00';
   Promise.all([
     apiGetAll("ventas","select=id,total,forma_cobro,created_at,producto_nombre,cantidad,nro_orden&vendedor_id=eq."+VENDEDOR_ID+
-      "&estado=eq.confirmada&created_at=gte."+encodeURIComponent(d0)+"&created_at=lt."+encodeURIComponent(d1)+"&limit=3000").catch(function(){return [];}),
+      "&estado=in.(confirmada,archivada_periodo)&created_at=gte."+encodeURIComponent(d0)+"&created_at=lt."+encodeURIComponent(d1)+"&limit=3000").catch(function(){return [];}),
     apiGet("cc_pagos","select=id,monto,forma_pago,fecha,created_at,cliente_id,nota&vendedor_id=eq."+VENDEDOR_ID+
       "&created_at=gte."+encodeURIComponent(d0)+"&created_at=lt."+encodeURIComponent(d1)+"&limit=500").catch(function(){return [];}),
     apiGet("gastos_vendedor","select=id,monto,concepto,categoria,aprobado,created_at&vendedor_id=eq."+VENDEDOR_ID+
@@ -15154,6 +15172,7 @@ function _ccjCargar(fecha, cb){
       "&created_at=gte."+encodeURIComponent(d0)+"&created_at=lt."+encodeURIComponent(d1)+"&limit=200").catch(function(){return [];}),
     apiGet("cierres_caja","select=*&vendedor_id=eq."+VENDEDOR_ID+"&order=fecha.desc&limit=14").catch(function(){return [];})
   ]).then(function(d){
+    if(!_leidoOk(d[0])||!_leidoOk(d[1])||!_leidoOk(d[2])||!_leidoOk(d[3])) throw new Error('No se pudo leer el día (conexión). Probá de nuevo.');   // 2026-12-20
     // 2026-09-25: las ventas de pedidos cobrados por cuenta corriente ya entran como cc_pagos (hoy o antes):
     // no se suman otra vez como venta, si no el efectivo esperado duplicaba cada pedido saldado.
     var vv=d[0]||[]; var nros=[]; vv.forEach(function(v){ if(v.nro_orden&&nros.indexOf(v.nro_orden)<0) nros.push(v.nro_orden); });
@@ -15541,7 +15560,7 @@ function _cdCargarTop(ids, cb){
     rows=Array.isArray(rows)?rows:[];
     var acum={};
     rows.forEach(function(p){
-      if(!p.cliente_id||!Array.isArray(p.items))return;
+      if(!p.cliente_id)return; if(typeof p.items==='string'){ try{ p.items=JSON.parse(p.items); }catch(_e){ p.items=null; } } if(!Array.isArray(p.items))return;
       var a=acum[p.cliente_id]||(acum[p.cliente_id]={});
       p.items.forEach(function(it){
         var nom=String(it&&it.nombre||'').trim(); if(!nom)return;
