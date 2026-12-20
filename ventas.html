@@ -1803,6 +1803,9 @@ function initApp(){
   // alertas de venta en depósito — un solo timer por sesión (se limpia antes de crear otro y en doLogout)
   if(window._depTimer){ clearInterval(window._depTimer); }
   setTimeout(_depAlertasBadge,3500); window._depTimer=setInterval(_depAlertasBadge,10*60*1000);
+  // numerito de la campanita del encabezado (PC): al entrar y cada 3 minutos con la pestaña a la vista
+  setTimeout(function(){ try{ _vNotifBadge(); }catch(e){} },4000);
+  if(!window._vNotifTimer) window._vNotifTimer=setInterval(function(){ try{ if(!document.hidden) _vNotifBadge(); }catch(e){} },180000);
   // realtime: si el sondeo inicial ya se rindió (login tardío), se arranca desde acá (initRealtime es idempotente)
   setTimeout(function(){ try{ if(typeof initRealtime==='function') initRealtime(); }catch(e){} }, 5000);
 }
@@ -14106,6 +14109,7 @@ function _ccChequearCuotas(){
 // ── Centro de notificaciones (campanita) del vendedor ──
 function _appNotisBadge(){
   if(typeof VENDEDOR_ID==='undefined')return;
+  try{ if(typeof _vNotifBadge==='function') _vNotifBadge(); }catch(_e){}
   apiGet("notificaciones_staff","select=id&rol=eq.vendedor&vendedor_id=eq."+VENDEDOR_ID+"&leida=eq.false&limit=100").then(function(r){
     var n=Array.isArray(r)?r.length:0; var b=document.getElementById('_appNotisBadge');
     if(b){ b.textContent=n>9?'9+':String(n); b.style.display=n>0?'flex':'none'; }
@@ -16878,6 +16882,10 @@ function _appVerDinero(){
     _saldoServidor()
   ]).then(function(res){
     var _srvM=res[5]||null;
+    // 2026-12-20 (auditoría): sin la cuenta del servidor y con alguna lectura fallida NO se muestra un saldo (antes: "$0"
+    // sin señal, o un saldo de más si faltaban los gastos o las rendiciones).
+    if(!_srvM && (!_leidoOk(res[0])||!Array.isArray(res[1])||!Array.isArray(res[2])||!Array.isArray(res[3])||!Array.isArray(res[4]))){
+      var _bd=document.getElementById('_appDinBody'); if(_bd) _bd.innerHTML="<div style='color:var(--red);text-align:center;padding:1.5rem'>No se pudo calcular tu saldo (conexión).<br><button class='btn btn-g' style='margin-top:.6rem' onclick='_appVerDinero()'>Reintentar</button></div>"; return; }
     var ventas=Array.isArray(res[0])?res[0]:[], gastos=Array.isArray(res[1])?res[1]:[], rendics=Array.isArray(res[2])?res[2]:[], cobrosCC=Array.isArray(res[3])?res[3]:[];
     var previosCC=(Array.isArray(res[4])?res[4]:[]).reduce(function(s,c){return s+(parseFloat(c.monto)||0);},0);
     var vendido=ventas.reduce(function(s,v){return s+(v.total||0);},0);
@@ -17067,6 +17075,8 @@ function _appVerPedidos(){
     apiGet("productos","select=id,stock_actual,reserva&activo=is.true&limit=2000").catch(function(){return [];}),
     apiGet("combos","select=id,combo_items(producto_id,cantidad,producto_nombre,es_decan)&activo=is.true").catch(function(){return [];})
   ]).then(function(res){
+    // 2026-12-20 (auditoría): si los pedidos no se pudieron leer se avisa (antes: "No hay pedidos pendientes")
+    if(!Array.isArray(res[0])){ var _bp=document.getElementById('_appPedBody'); if(_bp) _bp.innerHTML="<div style='color:var(--red);text-align:center;padding:1.5rem'>No se pudieron cargar los pedidos (conexión).<br><button class='btn btn-g' style='margin-top:.6rem' onclick='_appVerPedidos()'>Reintentar</button></div>"; return; }
     var a=Array.isArray(res[0])?res[0]:[], b=Array.isArray(res[1])?res[1]:[];
     try{
       var _fp=Array.isArray(res[2])?res[2]:[];
@@ -17202,8 +17212,9 @@ function _appVerClientes(){
     "<input id='_appCliSearch' oninput='_appCliRender()' placeholder='🔍 Buscar por nombre o teléfono...' style='width:100%;background:var(--sur2,#26221e);border:1px solid var(--bd);border-radius:11px;padding:.7rem .85rem;color:var(--tx);font-size:.9rem;margin-bottom:.6rem'>"+
     "<div id='_appCliTabs' style='display:flex;gap:.4rem;margin-bottom:.8rem'></div>"+
     "<div id='_appCliBody'><div style='text-align:center;padding:2.5rem;color:var(--tx3)'>Cargando...</div></div>";
-  apiGet("clientes","select=*&order=created_at.desc&limit=1000").then(function(data){
-    window._appCliData=Array.isArray(data)?data:[];
+  apiGet("clientes","select=*&order=created_at.desc&limit=20000").then(function(data){
+    if(!Array.isArray(data)) throw new Error('no se pudieron leer los clientes (conexión). Tocá ↻ para reintentar.');   // 2026-12-20: antes "No hay clientes"
+    window._appCliData=data;
     _appCliRender();
   }).catch(function(e){var b=document.getElementById('_appCliBody');if(b)b.innerHTML="<div style='color:var(--red);text-align:center;padding:1.5rem'>Error: "+(e&&e.message||'')+"</div>";});
 }
@@ -17340,11 +17351,16 @@ function _transferItemsData(items){
     if(item.isCosm){ seg=_rgVSegItem(item); price=item.price; }
     else if(item.isDecan){ seg="decan"; price=item.price; }
     else { var lp=_calcLineaPrecio(item,totalUnits,p||null); seg=lp.seg; price=lp.price; }
-    return{producto_id:(item.isDecan||item.isCosm)?(item.prodId||null):item.id,
+    // 2026-12-20 (auditoría): el regalo por compra tiene id de carrito "bonif_N" y el producto en prodId. Antes se guardaba
+    // producto_id:"bonif_N" sin marca de regalo: la reserva se apartaba bien pero al cobrar ese renglón se salteaba y la
+    // unidad quedaba apartada para siempre.
+    var _fila={producto_id:(item.isDecan||item.isCosm||item.isBonificado)?(item.prodId||null):item.id,
       nombre:item.nombre,qty:item.qty,segmento:seg,precio:price,
-      total:(item.isCosm?_rgVTotItem(item):((price*item.qty)-(item.descuento||0))),
+      total:(item.isCosm?_rgVTotItem(item):(seg==="bonificado"?0:((price*item.qty)-(item.descuento||0)))),
       isDecan:item.isDecan||false,cajaCant:item.cajaCant||1,isCosm:item.isCosm||false,isRegalo:!!item.isRegalo,
       descuento:item.descuento||0,descuento_motivo:item.descMotivo||""};
+    if(item.isBonificado) _fila.isBonificado=true;
+    return _fila;
   });
 }
 function ejecutarTransfer(targetId,targetNombre){
@@ -17376,6 +17392,10 @@ function ejecutarTransfer(targetId,targetNombre){
     origen: 'transferencia', periodo: periodoActual,
     notas_transferencia: "De "+VENDEDOR_NOMBRE+" para "+targetNombre+(conReserva?" [CON RESERVA]":"")
   };
+  // 2026-12-20 (auditoría): el cliente elegido en el carrito viaja con el pedido (antes llegaba sin cliente: no contaba
+  // en Cobranzas ni en el puntaje hasta que lo asignaran a mano, y el cliente quedaba pegado al carrito siguiente).
+  var _cliTr=(typeof _carritoCliente!=='undefined' && _carritoCliente && _carritoCliente.id) ? _carritoCliente.id : null;
+  if(_cliTr) pedidoData.cliente_id=_cliTr;
   if(_pedOrigId) pedidoData._reemplaza={ id:_pedOrigId, nota:'Reemplazado por transferencia — la reserva pasó al pedido nuevo' };
   var log={ estado:'transferido', nota:"Transferido de "+VENDEDOR_NOMBRE+" a "+targetNombre, usuario:VENDEDOR_NOMBRE };
   return plan.then(function(pl){ return _pedidoCrearEnviar(pedidoData, pl.ajustes, pl.movs, ident.token, log); }).then(function(res){
@@ -17383,6 +17403,7 @@ function ejecutarTransfer(targetId,targetNombre){
     if(_pedOrigId){ window._editandoPedidoId=null; window._editandoPedidoOrden=null; window._editandoPedidoToken=null; }
     document.getElementById("moTransfer").classList.remove("open");
     cart={};cstate={};decanState={};
+    try{ if(_cliTr && typeof _limpiarCarritoCliente==='function') _limpiarCarritoCliente(); }catch(_e){}
     updateCartBar();closeDrawer();renderCat();
     loadPedidosWeb();
     var lineasT=[items.length+' producto'+(items.length!==1?'s':'')+' por '+fmt(total), 'Para: '+targetNombre];
@@ -17604,18 +17625,43 @@ function loadDepositoMarcela(){
 var _vNotifData=[], _vNotifOpen=false, _vNotifInterval=null;
 
 function toggleVNotif(){_vNotifOpen?cerrarVNotif():abrirVNotif();}
+// 2026-12-20 (auditoría): la campanita del encabezado (PC) NUNCA cargaba nada: _vNotifData no se llenaba en ningún lado y
+// miraba una tabla vieja (notificaciones). Ahora lee notificaciones_staff, igual que la de la app: las últimas 30 más
+// TODAS las sin leer, y al abrir marca por filtro todo lo anterior a ese momento (el numerito y lo que se marca miran el
+// mismo conjunto).
+function _vNotifFiltro(){ return "rol=eq.vendedor&vendedor_id=eq."+VENDEDOR_ID; }
+function _vNotifBadge(){
+  if(typeof VENDEDOR_ID==='undefined' || !VENDEDOR_ID) return;
+  apiGet("notificaciones_staff","select=id&"+_vNotifFiltro()+"&leida=eq.false&limit=100").then(function(r){
+    if(!Array.isArray(r)) return;
+    var b=document.getElementById('vNotifBadge'); if(!b) return;
+    b.textContent=r.length>=100?'99+':String(r.length); b.style.display=r.length>0?'':'none';
+  }).catch(function(){});
+}
 function abrirVNotif(){
   _vNotifOpen=true;
   document.getElementById('vNotifPanel').classList.add('open');
   document.getElementById('vNotifOverlay').classList.add('open');
-  renderVNotifs();
-  setTimeout(function(){
-    var ids=_vNotifData.filter(function(n){return !n.leida;}).map(function(n){return n.id;});
-    if(ids.length) api('PATCH','notificaciones',{leida:true},'id=in.('+ids.join(',')+')').then(function(){
-      _vNotifData.forEach(function(n){n.leida=true;});
-      var b=document.getElementById('vNotifBadge');if(b)b.style.display='none';
-    });
-  },2000);
+  var list=document.getElementById('vNotifList');
+  if(list) list.innerHTML='<div style="padding:1.5rem;text-align:center;color:#5a5f7a;font-size:.78rem">Cargando...</div>';
+  var _tope=new Date().toISOString();
+  Promise.all([
+    apiGet("notificaciones_staff","select=*&"+_vNotifFiltro()+"&order=created_at.desc&limit=30"),
+    apiGet("notificaciones_staff","select=*&"+_vNotifFiltro()+"&leida=eq.false&order=created_at.desc&limit=200")
+  ]).then(function(rr){
+    if(!Array.isArray(rr[0])){ if(list) list.innerHTML='<div style="padding:1.5rem;text-align:center;color:var(--red);font-size:.78rem">No se pudieron cargar (conexión)</div>'; return; }
+    var rows=rr[0], sin=Array.isArray(rr[1])?rr[1]:[], en={}; rows.forEach(function(n){ en[n.id]=1; });
+    _vNotifData=sin.filter(function(n){ return !en[n.id]; }).concat(rows);
+    renderVNotifs();
+    if(_vNotifData.some(function(n){ return !n.leida; })){
+      setTimeout(function(){
+        apiPatch("notificaciones_staff",{leida:true},_vNotifFiltro()+"&leida=eq.false&created_at=lte."+encodeURIComponent(_tope)).then(function(){
+          _vNotifData.forEach(function(n){ n.leida=true; }); _vNotifBadge();
+          try{ if(typeof _appNotisBadge==='function') _appNotisBadge(); }catch(_e){}
+        }).catch(function(){});
+      },2000);
+    }
+  }).catch(function(){ if(list) list.innerHTML='<div style="padding:1.5rem;text-align:center;color:var(--red);font-size:.78rem">No se pudieron cargar</div>'; });
 }
 function cerrarVNotif(){
   _vNotifOpen=false;
@@ -17632,8 +17678,8 @@ function renderVNotifs(){
     return '<div class="ni'+(n.leida?'':' unread')+'">'+
       '<div class="ni-icon">'+(n.tipo==='meta'?'&#127942;':n.tipo==='reclamo'?'&#128226;':n.tipo==='venta'?'&#128176;':'&#128276;')+'</div>'+
       '<div style="flex:1;min-width:0">'+
-        '<div class="ni-title">'+n.titulo+'</div>'+
-        '<div class="ni-msg">'+n.mensaje+'</div>'+
+        '<div class="ni-title">'+(n.titulo||'')+'</div>'+
+        '<div class="ni-msg">'+(n.mensaje||'')+'</div>'+
         '<div class="ni-time">'+ts+'</div>'+
       '</div>'+
     '</div>';
@@ -18780,7 +18826,7 @@ function ppFiltrarDavid(){
         return norm(it.nombre_proveedor||'').indexOf(q)>=0||norm(it.codigo_proveedor||'').indexOf(q)>=0;
       });
       var matchPed=norm(ped.proveedor||'').indexOf(q)>=0||norm(ped.nro_pedido||'').indexOf(q)>=0;
-      var fecha=new Date(ped.fecha_pedido).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit',timeZone:"America/Argentina/Buenos_Aires"});
+      var fecha=_ppFechaV(ped.fecha_pedido);
       var estColor={pendiente:'var(--yel)',recibido:'var(--green)',controlado:'var(--acc)'}[ped.estado]||'var(--tx3)';
       var estLabel={pendiente:'En camino',recibido:'Recibido',controlado:'Controlado'}[ped.estado]||ped.estado;
       return "<div class='tbl-wrap' style='padding:.7rem .9rem;margin-bottom:.5rem'>"+
@@ -18999,7 +19045,7 @@ function loadRutas(){
       "&order=reparto_at.desc.nullslast,created_at.desc&limit=50"
     ),
     // Borradores del vendedor (todos menos los completados)
-    apiGet("rutas_borradores","select=*&vendedor_id=eq."+VENDEDOR_ID+"&estado=neq.completado&order=updated_at.desc&limit=20").catch(function(){return [];})
+    apiGet("rutas_borradores","select=*&vendedor_id=eq."+VENDEDOR_ID+"&estado=neq.completado&order=updated_at.desc&limit=200").catch(function(){return null;})
   ]).then(function(res){
     _rt.pedidosDisponibles = Array.isArray(res[0]) ? res[0] : [];
     _rt.pedidosTodos = _rt.pedidosDisponibles.slice(); // copia para búsqueda
@@ -19015,6 +19061,10 @@ function loadRutas(){
       (br.pedidos_ids||[]).forEach(function(pid){idsEnBorradores[pid] = true;});
     });
     var huerfanos = _rt.pedidosEnReparto.filter(function(p){return !idsEnBorradores[p.id];});
+    // 2026-12-20 (auditoría): si la lista de borradores NO se pudo leer (mala señal en la calle), no hay cómo saber qué
+    // pedido es huérfano: antes se tomaban TODOS por huérfanos y se los sacaba del reparto. También pasaba con más de 20
+    // borradores (venía cortada).
+    if(!Array.isArray(res[3]) || !Array.isArray(res[2])) huerfanos=[];
     if(huerfanos.length){
       console.warn("[belle] limpiando "+huerfanos.length+" pedido(s) huérfanos en_reparto sin borrador:", huerfanos.map(function(p){return p.id;}));
       huerfanos.forEach(function(p){
