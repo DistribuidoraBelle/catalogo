@@ -200,14 +200,26 @@
   }
   // el "Belle" del saludo usa la misma letra que el logo del sitio
   function fuenteLogo(t){ try{ var m=document.querySelector('.hb-marca .m2'), k=t.querySelector('.an-kb'); if(m&&k){ var ff=getComputedStyle(m).fontFamily; if(ff) k.style.fontFamily=ff; } }catch(e){} }
-  // el 2027 se ilumina con el color de cada explosión
-  var _glowT=0;
-  window._anGlow=function(c){ var now=Date.now(); if(now-_glowT<220) return; _glowT=now;
-    var y=document.querySelector('#anTapa .an-y'); if(!y) return;
-    y.style.setProperty('--an-gc','hsla('+c.h+','+c.s+'%,62%,.75)'); y.classList.remove('an-luz'); void y.offsetWidth; y.classList.add('an-luz'); };
+  // destellos chiquitos sobre el borde de las cifras del 2027 (de a uno, cada tanto)
+  window._anGlow=function(){};
+  var _glT=null;
+  function destellos(){
+    if(_glT) return;
+    _glT=setInterval(function(){
+      if(document.hidden) return;
+      var y=document.querySelector('#anTapa .an-y'); if(!y) return;
+      var g=y.querySelector('.an-gl'); if(!g){ g=document.createElement('i'); g.className='an-gl'; g.setAttribute('aria-hidden','true'); y.appendChild(g); }
+      var sp=y.querySelectorAll('span'); if(!sp.length) return;
+      var d=sp[Math.floor(Math.random()*sp.length)], ry=y.getBoundingClientRect(), rd=d.getBoundingClientRect();
+      var px=[[.22,.2],[.78,.22],[.5,.12],[.85,.55],[.18,.8],[.7,.86]][Math.floor(Math.random()*6)];
+      g.style.left=(rd.left-ry.left+rd.width*px[0])+'px'; g.style.top=(rd.top-ry.top+rd.height*px[1])+'px';
+      g.classList.remove('on'); void g.offsetWidth; g.classList.add('on');
+    },2600);
+  }
   function tapa(wrap){
     var t=document.getElementById('anTapa'), inp=document.getElementById('hbInput');
     if(!t){ t=document.createElement('div'); t.id='anTapa'; t.innerHTML=tapaHTML(); t._fin=!cuenta(); fuenteLogo(t); }
+    try{ if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)) destellos(); }catch(e){}
     var ref=inp && inp.parentNode===wrap ? inp : wrap.firstChild;
     if(t.parentNode!==wrap || t.nextSibling!==ref){ wrap.insertBefore(t, ref); try{ if(window._hbArmar) window._hbArmar(); }catch(e){} }
   }

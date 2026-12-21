@@ -1476,6 +1476,10 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   suma un producto (`CF` / `window._anFestejo`: envuelve `updateCartCount` y festeja solo si la cantidad SUBE, no al cargar; lienzo
   `#anCarroFx` encima de todo; estallan en el carrito de arriba y en el del menú de abajo, el que se vea, que además pega un saltito
   `.an-pop`; colores saturados para que se vean sobre el blanco). En el celular los fuegos de la tapa son chicos y van en los bordes.
+  **Efecto del 2027 rehecho (2026-12-21, Ger: el anterior "horrible", lo quiere "elegante"):** oro champagne pulido (degradé de metal con
+  dos brillos), sombra fina + halo cálido FIJO, entrada con fundido lento de a una cifra, un reflejo crema muy suave cada 9 s y destellos
+  chiquitos de cuatro puntas sobre el borde de las cifras (`destellos()`, `.an-gl`, cada 2,6 s). **Se sacó el brillo de colores que
+  seguía a cada explosión (`_anGlow` quedó vacío) y la franja blanca dura: no volver a ponerlos.**
   **AL AIRE AUTOMÁTICO (2026-12-21, Ger: "el 26 a las 00"):** `index.html › #anCarga` (antes de `#rtCarga`) trae la carpeta SOLO
   del **26/12 00:00 AR** (cuando termina la oferta de Navidad, `fecha_hasta` 2026-12-26 03:00 UTC) al **13/1 00:00 AR**; si la página quedó
   abierta, mira cada 30 s. `anionuevo.js` se apaga solo a las 00:00 del 13/1 (`FIN_TEMA`, `apagar()`: saca todo y devuelve
