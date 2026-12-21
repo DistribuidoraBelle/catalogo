@@ -1476,8 +1476,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   suma un producto (`CF` / `window._anFestejo`: envuelve `updateCartCount` y festeja solo si la cantidad SUBE, no al cargar; lienzo
   `#anCarroFx` encima de todo; estallan en el carrito de arriba y en el del menú de abajo, el que se vea, que además pega un saltito
   `.an-pop`; colores saturados para que se vean sobre el blanco). En el celular los fuegos de la tapa son chicos y van en los bordes.
-  **Falta:** que Ger lo apruebe en la prueba y decidir desde cuándo sale al aire (Navidad termina el 26/12 00:00):
-  ahí se le pone a `index.html` un cargador como `#xmCarga`.
+  **AL AIRE AUTOMÁTICO (2026-12-21, Ger: "el 26 a las 00"):** `index.html › #anCarga` (antes de `#rtCarga`) trae la carpeta SOLO
+  del **26/12 00:00 AR** (cuando termina la oferta de Navidad, `fecha_hasta` 2026-12-26 03:00 UTC) al **13/1 00:00 AR**; si la página quedó
+  abierta, mira cada 30 s. `anionuevo.js` se apaga solo a las 00:00 del 13/1 (`FIN_TEMA`, `apagar()`: saca todo y devuelve
+  `updateCartCount`). Vista previa: **`distribuidorabelle.com/?vista=anionuevo`** (ahí no carga Navidad ni la espera de Navidad de
+  `#hbJuntoJs`). `#anVac` está en las listas de `#hbJuntoCss`. Probado con la fecha simulada (26/12 00:05 → Año Nuevo sin Navidad;
+  13/1 → no carga nada). Para cambiar fechas: `DESDE` / `HASTA` en `#anCarga` y `FIN_TEMA` en `anionuevo.js`; al cambiar algo, subir `V`.
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**

@@ -16,6 +16,8 @@
   var VAC_DESDE=1, VAC_HASTA=12;                 // días de enero sin repartos
   var VAC_FIN=new Date(ANIO+'-01-'+(VAC_HASTA+1<10?'0':'')+(VAC_HASTA+1)+'T00:00:00-03:00').getTime();
   var PRUEBA=!!window._AN_PRUEBA;
+  var FIN_TEMA=new Date(ANIO+'-01-13T00:00:00-03:00').getTime();   // el tema entero se va solo junto con el aviso de vacaciones
+  var APAGADO=false;
   var H=document.documentElement;
   var LITE=/\blite\b/.test(H.className), QUIETO=false;
   try{ QUIETO=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
@@ -312,15 +314,23 @@
     var orig=window.updateCartCount, antes=null, desde=Date.now();
     var total=function(){ try{ return Object.values(window.cart||{}).reduce(function(s,i){ return s+(i&&!i.isBonificado?(i.qty||0):0); },0); }catch(e){ return 0; } };
     var nuevo=function(){ var r=orig.apply(this,arguments), t=total();
-      if(antes!==null && t>antes && Date.now()-desde>1500) { try{ CF.festejo(); }catch(e){} }
+      if(!APAGADO && antes!==null && t>antes && Date.now()-desde>1500) { try{ CF.festejo(); }catch(e){} }
       antes=t; return r; };
-    nuevo._an=true; window.updateCartCount=nuevo;
+    nuevo._an=true; nuevo._orig=orig; window.updateCartCount=nuevo;
     try{ antes=total(); }catch(e){}
   })(0);
 
   // ═════════════════════════════ ARMADO ═════════════════════════════
   function enInicio(){ var hp=document.getElementById('homePage'); return !!hp && hp.style.display!=='none'; }
+  // fuera de fecha (y no es la prueba): se saca todo y el sitio queda como siempre
+  function apagar(){
+    if(APAGADO) return; APAGADO=true;
+    try{ FW.parar(); H.classList.remove('an'); ['anCielo','anFuegos','anTapa','anVac','anCarroFx'].forEach(function(id){ var e=document.getElementById(id); if(e) e.remove(); });
+      if(window.updateCartCount && window.updateCartCount._an && window.updateCartCount._orig) window.updateCartCount=window.updateCartCount._orig; }catch(e){}
+  }
   function armar(){
+    if(APAGADO) return;
+    if(!PRUEBA && Date.now()>=FIN_TEMA){ apagar(); return; }
     try{
       var f=document.getElementById('hbFoto'), wrap=document.getElementById('hbWrap');
       if(!f||!wrap) return;
@@ -331,7 +341,7 @@
   }
   var pend=null;
   try{ new MutationObserver(function(){ if(pend) return; pend=setTimeout(function(){ pend=null; armar(); },60); }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
-  setInterval(tic,1000);
+  setInterval(function(){ tic(); if(!PRUEBA && !APAGADO && Date.now()>=FIN_TEMA) apagar(); },1000);
   armar(); [300,1000,2500,5000].forEach(function(ms){ setTimeout(armar,ms); });
   window._anArmar=armar;
 })();
