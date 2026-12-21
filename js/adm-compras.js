@@ -5129,23 +5129,63 @@ function bcRenderListaCompleta(nombre){
         (esNuestraB?'★ ':isNew?'🆕 ':'')+b+'</option>';
     }).join('');
 
+  // 2026-12-21 (pedido de Ger): más formas de ordenar. Con varias listas sumadas (masc + fem + uni) el "orden original" las
+  // muestra una detrás de la otra; A→Z, marca, ventas o relevancia las mezclan. La clave de cada renglón se calcula UNA vez.
+  if(window._bcListaSort===undefined){ try{ window._bcListaSort=localStorage.getItem('belle_bc_lista_orden')||''; }catch(_eLS){ window._bcListaSort=''; } }
   var _sort=window._bcListaSort||'';
+  var _necVentas=(_sort==='vendidos'||_sort==='relevancia');
+  if(_necVentas && !window._bcVentasAgg && typeof _bcCargarVentasRepo==='function' && !window._bcVentasLoading){
+    _bcCargarVentasRepo(function(){ if(document.getElementById('bcListaContent')) bcRenderListaCompleta(nombre); });
+  }
   if(_sort){
-    filtered=filtered.slice().sort(function(a,b){
-      var ma=bcFindInProds(a), mb=bcFindInProds(b);
-      if(_sort==='barato'){ return (a.precio_usd||0)-(b.precio_usd||0); }
+    var _agg=window._bcVentasAgg||{};
+    var _CATW={S:400,'1':300,'2':200,'3':100,N:0};
+    var _GENW={fem:0,mas:1,U:2};
+    var _nomK=function(it){ return norm(it.nombre_proveedor||'').replace(/^[^a-z0-9]+/,''); };
+    var _k=filtered.map(function(it,pos){
+      var m=bcFindInProds(it);
+      var u90=(m&&_agg[m.id])?(_agg[m.id].u90||0):0;
+      var o={it:it,pos:pos,m:m,nom:_nomK(it),u90:u90};
+      if(_sort==='marca') o.marca=norm(bcGetBrand(it)||'zzz');
+      if(_sort==='genero') o.gen=_GENW.hasOwnProperty(_itGen(it))?_GENW[_itGen(it)]:3;
+      if(_sort==='relevancia'){
+        var r=0;
+        if(m){
+          r+=1000 + Math.min(u90,60)*20 + (_CATW[String(m.cat||'').trim().toUpperCase()]||0);
+          var st=m.stock_actual||0;
+          if(u90>0 && st<=3) r+=300;            // se vende y queda poco: lo primero a mirar
+          if(it.oferta||it._precioBajo) r+=100;
+        } else if(catalogBrands.length>0 && catalogBrands.indexOf(bcGetBrand(it).toUpperCase())>=0){
+          r+=200;                                // no lo tenemos, pero es una marca que trabajamos
+        }
+        o.rel=r;
+      }
+      return o;
+    });
+    var _az=function(a,b){ return a.nom<b.nom?-1:(a.nom>b.nom?1:a.pos-b.pos); };
+    _k.sort(function(a,b){
+      var ma=a.m, mb=b.m, d;
+      if(_sort==='az') return _az(a,b);
+      if(_sort==='za') return -_az(a,b);
+      if(_sort==='marca'){ if(a.marca!==b.marca) return a.marca<b.marca?-1:1; return _az(a,b); }
+      if(_sort==='genero'){ if(a.gen!==b.gen) return a.gen-b.gen; return _az(a,b); }
+      if(_sort==='vendidos'){ d=b.u90-a.u90; if(d) return d; d=(mb?1:0)-(ma?1:0); if(d) return d; return _az(a,b); }
+      if(_sort==='relevancia'){ d=b.rel-a.rel; if(d) return d; return _az(a,b); }
+      if(_sort==='barato'){ d=(a.it.precio_usd||0)-(b.it.precio_usd||0); return d||_az(a,b); }
+      if(_sort==='caro'){ d=(b.it.precio_usd||0)-(a.it.precio_usd||0); return d||_az(a,b); }
       if(_sort==='ahorro'){
-        var aa=(ma&&ma.costo_ind)?(ma.costo_ind-(a.precio_usd||0)):-1e9;
-        var bb=(mb&&mb.costo_ind)?(mb.costo_ind-(b.precio_usd||0)):-1e9;
-        return bb-aa;
+        var aa=(ma&&ma.costo_ind)?(ma.costo_ind-(a.it.precio_usd||0)):-1e9;
+        var bb=(mb&&mb.costo_ind)?(mb.costo_ind-(b.it.precio_usd||0)):-1e9;
+        return (bb-aa)||_az(a,b);
       }
       if(_sort==='sinstock'){
         var sa=ma?(ma.stock_actual||0):9999, sb=mb?(mb.stock_actual||0):9999;
-        return sa-sb;
+        return (sa-sb)||_az(a,b);
       }
-      if(_sort==='sinmatch'){ return (ma?1:0)-(mb?1:0); }
-      return 0;
+      if(_sort==='sinmatch'){ return ((ma?1:0)-(mb?1:0))||_az(a,b); }
+      return a.pos-b.pos;
     });
+    filtered=_k.map(function(o){ return o.it; });
   }
 
   items.forEach(function(_x,_i){ _x._idx=_i; }); // 🛠️ 2026-08 AUDITORÍA: índice directo (items.indexOf por fila era O(n²) por tecla)
@@ -5226,7 +5266,8 @@ function bcRenderListaCompleta(nombre){
       '<td style="padding:.3rem .4rem;text-align:center;white-space:nowrap">'+
         (stockN!==null?
           '<span style="font-weight:700;color:'+(stockN===0?'#f88':stockN<=3?'var(--yel)':'var(--green)')+'">'+stockN+'u</span>'+
-          (viajeN>0?' <span style="font-size:.65rem;color:var(--acc)">&#9992;'+viajeN+'</span>':'')
+          (viajeN>0?' <span style="font-size:.65rem;color:var(--acc)">&#9992;'+viajeN+'</span>':'')+
+          ((_necVentas&&window._bcVentasAgg)?'<div style="font-size:.56rem;color:var(--tx3)" title="Unidades vendidas en los últimos 90 días">🔥 '+(((window._bcVentasAgg[match.id]||{}).u90)||0)+' en 90 d</div>':'')
           :'<span style="color:var(--bd)">-</span>')+
       '</td>'+
       '<td style="padding:.3rem .4rem;text-align:center">'+
@@ -5264,6 +5305,8 @@ function bcRenderListaCompleta(nombre){
     if(clearBtn) clearBtn.style.display=(search||brandF||soloNuestras||fStockL||fGenL||fCatL)?'':'none';
     var nBtn=document.getElementById('bcFiltroNuestrasBtn');
     if(nBtn){nBtn.style.background=soloNuestras?'var(--acc)':'transparent';nBtn.style.color=soloNuestras?'#000':'var(--acc)';}
+    var sortSel=document.getElementById('bcListaSortSel');
+    if(sortSel && sortSel.value!==_sort) sortSel.value=_sort;
     var chipsEl=document.getElementById('bcListaChips');
     if(chipsEl) chipsEl.innerHTML=chipsHtml;
     var tbody=document.getElementById('bcListaTbody');
@@ -5286,12 +5329,11 @@ function bcRenderListaCompleta(nombre){
         '<input id="bcListaSearchInp" type="text" placeholder="Buscar producto..." value="'+searchVal+'" style="width:100%">'+
       '</div>'+
       '<select id="bcListaBrandSel" class="sel" style="min-width:140px">'+brandOpts+'</select>'+
-      '<select id="bcListaSortSel" class="sel" style="min-width:130px" onchange="window._bcListaSort=this.value;bcRenderListaCompleta(\''+nombre.replace(/\'/g,"\\'")+'\')" title="Ordenar la lista">'+
-        '<option value=""'+(_sort===''?' selected':'')+'>Orden original</option>'+
-        '<option value="barato"'+(_sort==='barato'?' selected':'')+'>💲 Más barato</option>'+
-        '<option value="ahorro"'+(_sort==='ahorro'?' selected':'')+'>📉 Mayor ahorro</option>'+
-        '<option value="sinstock"'+(_sort==='sinstock'?' selected':'')+'>📦 Sin stock primero</option>'+
-        '<option value="sinmatch"'+(_sort==='sinmatch'?' selected':'')+'>❌ Sin equiparar primero</option>'+
+      '<select id="bcListaSortSel" class="sel" style="min-width:150px" onchange="window._bcListaSort=this.value;try{localStorage.setItem(\'belle_bc_lista_orden\',this.value);}catch(e){};bcRenderListaCompleta(\''+nombre.replace(/\'/g,"\\'")+'\')" title="Ordenar la lista">'+
+        [['','Orden: como vino la lista'],['relevancia','⭐ Relevancia'],['vendidos','🔥 Más vendidos (90 días)'],['az','🔤 Alfabético A → Z'],['za','🔤 Alfabético Z → A'],
+         ['marca','🏷️ Por marca'],['genero','♀♂ Por género'],['barato','💲 Más barato'],['caro','💎 Más caro'],['ahorro','📉 Mayor ahorro'],
+         ['sinstock','📦 Sin stock primero'],['sinmatch','❌ Sin equiparar primero']].map(function(o){
+          return '<option value="'+o[0]+'"'+(_sort===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+
       '</select>'+
       '<button id="bcFiltroNuestrasBtn" class="btn" style="font-size:.7rem;border:1px solid var(--acc);'+
         (soloNuestras?'background:var(--acc);color:#000;':'background:transparent;color:var(--acc);')+
