@@ -1450,6 +1450,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     cuotas ni pone recargo sin que lo elija el vendedor. `ccGenerarCuotasParaPedido` acepta un plan a medida (`{nro_cuotas, recargo_pct}`).
   - **Registrar pago** sigue sumando todos los pedidos abiertos del cliente y además muestra lo que debe de planes de cuotas (aparte:
     se cobra desde el plan) y la deuda total.
+- **💲 Asistente de precios (2026-12-21, pedido de Ger)** — Stock y precios: columna 💲 antes de los precios (y el encabezado
+  ahora tiene "Total" en Costo USD: antes le faltaba una columna y todo quedaba corrido). `js/adm-precios.js` (`_precioAsistente(id)`):
+  1) cómo sale el precio de hoy (la misma fórmula de `calcP` y de `_productos_sync_precios`: costo redondeado × dólar + ganancias,
+  lista = (Mercado Libre + x3) ÷ 2) · 2) cómo se vende (30 / 90 / 180 días, cuánto le dura el stock, última venta, por tramo) ·
+  3) qué ganan los parecidos (misma categoría y costo ±35 %; mediana de ganancia sobre costo) · 4) sugerencia = mediana de los
+  parecidos ajustada por rotación (parado −15 %, stock > 6 meses −10 %, se vende rápido +10 %, S +5 %, N −10 % salvo que se venda) con
+  piso de 10 % del costo en el x10. "Usar estos valores" pide confirmación y cambia solo `gan_usd_may` / `gan_usd_med`.
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**
