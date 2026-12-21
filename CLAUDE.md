@@ -1480,7 +1480,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   dos brillos), sombra fina + halo cálido FIJO, entrada con fundido lento de a una cifra, un reflejo crema muy suave cada 9 s y destellos
   chiquitos de cuatro puntas sobre el borde de las cifras (`destellos()`, `.an-gl`, cada 2,6 s). **Se sacó el brillo de colores que
   seguía a cada explosión (`_anGlow` quedó vacío) y la franja blanca dura: no volver a ponerlos.**
-  **AL AIRE AUTOMÁTICO (2026-12-21, Ger: "el 26 a las 00"):** `index.html › #anCarga` (antes de `#rtCarga`) trae la carpeta SOLO
+  "Belle te desea" pegado al 2027 (`.an-k` margin-bottom −36 px PC / −22 px celular). **AL AIRE AUTOMÁTICO (2026-12-21, Ger: "el 26 a las 00"):** `index.html › #anCarga` (antes de `#rtCarga`) trae la carpeta SOLO
   del **26/12 00:00 AR** (cuando termina la oferta de Navidad, `fecha_hasta` 2026-12-26 03:00 UTC) al **13/1 00:00 AR**; si la página quedó
   abierta, mira cada 30 s. `anionuevo.js` se apaga solo a las 00:00 del 13/1 (`FIN_TEMA`, `apagar()`: saca todo y devuelve
   `updateCartCount`). Vista previa: **`distribuidorabelle.com/?vista=anionuevo`** (ahí no carga Navidad ni la espera de Navidad de
