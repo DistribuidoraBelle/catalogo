@@ -596,6 +596,63 @@ function _bcParseStarCatalogo(txt, prov){
   });
   return items.length>=5 ? items : null;
 }
+// ── MEGAELECTRONICOS (Importadora Americas S.A.) · catálogo en PDF (2026-12-21) ────────────────────────────────
+// Una tarjeta por producto, agrupadas por "MARCA: ADYAN (7)". pdf.js lo entrega corrido, así:
+//   MARCA: ADYAN (7)  PERFUME MAS ARABE ADYAN AL FARES EDP  100ML (480982)  1630978  Pr. A   U$ 17,50  PERFUME MAS …
+// = nombre (en una o dos líneas, cortado con "..." si es largo) + código + "Pr. A U$ precio". El archivo puede traer varios
+// catálogos pegados (cada uno con su portada "IMPORTADORA AMERICAS S.A. … produto(s)"). Devuelve los ítems, o null si el texto
+// no es de este formato (así siguen probando los demás lectores).
+// Para machear se limpia el nombre: sin el prefijo "PERFUME MAS / FEM / UNI (ARABE)" y sin la referencia entre paréntesis
+// "(480982)" (es un número interno del proveedor, no del perfume). El código del proveedor queda en `codigo` (con él se
+// recuerdan los macheos que se corrigen a mano). Los nombres cortados van con _truncado, igual que el catálogo de STAR.
+function _bcParseAmericasCatalogo(txt, prov){
+  txt=String(txt||'');
+  var reIt=/(?:^|\s)(\d{5,9})\s+Pr\.\s*[A-Z]\s+U\$\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{1,2}|\d+(?:\.\d{1,2})?)/g;
+  if((txt.match(reIt)||[]).length<5) return null;
+  if(!/IMPORTADORA\s+AMERICAS|MARCA:\s*[^()]+\(\d+\)/i.test(txt)) return null;
+  var reMarca=/MARCA:\s*([^()]+?)\s*\(\d+\)/gi;
+  var reCab=/IMPORTADORA\s+AMERICAS[\s\S]*?pr[eé]vio\.?/gi;   // portada de cada catálogo
+  var items=[], vistos={}, marca='';
+  var lim=function(n){
+    return n.replace(/(^|\s)\d{1,3}\s*\/\s*\d{1,3}(?=\s|$)/g,' ')        // número de página "12 / 27"
+            .replace(/\s+/g,' ').trim();
+  };
+  txt.split(/[\r\n\f]+/).forEach(function(pag){
+    pag=pag.replace(reCab,' ');
+    var ult=0, mm; reIt.lastIndex=0;
+    while((mm=reIt.exec(pag))){
+      var trozo=pag.slice(ult, mm.index); ult=reIt.lastIndex;
+      // si en el medio hay un "MARCA: …" se toma la marca y el nombre empieza después
+      var mk, finM=-1; reMarca.lastIndex=0;
+      while((mk=reMarca.exec(trozo))){ marca=mk[1].replace(/\s+/g,' ').trim(); finM=reMarca.lastIndex; }
+      if(finM>=0) trozo=trozo.slice(finM);
+      var crudo=lim(trozo);
+      var trunc=/(\.{2,}|…)\s*$/.test(crudo); if(trunc) crudo=crudo.replace(/\s*(\.{2,}|…)\s*$/,'').trim();
+      // si lo que se cortó fue solo la referencia "(1116…" o el nombre ya llegó hasta los ml ("… EDP 100ML…"), el nombre está entero
+      if(trunc && (/\(\s*\d*\s*$/.test(crudo) || /\d+\s*ML\s*$/i.test(crudo))) trunc=false;
+      var ps=mm[2]; if(ps.indexOf(',')>=0) ps=ps.replace(/\./g,'').replace(',','.');
+      var precio=parseFloat(ps), cod=mm[1];
+      if(!crudo || crudo.length<4 || !(precio>0) || vistos[cod]) continue;
+      vistos[cod]=1;
+      // nombre limpio: sin prefijo de la lista y sin la referencia interna entre paréntesis (entera o cortada al final)
+      var nom=crudo.replace(/^PERFUMES?\s+(MAS(C|CULINO)?|FEM(ININO|ENINO)?|UNI(SEX)?)\s+/i,'').replace(/^PERFUMES?\s+/i,'')
+                   .replace(/^ARABE\s+/i,'')
+                   .replace(/\s*\(\s*\d{3,}\s*\)/g,' ')
+                   .replace(/\s*\(\s*\d*\s*$/,'')
+                   .replace(/\s+/g,' ').trim();
+      if(nom.length<3) continue;
+      // nombre cortado: la última palabra suele quedar por la mitad ("… EDP 10", "… ELIXIR PARFUM INTENS"): para machear se saca
+      var nomM=nom;
+      if(trunc){ var _tk=nom.split(' '), _u=_tk.length?_tk[_tk.length-1].toUpperCase():'';
+        var _esResto=/^\d{1,3}M?L?$/.test(_u) || ['EDP','EDT','EDC','EXDP','EXTRAIT','PARFUM','ELIXIR','EAU','INTENSE','INTENSO','ABSOLU'].some(function(w){ return _u.length<w.length && w.indexOf(_u)===0; });
+        if(_esResto && _tk.length>3) nomM=_tk.slice(0,-1).join(' '); }
+      var it={nombre_proveedor:nom+(trunc?'…':''), nombre_norm:bcNormalizarNombre(nomM), precio_usd:precio, proveedor:prov, codigo:cod, marca:''};
+      if(trunc){ it._truncado=true; it._marcaPag=marca; }
+      items.push(it);
+    }
+  });
+  return items.length>=5 ? items : null;
+}
 // A los nombres cortados les devuelve el nombre entero cuando se puede saber cuál es sin dudas: se busca, entre los
 // nombres completos que ya conocemos de ese proveedor (la lista que estaba cargada —p. ej. la de texto— y los pedidos
 // anteriores), el ÚNICO que empieza igual; si hay varios (mismo perfume en 50 y 100 ml) decide el precio. Si no se
@@ -746,6 +803,9 @@ function bcCargarArchivo(input, modo){
             // STAR · catálogo digital en PDF (tarjetas con CÓD. y US$): tiene su propio lector
             var _star=null; try{ _star=_bcParseStarCatalogo(txt,nombre); }catch(_eS){ console.error('[bc] catálogo STAR',_eS); _star=null; }
             if(_star){ _bcStarCargar(nombre,_star,_modo); return; }
+            // MEGAELECTRONICOS (Importadora Americas) · catálogo en PDF (tarjetas con código y "Pr. A U$"): mismo circuito que STAR
+            var _ame=null; try{ _ame=_bcParseAmericasCatalogo(txt,nombre); }catch(_eA){ console.error('[bc] catálogo Americas',_eA); _ame=null; }
+            if(_ame){ _bcStarCargar(nombre,_ame,_modo); return; }
             var parsed=comprasParseText(txt);
             var items=parsed.map(function(p){var o={nombre_proveedor:p.nombre_proveedor,nombre_norm:bcNormalizarNombre(p.nombre_proveedor),precio_usd:p.precio_usd,proveedor:nombre,codigo:p.codigo||'',marca:p.marca||''}; if(p._precioBajo){o._precioBajo=true;o._precioOriginal=p._precioOriginal;} return o;});
             if(!items.length){items=comprasParseAnyText(txt,nombre).map(function(p){p.nombre_norm=p.nombre_norm||bcNormalizarNombre(p.nombre_proveedor);return p;});}

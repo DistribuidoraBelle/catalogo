@@ -1300,6 +1300,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   corta los nombres largos con "…" (~15%): esos ítems llevan `_truncado`, se intentan completar con nombres ya conocidos del
   proveedor (`_bcStarCompletarNombres`: lista cargada + pedidos anteriores; si hay dos tamaños decide el precio) y su macheo
   manual se recuerda por CÓDIGO (`_bcClavesDe`). Los nombres completos machean igual que la lista de texto (verificado 1635/1635).
+- **Ayudante de compras · proveedor MEGAELECTRONICOS (Importadora Americas S.A., 2026-12-21, pedido de Ger).** Manda la lista como
+  catálogo en PDF: tarjetas agrupadas por "MARCA: X (n)", con nombre (1 o 2 líneas, cortado con "..."), código y "Pr. A U$ 19,50"; un
+  archivo puede traer varios catálogos pegados, cada uno con su portada. Lo lee `_bcParseAmericasCatalogo` (en `js/adm-compras.js`, se
+  prueba después del de STAR y antes de los lectores genéricos; devuelve `null` si el PDF no es de ese formato) y lo carga el mismo
+  circuito de STAR (`_bcStarCargar`: completa nombres cortados con lo ya conocido del proveedor y recuerda por CÓDIGO los macheos
+  corregidos a mano). El nombre se limpia: sin "PERFUME MAS / FEM / UNI (ARABE)" y sin la referencia interna entre paréntesis
+  "(480982)"; si lo único cortado fue esa referencia, el nombre cuenta como entero. `MEGAELECTRONICOS` está en el selector de proveedores.
+  Probado con la lista real de perfumes masculinos (502 renglones, 99 con el nombre cortado de verdad, 150 machean solos contra los 756
+  productos activos), con base de mentira. El macheo es el de siempre (p. ej. un "Elixir" cortado puede quedar con la versión común): se
+  corrige a mano y queda guardado por código.
 - **Auditoría completa de `belle.html` (2026-12-19, pedido de Ger: "pestaña por pestaña, sin errores ni fisuras").** Cómo se hizo
   (herramientas guardadas en `docs/herramientas/panel-pruebas/auditoria/`, leer el `LEEME.md` de la carpeta de arriba): todas las
   llamadas a la base contra el esquema real, ESLint de variables y funciones que no existen, botones que llaman a funciones que no
