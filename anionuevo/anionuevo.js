@@ -40,11 +40,11 @@
       W=Math.max(1,r.width); Hh=Math.max(1,r.height);
       cv.width=Math.round(W*DPR); cv.height=Math.round(Hh*DPR); cx.setTransform(DPR,0,0,DPR,0,0);
     }
-    function escala(){ return W<700 ? .36 : Math.max(.6, Math.min(1.25, W/1300)); }   // celular: fuegos chicos en los bordes, el saludo queda limpio
+    function escala(){ return W<700 ? .27 : Math.max(.6, Math.min(1.25, W/1300)); }   // celular: fuegos chicos en los bordes, el saludo queda limpio
     // dónde explotan: a los costados (el centro queda para el saludo)
     function zona(){
       var cel=W<700, lado=Math.random()<.5?0:1;
-      var x= lado? rnd(cel?.80:.73, cel?.99:.95)*W : rnd(cel?.01:.05, cel?.20:.27)*W;
+      var x= lado? rnd(cel?.86:.73, cel?.99:.95)*W : rnd(cel?.01:.05, cel?.14:.27)*W;
       var y= cel? (Math.random()<.6? rnd(.06,.30)*Hh : rnd(.62,.80)*Hh) : rnd(.10,.48)*Hh;
       return {x:x,y:y};
     }
@@ -59,6 +59,7 @@
     function explotar(c){
       var s=escala(), k=LITE?.55:1, x=c.x, y=c.y, col=c.c, i, n, a, v, sp;
       flashes.push({x:x,y:y,r:170*s,a:.6,c:col});
+      try{ if(window._anGlow) window._anGlow(col); }catch(e){}
       var base={x:x,y:y,px:x,py:y,h:col.h,s:col.s,l:col.l};
       var mk=function(vx,vy,o){ var p={x:x,y:y,px:x,py:y,vx:vx,vy:vy,h:col.h,s:col.s,l:col.l,a:1,ar:.012,arr:.965,g:.045*s,w:1.7,tw:false,cr:false}; for(var q in o) p[q]=o[q]; chispa(p); };
       if(c.tipo==='anillo'){
@@ -188,15 +189,23 @@
   }
   function tapaHTML(){
     var c=cuenta();
-    var anio='<div class="an-y" aria-label="'+ANIO+'">'+String(ANIO).split('').map(function(x){ return '<span>'+x+'</span>'; }).join('')+'</div>';
-    if(!c) return '<div class="an-k">Belle te desea</div>'+anio+'<div class="an-s">¡Feliz '+ANIO+'!</div><div class="an-cdl">Gracias por elegirnos. Que sea un gran año.</div>';
-    return '<div class="an-k">Belle te desea</div>'+anio+'<div class="an-s">¡Feliz Año Nuevo!</div>'+
+    var anio='<div class="an-y" aria-label="'+ANIO+'">'+String(ANIO).split('').map(function(x,i){ return '<span style="--i:'+i+'">'+x+'</span>'; }).join('')+'</div>';
+    var kick='<div class="an-k"><i></i><span class="an-kb">Belle</span><span class="an-kt">te desea</span><i></i></div>';
+    if(!c) return kick+anio+'<div class="an-s">¡Feliz '+ANIO+'!</div><div class="an-cdl">Gracias por elegirnos. Que sea un gran año.</div>';
+    return kick+anio+'<div class="an-s">¡Feliz Año Nuevo!</div>'+
       '<div class="an-cd" role="timer" aria-label="Cuenta regresiva para el '+ANIO+'"><div><b data-an="d">'+c.d+'</b><small>días</small></div><div><b data-an="h">'+pad(c.h)+'</b><small>horas</small></div><div><b data-an="m">'+pad(c.m)+'</b><small>min</small></div><div><b data-an="s">'+pad(c.s)+'</b><small>seg</small></div></div>'+
       '<div class="an-cdl">para recibir el '+ANIO+' juntos</div>';
   }
+  // el "Belle" del saludo usa la misma letra que el logo del sitio
+  function fuenteLogo(t){ try{ var m=document.querySelector('.hb-marca .m2'), k=t.querySelector('.an-kb'); if(m&&k){ var ff=getComputedStyle(m).fontFamily; if(ff) k.style.fontFamily=ff; } }catch(e){} }
+  // el 2027 se ilumina con el color de cada explosión
+  var _glowT=0;
+  window._anGlow=function(c){ var now=Date.now(); if(now-_glowT<220) return; _glowT=now;
+    var y=document.querySelector('#anTapa .an-y'); if(!y) return;
+    y.style.setProperty('--an-gc','hsla('+c.h+','+c.s+'%,62%,.75)'); y.classList.remove('an-luz'); void y.offsetWidth; y.classList.add('an-luz'); };
   function tapa(wrap){
     var t=document.getElementById('anTapa'), inp=document.getElementById('hbInput');
-    if(!t){ t=document.createElement('div'); t.id='anTapa'; t.innerHTML=tapaHTML(); t._fin=!cuenta(); }
+    if(!t){ t=document.createElement('div'); t.id='anTapa'; t.innerHTML=tapaHTML(); t._fin=!cuenta(); fuenteLogo(t); }
     var ref=inp && inp.parentNode===wrap ? inp : wrap.firstChild;
     if(t.parentNode!==wrap || t.nextSibling!==ref){ wrap.insertBefore(t, ref); try{ if(window._hbArmar) window._hbArmar(); }catch(e){} }
   }
@@ -235,6 +244,79 @@
     var ref=(ep && ep.parentNode===wrap)?ep:(rc && rc.parentNode===wrap?rc:null);
     if(ref) wrap.insertBefore(v, ref); else wrap.appendChild(v);
   }
+
+
+  // ═════════════════════════════ FUEGOS EN EL CARRITO ═════════════════════════════
+  // Cada vez que el cliente suma un producto, el carrito (arriba "Mi pedido" y el del menú de abajo, el que se vea) larga
+  // unos fuegos chiquitos y pega un saltito. Se engancha a updateCartCount: solo cuando la cantidad SUBE (no al cargar la página).
+  var CF=(function(){
+    var cv=null, cx=null, W=0, Hh=0, DPR=1, ps=[], raf=0;
+    function rnd(a,b){ return a+Math.random()*(b-a); }
+    function lienzo(){
+      if(cv && cv.isConnected) return true;
+      cv=document.createElement('canvas'); cv.id='anCarroFx'; cv.setAttribute('aria-hidden','true'); document.body.appendChild(cv); cx=cv.getContext('2d'); medir(); return true;
+    }
+    function medir(){ if(!cv) return; DPR=Math.min(2,window.devicePixelRatio||1); W=window.innerWidth; Hh=window.innerHeight; cv.width=Math.round(W*DPR); cv.height=Math.round(Hh*DPR); cx.setTransform(DPR,0,0,DPR,0,0); }
+    var COL=[{h:42,s:100,l:50},{h:355,s:88,l:52},{h:140,s:75,l:40},{h:215,s:92,l:52},{h:285,s:72,l:55},{h:25,s:100,l:52}];   // saturados: se ven sobre el blanco de la barra
+    function estallar(x,y,tam,col,n){
+      for(var i=0;i<n;i++){ var a=Math.random()*Math.PI*2, v=Math.pow(Math.random(),.4)*rnd(.8,1)*tam;
+        ps.push({x:x,y:y,px:x,py:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,h:col.h,s:col.s,l:col.l,a:1,ar:rnd(.018,.026),g:.05,w:rnd(1.2,1.9),tw:Math.random()<.4}); }
+      ps.push({flash:true,x:x,y:y,r:tam*9,a:.7,h:col.h,s:col.s});
+    }
+    function cuadro(){
+      raf=0;
+      cx.globalCompositeOperation='destination-out'; cx.fillStyle='rgba(0,0,0,.22)'; cx.fillRect(0,0,W,Hh);
+      cx.globalCompositeOperation='source-over'; cx.lineCap='round';
+      for(var i=ps.length-1;i>=0;i--){ var p=ps[i];
+        if(p.flash){ var g=cx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r); g.addColorStop(0,'hsla('+p.h+','+p.s+'%,70%,'+(p.a*.45)+')'); g.addColorStop(1,'hsla('+p.h+','+p.s+'%,60%,0)');
+          cx.fillStyle=g; cx.beginPath(); cx.arc(p.x,p.y,p.r,0,Math.PI*2); cx.fill(); p.a-=.12; if(p.a<=0) ps.splice(i,1); continue; }
+        p.px=p.x; p.py=p.y; p.vx*=.955; p.vy=p.vy*.955+p.g; p.x+=p.vx; p.y+=p.vy; p.a-=p.ar;
+        if(p.a<=0){ ps.splice(i,1); continue; }
+        var a=p.a; if(p.tw && a<.5 && Math.random()<.5) a*=.25;
+        cx.strokeStyle='hsla('+p.h+','+p.s+'%,'+(p.a>.8?p.l+18:p.l)+'%,'+a+')'; cx.lineWidth=p.w;
+        cx.beginPath(); cx.moveTo(p.px,p.py); cx.lineTo(p.x+(p.x-p.px)*.6,p.y+(p.y-p.py)*.6); cx.stroke();
+        cx.fillStyle='hsla('+p.h+','+p.s+'%,'+p.l+'%,'+(a*.14)+')'; cx.beginPath(); cx.arc(p.x,p.y,p.w*2.2,0,Math.PI*2); cx.fill();
+      }
+      cx.globalCompositeOperation='source-over';
+      if(ps.length) raf=requestAnimationFrame(cuadro); else cx.clearRect(0,0,W,Hh);
+    }
+    function blancos(){
+      var bm=document.getElementById('bmBottom'), bot=null, bs=bm?bm.querySelectorAll('button,a'):[];
+      for(var i=0;i<bs.length;i++){ if(/carrito|pedido/i.test(bs[i].textContent||'') && bs[i].querySelector('svg')) bot=bs[i]; }
+      var c=[document.querySelector('.cart-btn'), document.getElementById('nvBmCart'), bot], out=[], vistos=[];
+      for(var k=0;k<c.length;k++){ var e=c[k]; if(!e) continue; var r=e.getBoundingClientRect();
+        if(r.width<4 || r.height<4 || r.bottom<0 || r.top>window.innerHeight || r.right<0 || r.left>window.innerWidth) continue;
+        var cx0=r.left+r.width/2, cy0=r.top+r.height/2, rep=false;
+        for(var j=0;j<vistos.length;j++){ if(Math.abs(vistos[j][0]-cx0)<40 && Math.abs(vistos[j][1]-cy0)<40) rep=true; }
+        if(rep) continue; vistos.push([cx0,cy0]); out.push({el:e,x:cx0,y:cy0}); }
+      return out;
+    }
+    return { festejo:function(){
+      var bl=blancos(); if(!bl.length) return;
+      bl.forEach(function(b){ try{ b.el.classList.remove('an-pop'); void b.el.offsetWidth; b.el.classList.add('an-pop'); setTimeout(function(){ b.el.classList.remove('an-pop'); },700); }catch(e){} });
+      if(QUIETO) return;
+      lienzo(); var n=LITE?28:60;
+      bl.forEach(function(b){
+        estallar(b.x,b.y,5.2,COL[0],n);                                         // el dorado, centrado en el carrito
+        setTimeout(function(){ estallar(b.x+rnd(-26,26),b.y-rnd(18,40),4,COL[1+((Math.random()*5)|0)],Math.round(n*.7)); if(!raf) raf=requestAnimationFrame(cuadro); },140);
+        setTimeout(function(){ estallar(b.x+rnd(-30,30),b.y-rnd(10,34),3.4,COL[1+((Math.random()*5)|0)],Math.round(n*.55)); if(!raf) raf=requestAnimationFrame(cuadro); },300);
+      });
+      if(!raf) raf=requestAnimationFrame(cuadro);
+    }, medir:medir };
+  })();
+  window.addEventListener('resize',function(){ CF.medir(); });
+  window._anFestejo=CF.festejo;
+  (function enganchar(n){
+    if(typeof window.updateCartCount!=='function'){ if(n<200) setTimeout(function(){ enganchar(n+1); },100); return; }
+    if(window.updateCartCount._an) return;
+    var orig=window.updateCartCount, antes=null, desde=Date.now();
+    var total=function(){ try{ return Object.values(window.cart||{}).reduce(function(s,i){ return s+(i&&!i.isBonificado?(i.qty||0):0); },0); }catch(e){ return 0; } };
+    var nuevo=function(){ var r=orig.apply(this,arguments), t=total();
+      if(antes!==null && t>antes && Date.now()-desde>1500) { try{ CF.festejo(); }catch(e){} }
+      antes=t; return r; };
+    nuevo._an=true; window.updateCartCount=nuevo;
+    try{ antes=total(); }catch(e){}
+  })(0);
 
   // ═════════════════════════════ ARMADO ═════════════════════════════
   function enInicio(){ var hp=document.getElementById('homePage'); return !!hp && hp.style.display!=='none'; }

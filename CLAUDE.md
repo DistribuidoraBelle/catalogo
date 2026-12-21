@@ -1470,7 +1470,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (`#anVac`, antes de `#envioPromo` o `#hbRects`, solo se inserta si falta: no pelea con los otros bloques; está en la lista de
   `hb-arma`): del 1 al 12 de enero sin repartos, solo retiro en el local, pedir antes del 31/12, desde el 13 normal, calendario de enero
   (lunes a domingo; hoy marcado). Fuera de la prueba se borra solo desde el 13/1. Fechas arriba del archivo (`ANIO`, `VAC_DESDE`,
-  `VAC_HASTA`). **Falta:** que Ger lo apruebe en la prueba y decidir desde cuándo sale al aire (Navidad termina el 26/12 00:00):
+  `VAC_HASTA`). **Segunda vuelta (2026-12-21, Ger: "me gustaron"):** "2027" más grande (196 px PC / 122 px celular) con oro y un brillo que
+  lo recorre, las cifras entran de a una y el número se ilumina con el color de cada explosión (`window._anGlow`, clase `an-luz`); arriba
+  "Belle te desea" con el "Belle" en la letra del logo (`fuenteLogo`) y pegado al 2027; **fuegos en el CARRITO** cada vez que el cliente
+  suma un producto (`CF` / `window._anFestejo`: envuelve `updateCartCount` y festeja solo si la cantidad SUBE, no al cargar; lienzo
+  `#anCarroFx` encima de todo; estallan en el carrito de arriba y en el del menú de abajo, el que se vea, que además pega un saltito
+  `.an-pop`; colores saturados para que se vean sobre el blanco). En el celular los fuegos de la tapa son chicos y van en los bordes.
+  **Falta:** que Ger lo apruebe en la prueba y decidir desde cuándo sale al aire (Navidad termina el 26/12 00:00):
   ahí se le pone a `index.html` un cargador como `#xmCarga`.
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
