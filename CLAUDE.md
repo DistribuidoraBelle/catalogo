@@ -1426,6 +1426,30 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `gastos_vendedor` y está bien, lo que ella VE puede no coincidir. Falta portar la regla o leer de `gastos_vendedor` · la
   campanita de Marcela no carga nada (hoy nadie le manda avisos) · el tope de cantidad de su carrito es disponible + apartado
   (el servidor ya frena al transferir con reserva).
+- **Decisiones de Ger sobre la auditoría de ventas (2026-12-21), hechas:**
+  - **Saldo negativo del vendedor se arrastra** al cerrar el período (`cerrar_periodo`: `if round(v_saldo) <> 0`, rendición
+    `saldo_arrastrado` con monto negativo; el resumen del historial guarda el saldo real). `docs/sql/2026-12-21-saldo-negativo-arrastre.sql`,
+    APLICADO y probado en seco. La vista previa del cierre (`loadCierrePreview`) lo dice: "a favor del vendedor: pasa en negativo".
+  - **Cancelar pedido (panel de ventas) = cartel completo** (`_cancAbrir` → `_cancPintar`, `_cancResumen`, `_cancConfirmar`; lo abre
+    `cancelarPedidoWeb`): muestra pedido, lo cobrado y lo que falta (lo no cobrado se anula), plan de cuotas y cuotas de cuenta
+    corriente (se cierran), cada producto con "vuelve al stock" (destildado = se da de baja: sale de lo apartado / vendido sin sumar al
+    disponible, movimiento `salida`; si el pedido figura entregado arranca todo destildado), y obliga a elegir **qué pasa con la plata
+    cobrada** — "se la devuelvo" (se borran ventas y cobros: el saldo del vendedor baja) o "queda a favor del cliente" (se borran
+    ventas y cobros y entra en el MISMO lote un pago sin pedido por ese monto + `saldos` al cliente: el saldo del vendedor no cambia;
+    probado contra la base en seco) — y **el motivo** (botones + nota). Todo va en el lote de `_cancelarPedidoWebEjecutar(pedId, opc)`
+    (`financiaciones` → `cancelada`). Si parte de lo cobrado es de un período cerrado, avisa que lo revise Ger. Banco:
+    `docs/herramientas/panel-pruebas/cancelar-vend.js`. (El admin y Marcela siguen con su cancelación de siempre.)
+  - **Rutas muestra TODOS los pedidos**: la consulta trae también los de envío `pendiente` (web sin tomar y propios sin preparar;
+    los cobrados con envío pendiente solo de 30 días) y "Armar ruta" tiene la lista **"📦 Pedidos para sumar a la ruta"**
+    (`_rtListaSumarHTML`, Tuyos / Sin tomar). **Sumar un pedido sin dueño a una ruta lo toma** (`_rbTomarParaRuta`: solo si sigue sin
+    asignar, queda en el historial "Tomado por X al sumarlo a su ruta"); lo usan los tres caminos (`_rbAgregarSeleccionado`,
+    `_rbAgregarPedidoABorrador`, `_rbCrearBorrador`).
+  - **Reservar para un cliente con cuenta corriente pregunta SIEMPRE "¿Cómo va a pagar?"** (`_ccReservaPlanAbrir`, reemplaza al
+    selector que nunca se abría): pago inmediato (`es_cc:false`) · cuenta corriente en un solo pago a su plazo (`cc_fecha_vencimiento`)
+    · cada plan guardado del cliente · plan a medida (cuotas y recargo, el recargo arranca en 0) · lo decido después. Nunca arma
+    cuotas ni pone recargo sin que lo elija el vendedor. `ccGenerarCuotasParaPedido` acepta un plan a medida (`{nro_cuotas, recargo_pct}`).
+  - **Registrar pago** sigue sumando todos los pedidos abiertos del cliente y además muestra lo que debe de planes de cuotas (aparte:
+    se cobra desde el plan) y la deuda total.
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**

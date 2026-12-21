@@ -5588,7 +5588,7 @@ window.ccGenerarCuotasParaPedido = function(pedidoId, clienteId, planId, totalPe
   if(!pedidoId || !clienteId){ return Promise.reject(new Error('pedidoId/clienteId requeridos')); }
   return Promise.all([
     apiGet('clientes','select=*&id=eq.'+clienteId+'&limit=1'),
-    planId ? apiGet('cc_planes_cliente','select=*&id=eq.'+planId+'&limit=1') : Promise.resolve([]),
+    (planId && typeof planId!=='object') ? apiGet('cc_planes_cliente','select=*&id=eq.'+planId+'&limit=1') : Promise.resolve(planId && typeof planId==='object' ? [planId] : []),
     // 🐛 FIX 2026-08-08: leer cuotas existentes y el pedido fresco para (a) no duplicar
     // el plan con un doble click y (b) no pisar los pagos parciales previos.
     apiGet('cc_cuotas','select=id&pedido_id=eq.'+pedidoId+'&estado=neq.cancelada&limit=1'),
@@ -5656,7 +5656,7 @@ window.ccGenerarCuotasParaPedido = function(pedidoId, clienteId, planId, totalPe
 
     var fechaVencFinal = fechas[fechas.length - 1];
     var pedidoPatch = {
-      cc_plan_id: planId || null,
+      cc_plan_id: (planId && typeof planId!=='object') ? planId : null,   // 2026-12-21: un plan "a medida" no tiene id
       cc_recargo_pct: recargoPct,
       total_sin_recargo: totalPedido,
       cc_nro_cuotas_real: nroCuotas,
@@ -5676,6 +5676,104 @@ window.ccGenerarCuotasParaPedido = function(pedidoId, clienteId, planId, totalPe
     });
   });
 };
+
+
+// ── "¿Cómo va a pagar este pedido?" al reservar para un cliente de cuenta corriente (2026-12-21) ─────────────────────
+// Opciones: pago inmediato · cuenta corriente en un solo pago a su plazo · cada plan configurado del cliente · plan a
+// medida (cuotas y recargo los pone el vendedor; el recargo arranca en 0) · lo decido después. Las cuotas las arma
+// ccGenerarCuotasParaPedido (la misma de "Generar plan de cuotas" de la ficha).
+function _ccPlanCalc(cli, total, nro, recargo){
+  nro=Math.max(1,parseInt(nro)||1); recargo=parseFloat(recargo)||0;
+  var tot=total*(1+recargo/100), modo=cli.cc_modo_cuotas||'iguales', ent=parseFloat(cli.cc_entrega_inicial_pct)||0, m=[];
+  if(modo==='entrega_inicial' && nro>1 && ent>0){
+    var p1=Math.round(tot*(ent/100)*100)/100, r=Math.floor(((tot-p1)/(nro-1))*100)/100; m.push(p1);
+    for(var i=1;i<nro-1;i++) m.push(r); m.push(Math.round((tot-p1-r*(nro-2))*100)/100);
+  } else { var b=Math.floor((tot/nro)*100)/100; for(var j=0;j<nro-1;j++) m.push(b); m.push(Math.round((tot-b*(nro-1))*100)/100); }
+  var f0=_ccProximaFechaFrecuencia(cli,new Date()), salto=_ccSaltoCuota(cli), mens=((cli.cc_frecuencia||'')==='mensual'), fs=[];
+  for(var k=0;k<nro;k++){ var f=new Date(f0); if(mens) f.setMonth(f.getMonth()+k); else f.setDate(f.getDate()+k*salto); fs.push(f); }
+  return { total:tot, montos:m, fechas:fs };
+}
+function _ccReservaPlanAbrir(pedId, nro, cliId, total){
+  Promise.all([
+    apiGet('clientes','select=*&id=eq.'+cliId+'&limit=1'),
+    apiGet('cc_planes_cliente','select=*&cliente_id=eq.'+cliId+'&activo=eq.true&order=nro_cuotas.asc'),
+    apiGet('cc_cuotas','select=id&pedido_id=eq.'+pedId+'&estado=neq.cancelada&limit=1')
+  ]).then(function(r){
+    var cli=Array.isArray(r[0])&&r[0][0]; if(!cli || !cli.cuenta_corriente_habilitada) return;
+    if(Array.isArray(r[2]) && r[2].length) return;   // ya tiene plan
+    var planes=Array.isArray(r[1])?r[1]:[];
+    window._ccRP={ pedId:pedId, nro:nro, cli:cli, total:total, planes:planes };
+    var nom=((cli.nombre||'')+' '+(cli.apellido||'')).trim();
+    var plazo=parseInt(cli.cc_plazo_dias)||30, vto=new Date(); vto.setDate(vto.getDate()+plazo);
+    var frecLbl={semanal:'semanal',quincenal:'quincenal',mensual:'mensual',cada_10:'cada 10 días',cada_15:'cada 15 días',cada_30:'cada 30 días'}[cli.cc_frecuencia||'']||('cada '+plazo+' días');
+    var op=function(v,ic,t,d,extra){ return "<label class='_ccRPop' data-v='"+v+"' style='display:block;padding:.6rem .75rem;border:2px solid var(--bd);border-radius:9px;cursor:pointer;background:var(--sur)'>"+
+      "<div style='display:flex;gap:.5rem;align-items:flex-start'><input type='radio' name='_ccRP' value='"+v+"' onchange='_ccRPCambio()' style='margin-top:.2rem'>"+
+      "<div style='flex:1'><div style='font-weight:700;font-size:.84rem'>"+ic+" "+t+"</div><div style='font-size:.7rem;color:var(--tx3);margin-top:.1rem'>"+d+"</div>"+(extra||'')+"</div></div></label>"; };
+    var h="<div class='md' style='max-width:600px;width:96%;max-height:92vh;display:flex;flex-direction:column'>";
+    h+="<div class='mh'><div class='mtt'>💳 ¿Cómo va a pagar este pedido?</div></div>";
+    h+="<div class='mb' style='overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:.5rem'>";
+    h+="<div style='background:rgba(196,150,90,.07);border:1px solid rgba(196,150,90,.3);border-radius:8px;padding:.55rem .75rem;font-size:.76rem'>Pedido <b>"+_vcEsc(nro)+"</b> · "+_vcEsc(nom)+" · total <b style='color:var(--acc)'>"+fmt(total)+"</b>"+
+       "<div style='font-size:.66rem;color:var(--tx3);margin-top:.15rem'>Tiene cuenta corriente: paga "+frecLbl+(cli.limite_credito?(' · límite '+fmt(cli.limite_credito)):'')+(parseFloat(cli.saldo_cc)>0.5?(' · tiene '+fmt(cli.saldo_cc)+' a favor'):'')+"</div></div>";
+    h+=op('inmediato','💵','Pago inmediato','Paga al recibir o al contado. No se le arman cuotas y el pedido no queda en su cuenta corriente.');
+    h+=op('cc1','📆','Cuenta corriente, un solo pago','Queda en su cuenta corriente y lo paga entero a su plazo: vence el '+vto.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})+'. Sin recargo.');
+    planes.forEach(function(p){
+      var c=_ccPlanCalc(cli,total,p.nro_cuotas,p.recargo_pct);
+      h+=op('p'+p.id,'🧾','Plan del cliente: '+p.nro_cuotas+' '+(p.nro_cuotas==1?'pago':'cuotas')+((parseFloat(p.recargo_pct)||0)>0?(' · +'+p.recargo_pct+'% de recargo'):' · sin recargo'),
+        p.nro_cuotas+' × ~'+fmt(Math.round(c.total/p.nro_cuotas))+((parseFloat(p.recargo_pct)||0)>0?(' · total '+fmt(c.total)):'')+(p.nombre?(' · '+_vcEsc(p.nombre)):''));
+    });
+    h+=op('medida','✏️','Plan a medida','Elegís cuántas cuotas y si lleva recargo (arranca en 0 %).',
+      "<div id='_ccRPMed' style='display:none;gap:.5rem;margin-top:.45rem;flex-wrap:wrap;align-items:center;font-size:.74rem'>Cuotas <input id='_ccRPn' type='number' min='2' max='24' value='2' oninput='_ccRPCambio()' style='width:64px;padding:.3rem .4rem;border:1px solid var(--bd);border-radius:6px;background:var(--sur2);color:var(--tx)'>"+
+      " Recargo % <input id='_ccRPr' type='number' min='0' max='100' step='0.5' value='0' oninput='_ccRPCambio()' style='width:70px;padding:.3rem .4rem;border:1px solid var(--bd);border-radius:6px;background:var(--sur2);color:var(--tx)'></div>");
+    h+=op('despues','⏳','Lo decido después','Queda reservado en su cuenta corriente sin plan. Lo armás cuando quieras desde la ficha del cliente («Generar plan de cuotas»).');
+    if(!planes.length) h+="<div style='font-size:.68rem;color:var(--tx3)'>Este cliente no tiene planes de cuotas guardados: podés usar «Plan a medida» o configurarle planes en su cuenta corriente.</div>";
+    h+="<div id='_ccRPPrev' style='display:none;background:var(--sur2);border:1px solid var(--bd);border-radius:8px;padding:.55rem .75rem'></div>";
+    h+="</div><div class='mf' style='display:flex;justify-content:flex-end;gap:.5rem'><button id='_ccRPBtn' class='btn btn-a' disabled style='opacity:.5' onclick='_lockClick(this,function(){return _ccRPConfirmar();})'>✅ Confirmar</button></div></div>";
+    var old=document.getElementById('_moCCReservaPlan'); if(old) old.remove();
+    var mo=document.createElement('div'); mo.className='mo open'; mo.id='_moCCReservaPlan'; mo.style.zIndex='999999'; mo.innerHTML=h; document.body.appendChild(mo);
+  }).catch(function(e){ console.warn('[cc plan reserva]',e); toast("No se pudo abrir la elección del plan. Lo podés armar desde la ficha del cliente.","twarn",6000); });
+}
+function _ccRPElegido(){
+  var R=window._ccRP, rd=document.querySelector('#_moCCReservaPlan input[name=_ccRP]:checked'); if(!R||!rd) return null;
+  var v=rd.value;
+  if(v==='medida') return { v:v, nro:Math.max(2,Math.min(24,parseInt((document.getElementById('_ccRPn')||{}).value)||2)), rec:Math.max(0,parseFloat((document.getElementById('_ccRPr')||{}).value)||0) };
+  if(v.charAt(0)==='p'){ var p=R.planes.find(function(x){ return 'p'+x.id===v; }); return p?{ v:v, plan:p, nro:p.nro_cuotas, rec:parseFloat(p.recargo_pct)||0 }:null; }
+  return { v:v };
+}
+function _ccRPCambio(){
+  var R=window._ccRP, e=_ccRPElegido(); if(!R) return;
+  document.querySelectorAll('#_moCCReservaPlan ._ccRPop').forEach(function(l){ var on=e&&l.getAttribute('data-v')===e.v; l.style.borderColor=on?'var(--acc)':'var(--bd)'; l.style.background=on?'rgba(196,150,90,.07)':'var(--sur)'; });
+  var med=document.getElementById('_ccRPMed'); if(med) med.style.display=(e&&e.v==='medida')?'flex':'none';
+  var pv=document.getElementById('_ccRPPrev'), btn=document.getElementById('_ccRPBtn');
+  if(btn){ btn.disabled=!e; btn.style.opacity=e?'1':'.5'; }
+  if(!pv) return;
+  if(e && e.nro){
+    var c=_ccPlanCalc(R.cli,R.total,e.nro,e.rec), h="<div style='font-size:.64rem;color:var(--tx3);text-transform:uppercase;font-weight:700;margin-bottom:.3rem'>📅 Así quedan las cuotas</div>";
+    c.fechas.forEach(function(f,i){ h+="<div style='display:flex;justify-content:space-between;font-size:.74rem;padding:.15rem 0;border-bottom:1px solid var(--bd)'><span>Cuota "+(i+1)+"/"+e.nro+"</span><span><b>"+fmt(c.montos[i])+"</b> <span style='color:var(--tx3)'>"+f.toLocaleDateString('es-AR',{weekday:'short',day:'2-digit',month:'2-digit'})+"</span></span></div>"; });
+    if(e.rec>0) h+="<div style='font-size:.68rem;color:var(--yel);margin-top:.3rem'>Con el "+e.rec+"% de recargo el total pasa de "+fmt(R.total)+" a <b>"+fmt(c.total)+"</b>.</div>";
+    pv.innerHTML=h; pv.style.display='block';
+  } else { pv.style.display='none'; }
+}
+function _ccRPConfirmar(){
+  var R=window._ccRP, e=_ccRPElegido(); if(!R||!e){ toast("Elegí cómo va a pagar","twarn"); return; }
+  var cerrar=function(){ var m=document.getElementById('_moCCReservaPlan'); if(m) m.remove(); };
+  var log=function(t){ try{ _logEstadoPedidoV(R.pedId,'plan_pago',t); }catch(_e){} };
+  if(e.v==='inmediato'){
+    return apiPatch('pedidos_catalogo',{es_cc:false},'id=eq.'+R.pedId).then(function(){ log('Pago inmediato (sin cuenta corriente) — lo eligió '+VENDEDOR_NOMBRE); cerrar(); toast("Listo: pago inmediato, sin cuotas","tok"); try{ loadPedidosWeb(); }catch(_e){} });
+  }
+  if(e.v==='cc1'){
+    var plazo=parseInt(R.cli.cc_plazo_dias)||30, vto=new Date(); vto.setDate(vto.getDate()+plazo);
+    var v=vto.getFullYear()+'-'+String(vto.getMonth()+1).padStart(2,'0')+'-'+String(vto.getDate()).padStart(2,'0');
+    return apiPatch('pedidos_catalogo',{es_cc:true,cc_fecha_vencimiento:v},'id=eq.'+R.pedId).then(function(){ log('Cuenta corriente, un solo pago (vence '+v+') — lo eligió '+VENDEDOR_NOMBRE); cerrar(); toast("Listo: cuenta corriente, vence el "+vto.toLocaleDateString('es-AR'),"tok"); try{ loadPedidosWeb(); }catch(_e){} });
+  }
+  if(e.v==='despues'){ cerrar(); toast("Queda sin plan: lo armás desde la ficha del cliente cuando quieras","tok",5000); return; }
+  var planArg=e.plan?e.plan.id:{ nro_cuotas:e.nro, recargo_pct:e.rec };
+  return apiPatch('pedidos_catalogo',{es_cc:true},'id=eq.'+R.pedId).then(function(){
+    return ccGenerarCuotasParaPedido(R.pedId, R.cli.id, planArg, R.total);
+  }).then(function(res){
+    log((e.plan?'Plan del cliente':'Plan a medida')+': '+e.nro+' cuota'+(e.nro!==1?'s':'')+(e.rec>0?(' con '+e.rec+'% de recargo'):' sin recargo')+' — lo eligió '+VENDEDOR_NOMBRE);
+    cerrar(); toast("✅ "+res.cuotas.length+" cuota"+(res.cuotas.length!==1?'s':'')+" armadas","tok"); try{ loadPedidosWeb(); }catch(_e){}
+  }).catch(function(err){ toast("No se armaron las cuotas: "+((err&&err.message)||err)+". Probá de nuevo o armalas desde la ficha.","terr",7000); throw err; });
+}
 
 window.ccAbrirSelectorPlan = function(pedidoId, clienteId, totalPedido, callback){
   Promise.all([
@@ -9944,19 +10042,205 @@ function _finChequearVencimientos(){
 
 // (función confirmarCobro eliminada en la auditoría 2026-09-25: no tenía uso y arrastraba errores de stock/ventas)
 
-function cancelarPedidoWeb(pedId,btn){
-  bellConfirm("Cancelar pedido? El stock se devuelve al inventario. Si ya estaba cobrado, también se borran las ventas y el pago CC.",function(){
-  // 2026-10-04: _lockBtn bloquea el doble clic y re-habilita el botón al terminar o al fallar
-  // (antes quedaba deshabilitado para siempre si algo fallaba)
-  return _lockBtn(btn, function(){ return _cancelarPedidoWebEjecutar(pedId); }, {texto:"Cancelando...", timeout:30000});
+// ── Cancelar pedido: cartel con TODO antes de confirmar (2026-12-21, pedido de Ger) ───────────────────────────────
+// Antes salía un "¿Cancelar?" y listo. Ahora el vendedor ve qué se cobró y qué no, el plan de cuotas, qué mercadería
+// estaba apartada o entregada, y elige: qué hace con la plata cobrada (se le devuelve al cliente o queda a su favor),
+// qué productos vuelven al stock y por qué cancela. Lo no cobrado se anula; lo cobrado no se pierde (se devuelve o queda a favor).
+var _CANC_MOTIVOS=['El cliente se arrepintió','No pagó / no contesta','Error al cargar el pedido','Se rehace en otro pedido','Sin stock / no llegó la mercadería','Otro'];
+function cancelarPedidoWeb(pedId,btn){ return _cancAbrir(pedId); }
+function _cancAbrir(pedId){
+  var prev=document.getElementById('_moCancPed'); if(prev) prev.remove();
+  toast("Revisando el pedido…","tok",1500);
+  return Promise.all([
+    apiGet("pedidos_catalogo","select=*&id=eq."+pedId+"&limit=1"),
+    apiGet("financiaciones","select=id,estado,entregado,total_plan&pedido_id=eq."+pedId+"&limit=10"),
+    apiGet("cc_pagos_aplicaciones","select=pago_id,monto_aplicado&pedido_id=eq."+pedId+"&limit=200"),
+    apiGet("cc_cuotas","select=id,monto,monto_pagado,estado&pedido_id=eq."+pedId+"&limit=200")
+  ]).then(function(r){
+    var ped=Array.isArray(r[0])&&r[0][0];
+    if(!Array.isArray(r[0])){ toast("No se pudo leer el pedido (conexión). Probá de nuevo.","terr",5000); return; }
+    if(!ped){ toast("Pedido no encontrado","terr"); return; }
+    if(ped.vendedor_id && ped.vendedor_id!==VENDEDOR_ID){ toast("Este pedido lo reservó otro vendedor","twarn"); return; }
+    if(ped.estado==='cancelado'){ toast('Ese pedido ya estaba cancelado','twarn'); loadPedidosWeb(); return; }
+    if(!Array.isArray(r[1])||!Array.isArray(r[2])||!Array.isArray(r[3])){ toast("No se pudo leer todo lo del pedido (conexión). Probá de nuevo.","terr",5000); return; }
+    var nro=ped.nro_orden||("WEB-"+pedId);
+    var fins=r[1].filter(function(f){ return f && (f.estado==null||f.estado==='activa'); });
+    var finIds=fins.map(function(f){ return f.id; });
+    var pagoIds=r[2].map(function(a){ return a.pago_id; }).filter(Boolean);
+    return Promise.all([
+      apiGet("ventas","select=total,estado,periodo,forma_cobro&nro_orden=eq."+encodeURIComponent(nro)+"&estado=in.(confirmada,archivada_periodo)&limit=500"),
+      finIds.length?apiGet("financiacion_cuotas","select=financiacion_id,nro,monto,pagada,pagada_monto&financiacion_id=in.("+finIds.join(',')+")&limit=200"):Promise.resolve([]),
+      pagoIds.length?apiGet("cc_pagos","select=id,periodo,forma_pago,monto&id=in.("+pagoIds.join(',')+")&limit=200"):Promise.resolve([]),
+      ped.cliente_id?apiGet("clientes","select=id,nombre,apellido,saldo_cc&id=eq."+ped.cliente_id+"&limit=1"):Promise.resolve([])
+    ]).then(function(r2){
+      if(!Array.isArray(r2[0])||!Array.isArray(r2[1])||!Array.isArray(r2[2])){ toast("No se pudo leer lo cobrado del pedido (conexión). Probá de nuevo.","terr",5000); return; }
+      _cancPintar({ ped:ped, nro:nro, fins:fins, cuotasFin:r2[1], apps:r[2], ccCuotas:r[3], ventas:r2[0], pagos:r2[2], cli:(Array.isArray(r2[3])&&r2[3][0])||null });
+    });
+  }).catch(function(e){ console.error('[cancelar abrir]',e); toast("No se pudo abrir: "+((e&&e.message)||e),"terr",5000); });
+}
+function _cancPintar(D){
+  var ped=D.ped, items=_txArr(ped.items), idxCob=_txArr(ped.items_cobrados);
+  var sum=function(a,f){ return a.reduce(function(s,x){ return s+(parseFloat(f(x))||0); },0); };
+  var total=parseFloat(ped.total_con_envio)||parseFloat(ped.total)||0;
+  var vVentas=sum(D.ventas,function(v){return v.total;}), vApps=sum(D.apps,function(a){return a.monto_aplicado;});
+  var cobrado=Math.max(vVentas, vApps, parseFloat(ped.cobrado_total)||0, parseFloat(ped.cobrado_parcial)||0);
+  cobrado=Math.round(cobrado);
+  var falta=Math.max(0, Math.round(total-cobrado));
+  var perViejo=D.ventas.some(function(v){ return v.estado==='archivada_periodo' || (v.periodo && typeof periodoActual!=='undefined' && periodoActual && v.periodo!==periodoActual); })
+            || D.pagos.some(function(p){ return p.periodo && typeof periodoActual!=='undefined' && periodoActual && p.periodo!==periodoActual; });
+  var formas={}; D.pagos.forEach(function(p){ formas[p.forma_pago||'efectivo']=1; }); D.ventas.forEach(function(v){ formas[v.forma_cobro||'efectivo']=1; });
+  var forma=Object.keys(formas).length===1?Object.keys(formas)[0]:'efectivo';
+  var entregado=(ped.estado_envio==='entregado') || D.fins.some(function(f){return f.entregado===true;});
+  var finEntregada=D.fins.some(function(f){return f.entregado===true;});
+  var sinRes=_pedSinReserva(ped);
+  var cli=D.cli, cliNom=cli?((cli.nombre||'')+' '+(cli.apellido||'')).trim():(ped.cliente_nombre||'Sin cliente');
+  var estTxt={reservado:'Reservado',pendiente:'Pendiente',cobrado:'Cobrado',cobrado_parcial:'Cobrado en parte',en_preparacion:'En preparación'}[ped.estado]||ped.estado||'—';
+  var envTxt={pendiente:'sin entregar',en_preparacion:'en preparación',entregado:'ENTREGADO'}[ped.estado_envio]||'sin entregar';
+  var f=new Date(ped.created_at).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'});
+
+  // renglones
+  var rows=[];
+  items.forEach(function(it,i){
+    if(it.isDecan) return;
+    var esCombo=!!comboIdDeItem(it);
+    if(!esCombo && !_esProductoNumerico(it.producto_id)) return;
+    var cob=finEntregada||(idxCob.length?(idxCob.indexOf(i)>=0):(ped.estado==='cobrado'||ped.confirmado_cobro===true));
+    var tocable=!(sinRes && !cob);
+    rows.push({ i:i, nom:(it.nombre||('Producto #'+it.producto_id)), q:(it.qty||1)*(it.cajaCant||1), cob:cob, tocable:tocable, combo:esCombo });
   });
+  window._cancD={ D:D, rows:rows, cobrado:cobrado, falta:falta, forma:forma, perViejo:perViejo, total:total };
+
+  var cardS="background:var(--sur2);border:1px solid var(--bd);border-radius:10px;padding:.7rem .85rem";
+  var tit=function(t){ return "<div style='font-size:.68rem;color:var(--tx3);text-transform:uppercase;font-weight:700;letter-spacing:.04em;margin-bottom:.45rem'>"+t+"</div>"; };
+  var h="<div class='md' style='max-width:620px;width:96%;max-height:92vh;display:flex;flex-direction:column'>";
+  h+="<div class='mh'><div class='mtt'>🛑 Cancelar pedido "+_vcEsc(D.nro)+"</div><button class='btn btn-g xb' onclick=\"document.getElementById('_moCancPed').remove()\">✕</button></div>";
+  h+="<div class='mb' style='overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:.65rem'>";
+  // 1. resumen
+  h+="<div style='"+cardS+"'>"+tit('El pedido');
+  h+="<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.4rem;font-size:.8rem'>";
+  h+="<div><div style='color:var(--tx3);font-size:.66rem'>Cliente</div><b>"+_vcEsc(cliNom)+"</b></div>";
+  h+="<div><div style='color:var(--tx3);font-size:.66rem'>Fecha</div><b>"+f+"</b></div>";
+  h+="<div><div style='color:var(--tx3);font-size:.66rem'>Estado</div><b>"+_vcEsc(estTxt)+"</b> · <span style='color:"+(entregado?'var(--yel)':'var(--tx2)')+"'>"+envTxt+"</span></div>";
+  h+="<div><div style='color:var(--tx3);font-size:.66rem'>Total</div><b>"+fmt(total)+"</b></div>";
+  h+="</div></div>";
+  // 2. plata
+  h+="<div style='"+cardS+"'>"+tit('La plata');
+  h+="<div style='display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem'>";
+  h+="<div style='flex:1;min-width:120px;background:var(--sur);border-radius:8px;padding:.45rem .6rem'><div style='font-size:.64rem;color:var(--tx3)'>Ya cobrado</div><div style='font-weight:800;color:var(--green);font-size:1rem'>"+fmt(cobrado)+"</div></div>";
+  h+="<div style='flex:1;min-width:120px;background:var(--sur);border-radius:8px;padding:.45rem .6rem'><div style='font-size:.64rem;color:var(--tx3)'>Falta cobrar</div><div style='font-weight:800;color:var(--red);font-size:1rem'>"+fmt(falta)+"</div></div>";
+  h+="</div>";
+  if(falta>0) h+="<div style='font-size:.74rem;color:var(--tx2);margin-bottom:.45rem'>Lo que falta cobrar (<b>"+fmt(falta)+"</b>) se anula: el cliente deja de deberlo.</div>";
+  if(cobrado>0){
+    h+="<div style='font-size:.76rem;font-weight:700;margin:.2rem 0 .35rem'>¿Qué pasa con los "+fmt(cobrado)+" que ya cobraste? <span style='color:var(--red)'>*</span></div>";
+    var op=function(v,t,d,dis){ return "<label style='display:flex;gap:.5rem;align-items:flex-start;padding:.5rem .6rem;border:1px solid var(--bd);border-radius:8px;margin-bottom:.35rem;cursor:"+(dis?'not-allowed;opacity:.5':'pointer')+"'><input type='radio' name='_cancPlata' value='"+v+"' "+(dis?'disabled':'')+" onchange='_cancResumen()' style='margin-top:.15rem'><span><b style='font-size:.8rem'>"+t+"</b><br><span style='font-size:.7rem;color:var(--tx3)'>"+d+"</span></span></label>"; };
+    h+=op('devolver','💸 Se la devuelvo al cliente','Se borran las ventas y los cobros de este pedido. Tu saldo baja '+fmt(cobrado)+': es la plata que le devolvés.');
+    h+=op('favor','🪙 Queda a favor del cliente','Las ventas se borran y los '+fmt(cobrado)+' quedan como saldo a favor para su próxima compra. Tu saldo no cambia: la plata sigue en tu mano.'+(cli?'':' (No se puede: el pedido no tiene cliente cargado.)'), !cli);
+    if(cli && (parseFloat(cli.saldo_cc)||0)>0.5) h+="<div style='font-size:.68rem;color:var(--tx3)'>Hoy ya tiene "+fmt(cli.saldo_cc)+" a favor.</div>";
+    if(D.perViejo) h+="<div style='font-size:.72rem;color:var(--yel);background:rgba(234,179,8,.1);border-radius:6px;padding:.4rem .55rem;margin-top:.35rem'>⚠️ Parte de esta plata se cobró en un período que ya se cerró (ya está rendida). Avisale a Ger después de cancelar para que revise las cuentas.</div>";
+  } else {
+    h+="<div style='font-size:.74rem;color:var(--tx2)'>No se cobró nada de este pedido.</div>";
+  }
+  h+="</div>";
+  // 3. cuotas
+  var cuotasPend=D.ccCuotas.filter(function(c){ return ['pendiente','parcial','vencida'].indexOf(c.estado)>=0; });
+  if(D.fins.length || cuotasPend.length){
+    h+="<div style='"+cardS+"'>"+tit('Cuotas');
+    if(D.fins.length){
+      var pag=D.cuotasFin.filter(function(c){return c.pagada;}), imp=D.cuotasFin.filter(function(c){return !c.pagada;});
+      h+="<div style='font-size:.76rem;margin-bottom:.3rem'>💳 Tiene un <b>plan de cuotas</b>: pagó "+pag.length+" cuota"+(pag.length!==1?'s':'')+" ("+fmt(sum(pag,function(c){return c.pagada_monto||c.monto;}))+") y le falta"+(imp.length!==1?'n':'')+" "+imp.length+" ("+fmt(sum(imp,function(c){return c.monto;}))+").</div>";
+      h+="<div style='font-size:.72rem;color:var(--tx3)'>Al cancelar, el plan se cierra y las cuotas que no pagó se anulan (no se le avisan más).</div>";
+    }
+    if(cuotasPend.length) h+="<div style='font-size:.74rem;margin-top:.3rem'>Cuenta corriente: "+cuotasPend.length+" cuota"+(cuotasPend.length!==1?'s':'')+" sin pagar ("+fmt(sum(cuotasPend,function(c){return (parseFloat(c.monto)||0)-(parseFloat(c.monto_pagado)||0);}))+") se anulan.</div>";
+    h+="</div>";
+  }
+  // 4. mercadería
+  h+="<div style='"+cardS+"'>"+tit('La mercadería');
+  if(entregado) h+="<div style='font-size:.72rem;color:var(--yel);background:rgba(234,179,8,.1);border-radius:6px;padding:.4rem .55rem;margin-bottom:.45rem'>⚠️ Este pedido figura <b>entregado</b>: por eso arranca con todo destildado. Tildá lo que el cliente te devolvió.</div>";
+  var tocables=rows.filter(function(x){return x.tocable;});
+  if(tocables.length){
+    h+="<div style='display:flex;gap:.35rem;margin-bottom:.4rem'><button class='btn btn-g' style='font-size:.68rem;padding:.25rem .55rem' onclick='_cancTodos(true)'>Todo vuelve al stock</button><button class='btn btn-g' style='font-size:.68rem;padding:.25rem .55rem' onclick='_cancTodos(false)'>Nada vuelve</button></div>";
+  }
+  rows.forEach(function(x){
+    var est=x.tocable?(x.cob?'ya cobrado':'apartado'):'no estaba apartado: no se toca';
+    h+="<label style='display:flex;align-items:center;gap:.5rem;padding:.35rem .2rem;border-bottom:1px solid var(--bd);font-size:.78rem;"+(x.tocable?'cursor:pointer':'opacity:.6')+"'>";
+    h+=x.tocable?"<input type='checkbox' class='_cancVuelve' data-i='"+x.i+"' "+(entregado?'':'checked')+" onchange='_cancResumen()'>":"<span style='width:13px'></span>";
+    h+="<span style='flex:1'>"+(x.combo?'🎁 ':'')+_vcEsc(x.nom)+" <span style='color:var(--tx3)'>× "+x.q+"</span></span><span style='font-size:.66rem;color:var(--tx3)'>"+est+"</span></label>";
+  });
+  if(!rows.length) h+="<div style='font-size:.74rem;color:var(--tx3)'>No tiene productos que vuelvan al stock.</div>";
+  else if(tocables.length) h+="<div style='font-size:.68rem;color:var(--tx3);margin-top:.35rem'>Tildado = vuelve al stock disponible. Destildado = no vuelve (se perdió, se rompió o el cliente se lo quedó): se da de baja.</div>";
+  h+="</div>";
+  // 5. motivo
+  h+="<div style='"+cardS+"'>"+tit('¿Por qué se cancela? <span style="color:var(--red)">*</span>');
+  h+="<div style='display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.4rem'>";
+  _CANC_MOTIVOS.forEach(function(m,i){ h+="<button type='button' class='btn btn-g _cancMot' data-m='"+_vcEsc(m)+"' style='font-size:.7rem;padding:.25rem .55rem' onclick='_cancMotivo(this)'>"+_vcEsc(m)+"</button>"; });
+  h+="</div><textarea id='_cancNota' rows='2' maxlength='300' placeholder='Anotá lo que haga falta (opcional)' oninput='_cancResumen()' style='width:100%;padding:.45rem .6rem;border:1px solid var(--bd);border-radius:7px;background:var(--sur);color:var(--tx);font-size:.78rem;resize:vertical'></textarea>";
+  h+="</div>";
+  // 6. resumen
+  h+="<div id='_cancRes' style='background:rgba(220,60,60,.07);border:1px solid rgba(220,60,60,.3);border-radius:10px;padding:.65rem .8rem;font-size:.76rem'></div>";
+  h+="</div>";
+  h+="<div class='mf' style='display:flex;gap:.5rem;justify-content:flex-end'><button class='btn btn-g' onclick=\"document.getElementById('_moCancPed').remove()\">Volver sin cancelar</button>";
+  h+="<button id='_cancBtn' class='btn btn-red' style='font-weight:700' disabled onclick='_cancConfirmar(this)'>🛑 Cancelar pedido</button></div>";
+  h+="</div>";
+  var mo=document.createElement('div'); mo.className='mo open'; mo.id='_moCancPed'; mo.style.zIndex='999999'; mo.innerHTML=h;
+  document.body.appendChild(mo);
+  _cancResumen();
+}
+function _cancTodos(v){ document.querySelectorAll('#_moCancPed ._cancVuelve').forEach(function(c){ c.checked=v; }); _cancResumen(); }
+function _cancMotivo(b){
+  document.querySelectorAll('#_moCancPed ._cancMot').forEach(function(x){ x.classList.remove('btn-a'); x.classList.add('btn-g'); x.removeAttribute('data-on'); });
+  b.classList.remove('btn-g'); b.classList.add('btn-a'); b.setAttribute('data-on','1'); _cancResumen();
+}
+function _cancOpciones(){
+  var C=window._cancD; if(!C) return null;
+  var vuelve={}; document.querySelectorAll('#_moCancPed ._cancVuelve').forEach(function(c){ vuelve[c.getAttribute('data-i')]=c.checked; });
+  var pr=document.querySelector('#_moCancPed input[name=_cancPlata]:checked');
+  var mb=document.querySelector('#_moCancPed ._cancMot[data-on]');
+  var nota=((document.getElementById('_cancNota')||{}).value||'').trim();
+  return { vuelve:vuelve, plata:pr?pr.value:(C.cobrado>0?'':'nada'), motivo:mb?mb.getAttribute('data-m'):'', nota:nota };
+}
+function _cancResumen(){
+  var C=window._cancD, o=_cancOpciones(), el=document.getElementById('_cancRes'), btn=document.getElementById('_cancBtn');
+  if(!C||!o||!el) return;
+  var L=[], falta=[];
+  L.push('El pedido <b>'+_vcEsc(C.D.nro)+'</b> queda cancelado.');
+  if(C.falta>0) L.push('Se anulan los <b>'+fmt(C.falta)+'</b> que faltaban cobrar.');
+  if(C.cobrado>0){
+    if(o.plata==='devolver') L.push('Le devolvés <b>'+fmt(C.cobrado)+'</b> al cliente: tu saldo baja ese monto.');
+    else if(o.plata==='favor') L.push('Los <b>'+fmt(C.cobrado)+'</b> quedan a favor del cliente para su próxima compra.');
+    else falta.push('qué pasa con la plata cobrada');
+  }
+  if(C.D.fins.length) L.push('El plan de cuotas se cierra.');
+  var si=[], no=[];
+  C.rows.forEach(function(x){ if(!x.tocable) return; (o.vuelve[x.i]?si:no).push(x.nom+' ×'+x.q); });
+  if(si.length) L.push('Vuelve al stock: '+_vcEsc(si.join(', '))+'.');
+  if(no.length) L.push('<span style="color:var(--red)">NO vuelve al stock (se da de baja): '+_vcEsc(no.join(', '))+'.</span>');
+  if(!o.motivo) falta.push('el motivo');
+  else L.push('Motivo: '+_vcEsc(o.motivo)+(o.nota?' — '+_vcEsc(o.nota):''));
+  var h='<div style="font-weight:700;margin-bottom:.3rem">Al confirmar va a pasar esto:</div><ul style="margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.2rem">'+L.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>';
+  if(falta.length) h+='<div style="margin-top:.4rem;color:var(--yel)">Falta elegir: '+falta.join(' y ')+'.</div>';
+  el.innerHTML=h;
+  if(btn){ btn.disabled=falta.length>0; btn.style.opacity=falta.length?'.5':'1'; }
+}
+function _cancConfirmar(btn){
+  var C=window._cancD, o=_cancOpciones(); if(!C||!o) return;
+  if(C.cobrado>0 && o.plata!=='devolver' && o.plata!=='favor'){ toast("Elegí qué pasa con la plata cobrada","twarn"); return; }
+  if(!o.motivo){ toast("Elegí el motivo","twarn"); return; }
+  o.finIds=C.D.fins.map(function(f){ return f.id; });
+  o.monto=C.cobrado; o.forma=C.forma; o.clienteId=(C.D.cli&&C.D.cli.id)||null;
+  var pedId=C.D.ped.id;
+  return _lockBtn(btn, function(){
+    return _cancelarPedidoWebEjecutar(pedId, o).then(function(ok){ if(ok){ var m=document.getElementById('_moCancPed'); if(m) m.remove(); } });
+  }, {texto:"Cancelando...", timeout:30000});
 }
 // ── Cancelar un pedido en UN paso (2026-12-05) ──────────────────────────────────────────────
 // En vez de escribir cosa por cosa arma el lote y
 // lo manda en una llamada a cobro_atomico (sección "deshacer"): estado, cuotas, stock, anotaciones, ventas y pagos
 // van todos juntos o no va nada. Si el pedido cambió desde que se leyó (otro lo cobró o lo canceló), no guarda.
-function _cancelarPedidoWebEjecutar(pedId){
-  var tx=_txNuevo(pedId), ped=null, teniaCobro=false;
+function _cancelarPedidoWebEjecutar(pedId, opc){
+  // opc (2026-12-21, cartel de cancelar): {vuelve:{idx:bool}, plata:'devolver'|'favor', motivo, nota, finIds, monto, forma, clienteId}
+  opc = opc || {};
+  var tx=_txNuevo(pedId), ped=null, teniaCobro=false, _favor=0;
+  var _vuelve=function(idx){ return !opc.vuelve || opc.vuelve[idx]!==false; };
   return Promise.all([apiGet("pedidos_catalogo","select=*&id=eq."+pedId), apiGet("financiaciones","select=id,entregado&pedido_id=eq."+pedId+"&limit=5").catch(function(){return [];})]).then(function(_res){
     var data=_res[0];
     var _finEntregada=(Array.isArray(_res[1])?_res[1]:[]).some(function(f){return f&&f.entregado===true;});
@@ -9967,6 +10251,8 @@ function _cancelarPedidoWebEjecutar(pedId){
     var items=_txArr(ped.items);
     var nroOrden=ped.nro_orden||("WEB-"+pedId);
     teniaCobro=(ped.estado==='cobrado' || ped.estado==='cobrado_parcial' || ped.confirmado_cobro || (parseFloat(ped.cobrado_total)||0) > 0);
+    // lo cobrado que vio el cartel (ventas de cuotas de un plan, pagos aplicados): también cuenta como cobrado
+    if((parseFloat(opc.monto)||0)>0) teniaCobro=true;
     var _idxCobrados=_txArr(ped.items_cobrados);
     var _sinReservaCanc=_pedSinReserva(ped);
     var colVendido=(ped.vendedor_id===2)?'vendido_facu':'vendido_david';
@@ -9988,11 +10274,13 @@ function _cancelarPedidoWebEjecutar(pedId){
             var cantTotal=(cit.cantidad||1)*(it.qty||1);
             c2=c2.then(function(){ return apiGet("productos","select=id,nombre,stock_actual&id=eq."+cit.producto_id); }).then(function(rows2){
               var fp2=Array.isArray(rows2)&&rows2[0];
-              var deltaCombo={ pid:cit.producto_id, stock_actual:+cantTotal, motivo:'Cancelación combo web '+(teniaCobro?'cobrado ':'')+nroOrden };
+              var _vu=_vuelve(_itIdx);
+              var deltaCombo={ pid:cit.producto_id, motivo:'Cancelación combo web '+(teniaCobro?'cobrado ':'')+nroOrden+(_vu?'':' — no vuelve al stock') };
+              if(_vu) deltaCombo.stock_actual=+cantTotal;
               if(_itCobrado) deltaCombo[colVendido]=-cantTotal; else deltaCombo.reserva=-cantTotal;
               tx.ajustes.push(deltaCombo);
-              tx.movs.push({ producto_id:cit.producto_id, producto_nombre:fp2?fp2.nombre:("Prod #"+cit.producto_id), tipo:"devolucion", cantidad:cantTotal,
-                motivo:"Cancelación combo "+(teniaCobro?'cobrado ':'')+nroMov+" — "+(it.nombre||("Combo #"+it.combo_id)), usuario:VENDEDOR_NOMBRE });
+              tx.movs.push({ producto_id:cit.producto_id, producto_nombre:fp2?fp2.nombre:("Prod #"+cit.producto_id), tipo:_vu?"devolucion":"salida", cantidad:cantTotal,
+                motivo:"Cancelación combo "+(teniaCobro?'cobrado ':'')+nroMov+" — "+(it.nombre||("Combo #"+it.combo_id))+(_vu?'':' (NO vuelve al stock: se da de baja)'), usuario:VENDEDOR_NOMBRE });
             });
           });
           return c2;
@@ -10007,35 +10295,54 @@ function _cancelarPedidoWebEjecutar(pedId){
         if(!Array.isArray(rows)) throw new Error('No se pudo leer el stock. Probá de nuevo.');
         var fp=rows[0];
         if(!fp){ console.warn('[cancelar] producto no encontrado pid='+pid); return; }
-        var delta={ pid:pid, stock_actual:+qty, motivo:'Cancelación pedido web '+(teniaCobro?'cobrado ':'')+nroOrden };
+        var _vu=_vuelve(_itIdx);
+        var delta={ pid:pid, stock_actual:+qty, motivo:'Cancelación pedido web '+(teniaCobro?'cobrado ':'')+nroOrden+(_vu?'':' — no vuelve al stock') };
         if(_itCobrado){
           delta[colVendido]=-qty;
         } else {
           // no devolver más reserva de la que existe (evita inflar stock si estaba inconsistente)
           var _resReal=Math.max(0,(fp.reserva||0)-(usada[pid]||0));
-          if(_resReal<qty){ if(_resReal<=0) return; delta.stock_actual=+_resReal; delta.reserva=-_resReal; usada[pid]=(usada[pid]||0)+_resReal; }
+          if(_resReal<qty){ if(_resReal<=0) return; delta.stock_actual=+_resReal; delta.reserva=-_resReal; usada[pid]=(usada[pid]||0)+_resReal; qty=_resReal; }
           else { delta.reserva=-qty; usada[pid]=(usada[pid]||0)+qty; }
         }
+        // 2026-12-21: lo que NO vuelve (se perdió, se rompió, el cliente se lo quedó) se da de baja: sale de lo apartado / vendido sin sumar al disponible
+        if(!_vu) delete delta.stock_actual;
         tx.ajustes.push(delta);
-        tx.movs.push({ producto_id:pid, producto_nombre:it.nombre||fp.nombre||("Prod #"+pid), tipo:"devolucion", cantidad:qty,
-          motivo:"Cancelación pedido "+(teniaCobro?'cobrado ':'')+nroMov, usuario:VENDEDOR_NOMBRE });
+        tx.movs.push({ producto_id:pid, producto_nombre:it.nombre||fp.nombre||("Prod #"+pid), tipo:_vu?"devolucion":"salida", cantidad:qty,
+          motivo:"Cancelación pedido "+(teniaCobro?'cobrado ':'')+nroMov+(_vu?'':' (NO vuelve al stock: se da de baja)'), usuario:VENDEDOR_NOMBRE });
       });
     });
+    // plan de cuotas: se cierra (las cuotas impagas dejan de contar y de avisarse)
+    (opc.finIds||[]).forEach(function(fid){ tx.financiaciones.push({ id:fid, patch:{ estado:'cancelada' } }); });
+    // la plata cobrada queda A FAVOR del cliente: las ventas y cobros del pedido se borran (borrar_cobros) y entra un pago
+    // sin pedido por el mismo monto (el vendedor sigue teniendo esa plata) + el saldo a favor del cliente.
+    if(teniaCobro && opc.plata==='favor' && (parseFloat(opc.monto)||0)>0 && ped.cliente_id){
+      _favor=Math.round(parseFloat(opc.monto)||0);
+      tx.pago={ cliente_id:ped.cliente_id, monto:_favor, forma_pago:opc.forma||'efectivo', fecha:hoyARG(), vendedor_id:VENDEDOR_ID,
+        registrado_por:VENDEDOR_NOMBRE||('Vendedor '+VENDEDOR_ID), nota:'Saldo a favor por cancelación de '+nroOrden, saldo_a_favor:_favor };
+      tx.saldos.push({ cliente_id:ped.cliente_id, delta:_favor });
+    }
     return cadena.then(function(){
-      _txLog(tx, pedId, 'cancelado', 'Cancelado por ' + VENDEDOR_NOMBRE + (teniaCobro ? ' (estaba cobrado — ventas y cc_pagos borrados, stock devuelto desde '+colVendido+')' : ' (stock devuelto desde reserva)'));
+      var _mot=(opc.motivo?(' · Motivo: '+opc.motivo+(opc.nota?' — '+opc.nota:'')):'');
+      var _pl=!teniaCobro?'':(_favor>0?' · lo cobrado ('+fmt(_favor)+') queda a favor del cliente':' · lo cobrado se le devuelve al cliente');
+      var _nv=Object.keys(opc.vuelve||{}).filter(function(k){ return opc.vuelve[k]===false; }).length;
+      _txLog(tx, pedId, 'cancelado', 'Cancelado por ' + VENDEDOR_NOMBRE + (teniaCobro ? ' (estaba cobrado — ventas y cc_pagos borrados)' : '') + _pl + (_nv?(' · '+_nv+' producto'+(_nv!==1?'s':'')+' NO vuelve'+(_nv!==1?'n':'')+' al stock'):'') + ((opc.finIds||[]).length?' · plan de cuotas cerrado':'') + _mot);
       return _txEnviar(tx, _txToken('canc'));
     });
   }).then(function(res){
-    if(!res) return;
+    if(!res) return false;
     if(ped && ped.cliente_id) _logEstadoPedidoV(pedId,'cancelado','Pedido cancelado');
-    toast("Pedido cancelado — stock devuelto"+(teniaCobro?" + ventas/CC limpiados":""),"twarn");
+    if(_favor>0) _txSaldoLocal(ped.cliente_id, _favor);
+    toast("Pedido cancelado"+(_favor>0?" — "+fmt(_favor)+" quedan a favor del cliente":(teniaCobro?" — cobros borrados":"")),"twarn",5000);
     loadPedidosWeb();renderCat();
     if(typeof loadDineroData==='function') loadDineroData();
+    return true;
   }).catch(function(e){
     console.error("[cancelar pedido]",e);
     var _red=(typeof _esFalloDeRed==='function') && _esFalloDeRed(e);
     toast(_red ? "Sin conexión: no se pudo confirmar la cancelación. Mirá en la lista cómo quedó el pedido antes de volver a intentar." : "No se canceló: "+(_txMsg(e)||"probá de nuevo")+" — no se guardó nada","terr",8000);
     loadPedidosWeb();
+    return false;
   });
 }
 function cancelarEdicionPedido(){
@@ -11588,25 +11895,17 @@ function _confirmarReservarPedContinuar(){
         pedidoData.es_cc=true;
       }
     }
+    var _cliPlanRes=(_carritoCliente&&_carritoCliente.id)?_carritoCliente:null;
     var _altaProm=_altaPlanCarrito(perfs, cosms, items, nroOrden).then(function(pl){ return _pedidoCrearEnviar(pedidoData, pl.ajustes, pl.movs, _altaId.token); })
           .then(function(res){ return [{ id:res.id, nro_orden:res.nro_orden }]; });
     savePromise=_altaProm.then(function(rows){
-      // FEAT CC v2 (2026-05-14): si es CC modalidad cuotas, abrir selector de plan
+      // 2026-12-21 (Ger: "que SIEMPRE le pregunte al vendedor y le dé la opción de cargar un plan, o indicar que es de pago
+      // inmediato, que sea completo y con opciones"): con un cliente de cuenta corriente, al reservar se abre "¿Cómo va a pagar?".
+      // Nunca arma cuotas ni pone recargo sin que el vendedor lo elija. El cliente se toma ANTES de limpiar el carrito.
       var pedCreado = Array.isArray(rows) && rows.length ? rows[0] : null;
-      if(pedCreado && pedCreado.id && _carritoCliente && _carritoCliente.id 
-         && _carritoCliente.cuenta_corriente_habilitada
-         && (_carritoCliente.cc_modalidad || 'cuotas') === 'cuotas'){
-        // Trigger asincrónico — no bloquea el flujo de reserva de stock
-        // 2026-12-20 (auditoría): este selector NUNCA llegó a abrirse: cuando corre, el cliente del carrito ya se limpió
-        // (_limpiarCarritoCliente) y fallaba en silencio. Se deja igual de apagado, ahora sin el error, hasta que Ger
-        // decida si lo quiere: con un solo plan configurado genera las cuotas solo (con su recargo), y eso cambia cómo
-        // trabajan hoy los vendedores (el plan se genera a mano desde la ficha: "Generar plan de cuotas").
-        setTimeout(function(){
-          if(!_carritoCliente || !_carritoCliente.id) return;
-          ccAbrirSelectorPlan(pedCreado.id, _carritoCliente.id, total, function(planId){
-            // callback opcional, no hace falta hacer nada extra
-          });
-        }, 800); // pequeño delay para que se muestre después del toast de éxito
+      if(pedCreado && pedCreado.id && _cliPlanRes && _cliPlanRes.id && _cliPlanRes.cuenta_corriente_habilitada){
+        var _cpr=_cliPlanRes, _pc=pedCreado;
+        setTimeout(function(){ _ccReservaPlanAbrir(_pc.id, _pc.nro_orden||nroOrden, _cpr.id, total); }, 900);
       }
       return rows;
     });
@@ -19039,8 +19338,10 @@ function loadRutas(){
       "select=id,nro_orden,total,estado,estado_envio,cliente_id,direccion_entrega_id,direccion_entrega_texto,direccion_entrega_lat,direccion_entrega_lng,direccion_entrega_referencias,modo_entrega,distancia_km,created_at,items,vendedor_id,reparto_orden,cobrado_parcial,cobrado_total,es_cc"+
       "&or=(vendedor_id.eq."+VENDEDOR_ID+",vendedor_id.is.null)"+
       "&estado=in.(pendiente,reservado,cobrado_parcial,cobrado)"+
-      "&or=(estado_envio.is.null,estado_envio.eq.en_preparacion)"+
-      "&order=created_at.desc&limit=300"
+      // 2026-12-21 (Ger: "que aparezcan en ruta todos"): también los de envío "pendiente" (los web que nadie tomó y los
+      // propios sin preparar). Los cobrados viejos con envío pendiente casi siempre ya se entregaron: esos solo de 30 días.
+      "&or=(estado_envio.is.null,estado_envio.eq.en_preparacion,and(estado_envio.eq.pendiente,or(estado.neq.cobrado,created_at.gte."+encodeURIComponent(new Date(Date.now()-30*86400000).toISOString())+")))"+
+      "&order=created_at.desc&limit=400"
     ),
     apiGet("vendedores_direcciones","select=*&vendedor_id=eq."+VENDEDOR_ID+"&order=predeterminada.desc,created_at.desc"),
     // Pedidos en reparto
@@ -19199,6 +19500,7 @@ function _rtRenderArmar(b){
   h += "<input type='text' id='_rbSearch' oninput='_rbBuscarPedido()' placeholder='🔍 Buscar pedido por número, monto o cliente...' style='width:100%;padding:.45rem .65rem;background:var(--sur2);border:1px solid var(--bd);border-radius:6px;color:var(--tx);font-size:.78rem'>";
   h += "<div id='_rbSearchResults' style='background:var(--sur);border:1px solid var(--bd);border-radius:6px;margin-top:.3rem;max-height:280px;overflow-y:auto'></div>";
   h += "</div>";
+  h += _rtListaSumarHTML(br);
 
   // FIX 2026-05-15 (v5): Banner prominente cuando la ruta está desactualizada.
   // Muestra qué cambió (motivo) y un botón directo para recalcular.
@@ -19402,6 +19704,7 @@ function _rtRenderArmar(b){
   h += "</div>";
 
   b.innerHTML = h;
+  setTimeout(_rtListaSumarNombres, 30);
 
   // Inicializar mapa después del render
   setTimeout(_rtInicializarMapaUnificado, 100);
@@ -19411,6 +19714,76 @@ function _rtRenderArmar(b){
     try{ _rtCargarDetalles(pedidosBorr); }
     catch(e){ console.warn("[belle] detalle en lote:",e); pedidosBorr.forEach(function(p){ _rtCargarDetallePedido(p); }); }
   }, 60);
+}
+
+
+// ── Rutas · TODOS los pedidos para sumar a la ruta (2026-12-21, pedido de Ger) ───────────────────────────────────────
+// "Que aparezcan en ruta todos; si el vendedor agrega el pedido a su ruta, se entiende que lo tomó para él." La lista muestra
+// los pedidos propios sin repartir y los que nadie tomó (pedidos web). Sumar uno sin dueño lo toma (mismo cuidado que
+// "Tomar": solo si sigue sin asignar, y se anota en el historial).
+function _rtListaSumarHTML(br){
+  var enEste={}; ((br&&br.pedidos_ids)||[]).forEach(function(id){ enEste[id]=1; });
+  var enOtro={}; (_rt.borradores||[]).forEach(function(b){ if(br&&b.id===br.id) return; (b.pedidos_ids||[]).forEach(function(id){ enOtro[id]=b.nombre||'otro borrador'; }); });
+  var lista=(_rt.pedidosTodos||[]).filter(function(p){
+    return p && !enEste[p.id] && p.estado!=='cancelado' && p.estado_envio!=='en_reparto' && p.estado_envio!=='entregado'
+      && (!p.vendedor_id || p.vendedor_id===VENDEDOR_ID);
+  });
+  var mios=lista.filter(function(p){ return p.vendedor_id===VENDEDOR_ID; }), libres=lista.filter(function(p){ return !p.vendedor_id; });
+  if(!lista.length) return "";
+  var fila=function(p){
+    var f=new Date(p.created_at).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'});
+    var dir=p.direccion_entrega_texto?_rtEsc(String(p.direccion_entrega_texto).slice(0,60)):"<span style='color:var(--yel)'>sin dirección</span>";
+    var otro=enOtro[p.id]?"<div style='font-size:.62rem;color:var(--yel)'>ya está en «"+_rtEsc(enOtro[p.id])+"»</div>":"";
+    var libre=!p.vendedor_id;
+    return "<div style='display:flex;gap:.5rem;align-items:center;padding:.4rem .5rem;border-bottom:1px solid var(--bd)'>"+
+      "<div style='flex:1;min-width:0;font-size:.74rem'><b>"+_rtEsc(p.nro_orden||('#'+p.id))+"</b> · <span data-rtnom='"+(p.cliente_id||'')+"'>"+(p.cliente_id?'cliente #'+p.cliente_id:'sin cliente')+"</span> · "+fmt(p.total||0)+
+      " <span style='color:var(--tx3)'>"+f+"</span>"+(libre?" <span style='font-size:.6rem;font-weight:700;color:#000;background:var(--yel);border-radius:4px;padding:.02rem .3rem'>SIN TOMAR</span>":"")+
+      "<div style='font-size:.66rem;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis'>📍 "+dir+"</div>"+otro+"</div>"+
+      "<button class='btn btn-a' style='font-size:.66rem;padding:.25rem .55rem;flex-shrink:0' title='"+(libre?'Lo tomás y lo sumás a esta ruta':'Sumar a esta ruta')+"' onclick='_lockClick(this,function(){return _rbAgregarSeleccionado("+p.id+");})'>+ "+(libre?'Tomar y sumar':'Sumar')+"</button></div>";
+  };
+  var h="<details open style='background:var(--sur);border:1px solid var(--bd);border-radius:8px;margin-bottom:.7rem'>";
+  h+="<summary style='cursor:pointer;padding:.55rem .8rem;font-size:.78rem;font-weight:700'>📦 Pedidos para sumar a la ruta ("+lista.length+")"+(libres.length?" <span style='font-weight:400;color:var(--tx3)'>· "+libres.length+" sin tomar</span>":"")+"</summary>";
+  h+="<div style='max-height:360px;overflow-y:auto'>";
+  if(mios.length){ h+="<div style='font-size:.64rem;color:var(--tx3);text-transform:uppercase;font-weight:700;padding:.35rem .5rem;background:var(--sur2)'>Tuyos ("+mios.length+")</div>"+mios.map(fila).join(''); }
+  if(libres.length){ h+="<div style='font-size:.64rem;color:var(--tx3);text-transform:uppercase;font-weight:700;padding:.35rem .5rem;background:var(--sur2)'>Sin tomar ("+libres.length+") · al sumarlo a tu ruta queda a tu nombre</div>"+libres.map(fila).join(''); }
+  h+="</div></details>";
+  return h;
+}
+function _rtListaSumarNombres(){
+  var els=document.querySelectorAll('[data-rtnom]'); if(!els.length) return;
+  _rt.cliNom=_rt.cliNom||{};
+  var faltan={}; [].forEach.call(els,function(e){ var id=e.getAttribute('data-rtnom'); if(id && !_rt.cliNom[id]) faltan[id]=1; });
+  var pintar=function(){ [].forEach.call(document.querySelectorAll('[data-rtnom]'),function(e){ var n=_rt.cliNom[e.getAttribute('data-rtnom')]; if(n) e.textContent=n; }); };
+  var ids=Object.keys(faltan);
+  if(!ids.length){ pintar(); return; }
+  apiGet("clientes","select=id,nombre,apellido&id=in.("+ids.slice(0,200).join(',')+")").then(function(rows){
+    (Array.isArray(rows)?rows:[]).forEach(function(c){ _rt.cliNom[c.id]=((c.nombre||'')+' '+(c.apellido||'')).trim()||('cliente #'+c.id); });
+    pintar();
+  }).catch(function(){});
+}
+// Toma el pedido para el vendedor si nadie lo tomó (lo llaman los tres caminos que suman un pedido a una ruta).
+// Resuelve si el pedido es (o quedó) del vendedor; rechaza si es de otro o no se pudo tomar.
+function _rbTomarParaRuta(pedId){
+  return apiGet("pedidos_catalogo","select=id,vendedor_id,nro_orden,estado&id=eq."+pedId+"&limit=1").then(function(rows){
+    if(!Array.isArray(rows)) throw new Error("No se pudo leer el pedido (conexión). Probá de nuevo.");
+    var p=rows[0]; if(!p) throw new Error("El pedido ya no existe");
+    if(p.estado==='cancelado') throw new Error("El pedido "+(p.nro_orden||('#'+pedId))+" está cancelado");
+    if(p.vendedor_id===VENDEDOR_ID) return true;
+    if(p.vendedor_id) throw new Error("El pedido "+(p.nro_orden||('#'+pedId))+" ya lo tomó "+_vendedorNombre(p.vendedor_id));
+    return apiPatch("pedidos_catalogo",{vendedor_id:VENDEDOR_ID},"id=eq."+pedId+"&vendedor_id=is.null").then(function(){
+      return apiGet("pedidos_catalogo","select=id,vendedor_id&id=eq."+pedId+"&limit=1");
+    }).then(function(rc){
+      var q=Array.isArray(rc)&&rc[0];
+      if(!q||q.vendedor_id!==VENDEDOR_ID){
+        if(q&&q.vendedor_id) throw new Error("Otro vendedor lo tomó justo antes ("+_vendedorNombre(q.vendedor_id)+")");
+        throw new Error("No se pudo tomar el pedido. Probá de nuevo.");
+      }
+      _logEstadoPedidoV(pedId,"asignado","Tomado por "+VENDEDOR_NOMBRE+" al sumarlo a su ruta");
+      (_rt.pedidosTodos||[]).concat(_rt.pedidosDisponibles||[]).forEach(function(x){ if(x&&x.id===pedId) x.vendedor_id=VENDEDOR_ID; });
+      toast("Pedido "+(p.nro_orden||('#'+pedId))+" tomado: ahora es tuyo","tok");
+      return true;
+    });
+  });
 }
 
 // Marcar la ruta como modificada (cambió algo desde la última generación)
@@ -22929,7 +23302,7 @@ function _rbCrearBorrador(pedidoId, irAEditar){
     // (fuera del Maps y del auto-completar)
     pedidos_estados: pedidoId ? [{id:pedidoId, estado:'activo'}] : []
   };
-  apiPost("rutas_borradores", data).then(function(rows){
+  (pedidoId ? _rbTomarParaRuta(pedidoId) : Promise.resolve(true)).then(function(){ return apiPost("rutas_borradores", data); }).then(function(rows){
     var nuevo = Array.isArray(rows) && rows[0];
     if(!nuevo){toast("Error creando borrador","terr");return;}
     toast("Borrador '"+nombre.trim()+"' creado"+(pedidoId?" con el pedido agregado":""),"tok");
@@ -23191,7 +23564,7 @@ function _rbAgregarPedidoABorrador(pedId, borradorId){
   var estados=(br.pedidos_estados||[]).slice();
   var _ex=estados.find(function(e){return e&&e.id===pedId;});
   if(_ex)_ex.estado='activo'; else estados.push({id:pedId,estado:'activo'});
-  apiPatch("rutas_borradores",{pedidos_ids:ids,pedidos_estados:estados},"id=eq."+borradorId).then(function(){
+  return _rbTomarParaRuta(pedId).then(function(){ return apiPatch("rutas_borradores",{pedidos_ids:ids,pedidos_estados:estados},"id=eq."+borradorId); }).then(function(){
     br.pedidos_ids = ids; // actualizar local
     br.pedidos_estados = estados;
     // Si está editando ESE mismo borrador, marcar la ruta como modificada
@@ -23323,7 +23696,7 @@ function _rbAgregarSeleccionado(pedId){
   if(!estados.find(function(e){return e.id===pedId;})){
     estados.push({id:pedId, estado:'activo'});
   }
-  apiPatch("rutas_borradores",{pedidos_ids:ids, pedidos_estados:estados},"id=eq."+_rt.borradorActivo).then(function(){
+  return _rbTomarParaRuta(pedId).then(function(){ return apiPatch("rutas_borradores",{pedidos_ids:ids, pedidos_estados:estados},"id=eq."+_rt.borradorActivo); }).then(function(){
     br.pedidos_ids = ids;
     br.pedidos_estados = estados;
     _rtMarcarRutaModificada("Agregaste un pedido al borrador");
@@ -24312,6 +24685,12 @@ function vcAbrirRegistrarPagoFIFO(clienteId, clienteNombre){
     var _finM=window._finPorPedido||{};
     var pedidos = res[1].filter(function(p){ var f=_finM[p.id]; return !(f && (f.estado==null || f.estado==='activa')); });
     if(pedidos.length<res[1].length) setTimeout(function(){ try{ toast("Hay "+(res[1].length-pedidos.length)+" pedido(s) con plan de cuotas: esos se cobran desde su plan (💳), no entran en este pago.","twarn",6500); }catch(_e){} },400);
+    // 2026-12-21 (Ger: "que salga todo lo que realmente debe"): lo que debe de planes de cuotas también se muestra (aparte:
+    // se cobra desde el plan). Mismo cálculo que Cobranzas: cuotas del plan sin pagar.
+    var _finDeuda=res[1].filter(function(p){ var f=_finM[p.id]; return f && (f.estado==null || f.estado==='activa'); }).map(function(p){
+      var f=_finM[p.id], imp=(f.cuotas||[]).filter(function(q){ return !q.pagada; });
+      return { nro:p.nro_orden||('#'+p.id), monto:imp.reduce(function(s2,q){ return s2+(parseFloat(q.monto)||0); },0), n:imp.length };
+    }).filter(function(x){ return x.monto>0.5; });
     if(!c){ toast("Cliente no encontrado","terr"); return; }
     if(!_vcPuedeOperarCliente(c)){
       toast("Solo el vendedor asignado puede registrar pagos a este cliente","twarn");
@@ -24364,6 +24743,14 @@ function vcAbrirRegistrarPagoFIFO(clienteId, clienteNombre){
       h += "<div style='display:flex;justify-content:space-between;padding-top:.5rem;margin-top:.3rem;border-top:1px solid var(--bd);font-size:.85rem;font-weight:700'>";
       h += "<span>Total adeudado:</span><span style='color:var(--red)'>"+fmt(totalPendiente)+"</span>";
       h += "</div>";
+      h += "</div>";
+    }
+    if(_finDeuda.length){
+      var _fdT=_finDeuda.reduce(function(s2,x){ return s2+x.monto; },0);
+      h += "<div style='background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.3);border-radius:8px;padding:.55rem .8rem;font-size:.74rem'>";
+      h += "💳 Además debe <b>"+fmt(_fdT)+"</b> de plan"+(_finDeuda.length>1?'es':'')+" de cuotas: "+_finDeuda.map(function(x){ return _vcEsc(x.nro)+" ("+x.n+" cuota"+(x.n!==1?'s':'')+", "+fmt(x.monto)+")"; }).join(' · ')+".";
+      h += "<div style='font-size:.66rem;color:var(--tx3);margin-top:.15rem'>Eso se cobra desde el plan (💳 en el pedido), no con este pago.</div>";
+      if(pendientes.length) h += "<div style='font-size:.72rem;margin-top:.25rem'>Deuda total del cliente: <b style='color:var(--red)'>"+fmt(totalPendiente+_fdT)+"</b></div>";
       h += "</div>";
     }
 
