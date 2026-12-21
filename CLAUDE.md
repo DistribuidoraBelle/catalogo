@@ -1457,6 +1457,21 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   3) qué ganan los parecidos (misma categoría y costo ±35 %; mediana de ganancia sobre costo) · 4) sugerencia = mediana de los
   parecidos ajustada por rotación (parado −15 %, stock > 6 meses −10 %, se vende rápido +10 %, S +5 %, N −10 % salvo que se venda) con
   piso de 10 % del costo en el x10. "Usar estos valores" pide confirmación y cambia solo `gan_usd_may` / `gan_usd_med`.
+- **Año Nuevo 2027 + vacaciones de logística (2026-12-21, EN PRUEBA; Ger aprobó la imagen y pidió fuegos "más reales").**
+  Vive en `anionuevo/` (`anionuevo.js` + `anionuevo.css`, prefijo `an-`, pone `html.an`). Hoy SOLO lo carga
+  **`prueba-anio-nuevo.html`** (baja el index real, le saca `#xmCarga` y la espera de Navidad de `#hbJuntoJs`, y suma la carpeta;
+  `window._AN_PRUEBA`). Qué hace: (1) **tapa del Inicio**: cielo de noche (`#anCielo`, tapa las fotos del carrusel: `#hbFoto>img`)
+  con **fuegos artificiales en un lienzo** (`#anFuegos`, entre las dos capas de sombra de `#hbFoto`): cohete con estela que explota en
+  su punto más alto, chispas con gravedad, roce, estela, halo y titileo; tipos peonía, crisantemo, sauce dorado, corona de brocado,
+  palmera, doble color y crepitante; salen a los COSTADOS (en el celular, chicos y en los bordes); se pausa con la pestaña oculta o
+  fuera de pantalla; `html.lite` = menos chispas; movimiento reducido = cuadro fijo. Reemplaza el logo y "¿Qué perfume buscás?"
+  (`.hb-marca` / `#hbTitle` ocultos) por "Belle te desea / 2027 / ¡Feliz Año Nuevo! / cuenta regresiva" (`#anTapa`, antes de
+  `#hbInput`; a las 00:00 AR del 1/1 pasa a "¡Feliz 2027!"). El buscador y los botones quedan. (2) **Aviso de vacaciones**
+  (`#anVac`, antes de `#envioPromo` o `#hbRects`, solo se inserta si falta: no pelea con los otros bloques; está en la lista de
+  `hb-arma`): del 1 al 12 de enero sin repartos, solo retiro en el local, pedir antes del 31/12, desde el 13 normal, calendario de enero
+  (lunes a domingo; hoy marcado). Fuera de la prueba se borra solo desde el 13/1. Fechas arriba del archivo (`ANIO`, `VAC_DESDE`,
+  `VAC_HASTA`). **Falta:** que Ger lo apruebe en la prueba y decidir desde cuándo sale al aire (Navidad termina el 26/12 00:00):
+  ahí se le pone a `index.html` un cargador como `#xmCarga`.
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**
