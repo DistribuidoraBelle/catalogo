@@ -1310,6 +1310,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   Probado con la lista real de perfumes masculinos (502 renglones, 99 con el nombre cortado de verdad, 150 machean solos contra los 756
   productos activos), con base de mentira. El macheo es el de siempre (p. ej. un "Elixir" cortado puede quedar con la versión común): se
   corrige a mano y queda guardado por código.
+- **Ayudante de compras · ordenar la lista de un proveedor (2026-12-21, pedido de Ger** al sumar las 3 listas de MEGAELECTRONICOS
+  —masc, fem y uni— que salían una detrás de la otra). Selector "Orden" de `bcRenderListaCompleta`: como vino la lista · **Relevancia**
+  (primero lo equiparado que se vende, de categoría alta y con poco stock; después marcas que trabajamos; al final lo desconocido) ·
+  **Más vendidos (90 días)** (`_bcVentasAgg`, la misma carga del motor de reposición; muestra "🔥 N en 90 d" en la fila) · **A → Z** /
+  **Z → A** · por marca · por género · más barato / más caro · mayor ahorro · sin stock primero · sin equiparar primero. Se recuerda
+  en `localStorage belle_bc_lista_orden`. La clave de cada renglón se calcula una vez (no llamar `bcFindInProds` dentro del `sort`).
 - **Auditoría completa de `belle.html` (2026-12-19, pedido de Ger: "pestaña por pestaña, sin errores ni fisuras").** Cómo se hizo
   (herramientas guardadas en `docs/herramientas/panel-pruebas/auditoria/`, leer el `LEEME.md` de la carpeta de arriba): todas las
   llamadas a la base contra el esquema real, ESLint de variables y funciones que no existen, botones que llaman a funciones que no
