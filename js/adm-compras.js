@@ -477,7 +477,7 @@ function bcPropioRender(){
   tb.innerHTML=vis.slice(0,max).map(function(p){
     var r=_bcPropio.precios[p.id]||{}, u=_bcPropio.ult&&_bcPropio.ult[p.id], usar=(!(r.precio_usd>0)&&u&&u.prov===String(_bcPropio.prov||'').toUpperCase()&&u.precio>0);
     return '<tr style="border-bottom:1px solid var(--bd)'+(r.precio_usd>0?'':';background:rgba(123,97,255,.05)')+'">'+
-      '<td style="padding:.25rem .4rem;font-size:.72rem;color:var(--tx)">'+_prodMl(p)+'<div style="font-size:.58rem;color:var(--acc)">'+(p.empresa||'')+'</div></td>'+
+      '<td style="padding:.25rem .4rem;font-size:.72rem;color:var(--tx)">'+_genTag(p)+_prodMl(p)+'<div style="font-size:.58rem;color:var(--acc)">'+(p.empresa||'')+'</div></td>'+
       '<td style="padding:.25rem .4rem;text-align:right;font-size:.68rem;white-space:nowrap" title="'+((parseFloat(p.costo_ind)||0)>0?'Costo promedio cargado: u$d '+(parseFloat(p.costo_ind)||0).toFixed(2)+' + logística '+(parseFloat(p.costo_log)||0).toFixed(2):'')+'">'+_bcPropioUltHTML(p.id)+(usar?'<div><button type="button" onclick="_bcPropioSet(\''+_bcPropio.prov.replace(/'/g,"\\'")+'\','+p.id+',\'precio_usd\','+u.precio+');bcPropioRender()" style="margin-top:.15rem;font-size:.56rem;padding:.08rem .35rem;background:transparent;border:1px solid var(--green);color:var(--green);border-radius:4px;cursor:pointer">⤵ usar</button></div>':'')+'</td>'+
       '<td style="padding:.25rem .4rem;text-align:center;font-size:.68rem;color:'+((p.stock_actual||0)>0?'var(--green)':'var(--red)')+'">'+(p.stock_actual||0)+((p.en_viaje||0)>0?' <span style="color:var(--acc)">+'+p.en_viaje+'✈</span>':'')+'</td>'+
       '<td style="padding:.25rem .4rem;text-align:right;white-space:nowrap"><input type="number" step="0.01" min="0" value="'+(r.precio_usd>0?r.precio_usd:'')+'" placeholder="0.00" onchange="_bcPropioSet(\''+_bcPropio.prov.replace(/'/g,"\\'")+'\','+p.id+',\'precio_usd\',this.value)" style="width:76px;padding:.2rem .35rem;background:var(--sur2);border:1px solid '+(r.precio_usd>0?'var(--acc)':'#7b61ff')+';border-radius:4px;color:var(--acc);font-weight:700;font-size:.72rem;text-align:right"></td>'+
@@ -1727,7 +1727,7 @@ function _bcRenderAnalisisPro(plan){
       "<div style='width:5px;height:34px;background:"+col+";border-radius:3px;flex-shrink:0'></div>"+
       "<div style='flex:1;min-width:0'>"+
         "<div style='font-size:.73rem;color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>"+_admEsc(_nomProv(c))+"</div>"+
-        "<div onclick=\"_bcPlanEditarMatch('"+c.key+"')\" style='font-size:.56rem;color:var(--tx3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer'>↳ macheo: "+_admEsc(cat)+" <span style='color:var(--acc);font-weight:600'>✏️ cambiar</span></div>"+
+        "<div onclick=\"_bcPlanEditarMatch('"+c.key+"')\" style='font-size:.56rem;color:var(--tx3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer'>↳ macheo: "+_genTag(x.p)+_admEsc(cat)+" <span style='color:var(--acc);font-weight:600'>✏️ cambiar</span></div>"+
         "<div style='font-size:.58rem;color:var(--tx3)'>"+emo+" Se vende <b>"+(x.velMes>=10?Math.round(x.velMes):x.velMes.toFixed(1))+"/mes</b> · te queda para <b>~"+dH+"</b> (stock "+x.libre+(x.viaje>0?"+✈️"+x.viaje:"")+") → te sugiero <b>"+c.qty+"u</b> (llegás a ~"+dF+")"+(x.rM>0?" · deja "+Math.round(x.rM)+"% marg":"")+"</div>"+
       "</div>"+
       _inputsLinea(c,col)+"</div>";
@@ -2449,7 +2449,7 @@ function bcAbrirCrossPicker(mode, key, prov){
   var titEl=document.getElementById('bcPickerTitle'), subEl=document.getElementById('bcPickerSub');
   titEl.textContent='Elegir producto de '+prov;
   if(mode==='comp'){ subEl.textContent='Para equiparar con esta fila del comparador'; }
-  else { var pp=(prods||[]).find(function(x){return String(x.id)===String(key);}); subEl.textContent=pp?('Equiparar con: '+(pp.empresa?pp.empresa+' ':'')+_prodMl(pp)):'Equiparar con nuestro producto'; }
+  else { var pp=(prods||[]).find(function(x){return String(x.id)===String(key);}); subEl.textContent=pp?('Equiparar con: '+_genTxt(pp)+(pp.empresa?pp.empresa+' ':'')+_prodMl(pp)):'Equiparar con nuestro producto'; }
   var actEl=document.getElementById('bcPickerActions');
   actEl.innerHTML=
     '<button onclick="bcCrossPickNone()" style="flex:1;min-width:130px;padding:.45rem;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.4);border-radius:8px;color:#f87171;font-size:.72rem;cursor:pointer;font-weight:600">❌ No lo tiene</button>'+
@@ -3270,7 +3270,7 @@ function bcRenderPedidos(){
             var stCol=st===0?'#f88':st<=3?'var(--yel)':'var(--green)';
             var nomCat=((itMatch.empresa||'')+' - '+_prodMl(itMatch)).replace(/^\s*-\s*/,'');
             chip='<span style="font-size:.6rem;color:var(--tx3);flex-shrink:0">&#8594;</span>'+
-              '<span style="font-size:.62rem;color:var(--tx2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_admEsc(nomCat)+'</span>'+
+              '<span style="font-size:.62rem;color:var(--tx2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_genTag(itMatch)+_admEsc(nomCat)+'</span>'+
               '<span style="font-size:.58rem;padding:.05rem .3rem;border-radius:6px;background:rgba(0,0,0,.2);color:'+stCol+';font-weight:700;flex-shrink:0">'+st+'u</span>'+
               (vj>0?'<span style="font-size:.58rem;padding:.05rem .3rem;border-radius:6px;background:rgba(255,160,0,.15);color:var(--acc);font-weight:700;flex-shrink:0">&#9992;'+vj+'</span>':'');
           } else {
@@ -4777,7 +4777,7 @@ function bcRenderComparativa(){
       h += '<div style="font-weight:500;color:var(--tx);font-size:.73rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+_esc(r.nombre)+'">'+_esc(bcTitleCase(r.nombre))+'</div>';
       // Si está en catálogo, mostrar nombre catálogo
       if(e.matchCat){
-        h += '<div style="font-size:.6rem;color:var(--tx3);margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">↔ '+_esc(e.matchCat.empresa||'')+' '+_esc(_prodMl(e.matchCat))+'</div>';
+        h += '<div style="font-size:.6rem;color:var(--tx3);margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">↔ '+_genTag(e.matchCat)+_esc(e.matchCat.empresa||'')+' '+_esc(_prodMl(e.matchCat))+'</div>';
       }
       // Lupita
       h += '<button onclick="bcAbrirMatchModal(\''+e.mk.replace(/\'/g,"")+'\','+(e.matchCat?e.matchCat.id:'null')+',\''+(r.nombre||'').replace(/\'/g,"\\'")+'\')" '+
@@ -5242,7 +5242,7 @@ function bcRenderListaCompleta(nombre){
             var scoreTip = matchScore>=80 ? 'Match alto' :
                            matchScore>=75 ? 'Match borderline, revisá' :
                            'Match estimado por palabras — REVISÁ';
-            return '<div style="font-size:.65rem;color:var(--tx);font-weight:500">'+_prodMl(match)+'</div>'+
+            return '<div style="font-size:.65rem;color:var(--tx);font-weight:500">'+_genTag(match)+_prodMl(match)+'</div>'+
               '<div style="font-size:.55rem;color:'+scoreCol+';font-weight:600;margin-top:.1rem" title="'+scoreTip+'">'+scoreLbl+' '+matchScore+'% match</div>'+
               '<div style="margin-top:.25rem;display:flex;gap:.25rem;flex-wrap:wrap">'+
                 '<button class="bc-lupa" data-mk="'+mk+'" data-mi="'+match.id+'" data-mn="'+(it.nombre_proveedor||'').replace(/"/g,"&quot;")+'" style="background:none;border:1px solid var(--acc);border-radius:4px;color:var(--acc);font-size:.58rem;cursor:pointer;padding:.12rem .4rem">✏️ cambiar</button>'+
@@ -5788,7 +5788,7 @@ function bcRenderRecomendaciones(){
         html += '<td style="padding:.35rem .5rem;max-width:280px">';
         html += '<div style="color:var(--tx);font-weight:500;font-size:.73rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+_esc(it.nombre_proveedor||'')+'">'+_esc(bcTitleCase(it.nombre_proveedor||''))+'</div>';
         if(prod){
-          html += '<div style="font-size:.62rem;color:var(--tx3);margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+_esc(prod.empresa+' '+prod.nombre)+'">↔ '+_esc(prod.empresa||'')+' '+_esc(_prodMl(prod))+'</div>';
+          html += '<div style="font-size:.62rem;color:var(--tx3);margin-top:.1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+_esc(prod.empresa+' '+prod.nombre)+'">↔ '+_genTag(prod)+_esc(prod.empresa||'')+' '+_esc(_prodMl(prod))+'</div>';
         }
         if(e.info){
           html += '<div style="font-size:.6rem;color:var(--tx2);margin-top:.1rem;font-style:italic">'+_esc(e.info)+'</div>';
@@ -6323,7 +6323,7 @@ function _bcEjecutarBusqueda(){
       var stkCol = stk===0?'#ef4444':stk<=3?'#fbbf24':'#22c55e';
       var rowBg = idx%2===1?'var(--sur3)':'transparent';
       html += '<tr class="row-hl" style="border-bottom:1px solid var(--bd);background:'+rowBg+'">';
-      html += '<td style="padding:.35rem .5rem"><div style="font-weight:500;color:var(--tx)">'+_esc(p.empresa||'')+' '+_esc(_prodMl(p))+'</div></td>';
+      html += '<td style="padding:.35rem .5rem"><div style="font-weight:500;color:var(--tx)">'+_genTag(p)+_esc(p.empresa||'')+' '+_esc(_prodMl(p))+'</div></td>';
       html += '<td style="padding:.35rem .5rem;text-align:right;color:var(--acc);font-weight:600">u$d '+((p.costo_ind||0).toFixed(2))+'</td>';
       html += '<td style="padding:.35rem .5rem;text-align:center"><span style="font-weight:700;color:'+stkCol+';font-size:.85rem">'+stk+'</span>';
       if(p.en_viaje>0) html += '<div style="font-size:.55rem;color:var(--acc)">✈️'+p.en_viaje+'</div>';
@@ -6367,7 +6367,7 @@ function _bcEjecutarBusqueda(){
         html += '<tr class="row-hl" style="border-bottom:1px solid var(--bd);background:'+rowBg+'">';
         html += '<td style="padding:.35rem .5rem"><div style="font-weight:500;color:var(--tx)">'+_esc(it.nombre_proveedor||'')+'</div>';
         if(match){
-          html += '<div style="font-size:.6rem;color:var(--tx3)">↔ '+_esc(match.empresa||'')+' '+_esc(_prodMl(match))+'</div>';
+          html += '<div style="font-size:.6rem;color:var(--tx3)">↔ '+_genTag(match)+_esc(match.empresa||'')+' '+_esc(_prodMl(match))+'</div>';
         }
         html += '</td>';
         html += '<td style="padding:.35rem .5rem;text-align:right;color:var(--acc);font-weight:700">u$d '+it.precio_usd.toFixed(2)+'</td>';
@@ -7052,7 +7052,7 @@ function bcRenderCruzadosTable(){
     tdName.style.cssText='padding:.35rem .5rem;min-width:150px';
     tdName.innerHTML=
       '<div style="font-size:.62rem;color:var(--tx3)">'+( p.empresa||'')+'</div>'+
-      '<div style="color:var(--tx);font-size:.74rem">'+_admEsc(_prodMl(p))+'</div>';
+      '<div style="color:var(--tx);font-size:.74rem">'+_genTag(p)+_admEsc(_prodMl(p))+'</div>';
     tr.appendChild(tdName);
 
     // Cat

@@ -693,6 +693,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `pedidos_ingreso_parcial_general(p_productos [{producto_id, cantidad}], p_usuario, p_token)` (`docs/sql/2026-12-22-ingreso-parcial-general.sql`,
   APLICADA y probada en seco) reparte **de la nota más vieja a la más nueva** (completa la primera, el resto a la siguiente) y llama a
   `pedido_ingreso_parcial` por cada pedido (token `<token>#<pedido>`): si uno falla no entra nada. Banco: `panel-pruebas/ingreso-general.js`.
+  **ml y género (2026-12-22, Ger: "puede generar confusiones"):** en las dos ventanas cada producto lleva pastillas con los ml y el
+  género del producto del sistema (♂️ Masculino / ♀️ Femenino / ⚥ Unisex; "sin género" en amarillo si no lo tiene), también en el
+  resultado y en el cartel de confirmación. **Ayudante de compras:** delante de cada producto macheado va el emoji del género del
+  producto del sistema (lista del proveedor, ventana de cambiar macheo, comparador, recomendaciones, búsqueda, plan de compra), para ver
+  de un vistazo si se macheó el de hombre con el de mujer. Ayudantes en `belle.html` al lado de `_prodMl`: `_genKey(p)` / `_genTag(p)`
+  (HTML) / `_genTxt(p)` (texto).
   **Las dos ventanas de ingreso parcial NO se cierran con un clic afuera** (Ger: "toqué afuera y se me borró todo"); solo con la × o
   Cancelar, y si hay cantidades cargadas preguntan antes. La general además guarda lo cargado en el aparato (`localStorage
   belle_ing_general_borrador`, 7 días): al abrir de nuevo lo recupera y lo avisa; se borra al ingresar o con "Poner todo en 0".

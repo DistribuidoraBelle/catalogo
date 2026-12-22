@@ -5,7 +5,7 @@
 const { chromium } = require('playwright'); const fs=require('fs'), path=require('path');
 const mock=require('./mock.js');
 const ROOT=process.argv[2]||path.resolve(__dirname,'../../..');
-const prods=mock('https://x.supabase.co/rest/v1/productos?select=*'); prods.forEach(p=>{p.en_viaje=0;p.activo=true;p.stock_actual=0;});
+const prods=mock('https://x.supabase.co/rest/v1/productos?select=*'); prods.forEach((p,i)=>{p.en_viaje=0;p.activo=true;p.stock_actual=0;p.genero=['♂️','♀️','U'][i%3];p.nombre=String(p.nombre).replace(/\s*\|\s*\d+\s*ml/i,'');p.ml=100;});
 const P=id=>prods.find(p=>p.id===id);
 P(1).en_viaje=19; P(2).en_viaje=7; P(3).en_viaje=4;
 const T={
