@@ -49,3 +49,4 @@ Orden recomendado después de tocar el panel: `chk.js` → `ext.js` + `val.js` �
 Ojo: en este entorno los procesos de fondo solo avanzan mientras corre un comando en primer plano.
 
 - `cancelar-vend.js <carpeta>`: cartel de cancelar pedido del panel de ventas (6 casos: no vuelve al stock, plata a favor, se devuelve, plan de cuotas, entregado, sin motivo). Muestra el lote que viaja a `cobro_atomico`.
+- `ingreso-parcial.js <carpeta>`: "📥 Ingreso parcial" de Pedidos en viaje (ventana, envío, resultado, aviso, reintento, control posterior y "en viaje" contra los pedidos; PC y celular). `FOTOS=<carpeta>` guarda capturas.

@@ -671,6 +671,20 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   - Diferencia que quedó a propósito: en el panel admin el primer control arranca con "llegó todo"; en el del vendedor arranca en 0
     (hay que cargar cada cantidad). Falta que Ger diga si lo quiere igual en los dos.
   - Bancos de prueba: `docs/herramientas/panel-pruebas/viaje.js` (admin) y `viaje-vend.js` (vendedor).
+- **Pedidos en viaje · "📥 Ingreso parcial" (2026-12-22, pedido de Ger: por Navidad Vía Cargo llega de a pedazos).** Botón en las
+  tarjetas de pedidos EN CAMINO del panel admin (`js/adm-ingreso-parcial.js`, `_ingParcialAbrir(id)`): se marca SOLO lo que llegó
+  (cantidad por renglón, "Todo", buscador) → entra al stock y el resto **sigue en viaje, sin reclamos**. Todo lo hace la base en una
+  llamada: `pedido_ingreso_parcial(p_pedido, p_items [{item_id, cantidad}], p_usuario, p_token)` (`docs/sql/2026-12-22-pedido-ingreso-parcial.sql`,
+  APLICADA y probada en seco con el caso real). **Cómo queda: el renglón se PARTE** ("9pm Rebel x12", llegan 11 → renglón nuevo x11 en
+  `en_stock` + el viejo queda x1 en camino; si llega todo el renglón, pasa entero a `en_stock`). Así no hizo falta columna nueva ni tocar
+  otra regla: el chequeo diario (control 16), Editar matches, Eliminar pedido, el control y `_pedido_stock_aplicar` ya tratan `en_stock`
+  como "ya entró / 0 en viaje" (el control final lo cuenta en `ya_procesados`, no suma dos veces). Por producto: stock +N y "en viaje" −N
+  (`ajustar_stock`), costo promedio y `ultimo_ingreso_at` como la recepción normal, `movimientos_stock` y fila `agregado` en
+  `pedidos_stock_log` (entra solo al aviso "Llegó mercadería nueva"; al cerrar el resultado se ofrece el aviso). Con token: reintentar no
+  ingresa dos veces. Si no queda nada en camino, el pedido pasa a `recibido`. Solo para pedidos `pendiente`. Los controles de admin
+  (`abrirControlPedido`) y vendedor (`abrirControlDavid`) ya no muestran los renglones `en_stock` (antes el admin además creía que había
+  un borrador y no arrancaba en "llegó todo"). El panel del vendedor NO tiene el botón (solo el admin). Banco:
+  `docs/herramientas/panel-pruebas/ingreso-parcial.js`.
 - **Tarjeta para compartir de PACKAGING / regalería (2026-12-17, pedido de Ger; aprobó la muestra en imagen).** `card.html?id=<producto>`
   con `tipo = 'regaleria'` ya no usa la tarjeta de perfume (salía "UNISEX", "10 o más / 3 o más / lista" y "Decant 5ml"): `cargarRegaleria(p)`
   trae los hermanos del grupo (`grupo_id`, activos, no ocultos, con stock) y `renderCardRegaleria(p, lista)` arma: fotos de TODOS los colores
