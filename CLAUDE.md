@@ -698,7 +698,8 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   resultado y en el cartel de confirmación. **Ayudante de compras:** delante de cada producto macheado va el emoji del género del
   producto del sistema (lista del proveedor, ventana de cambiar macheo, comparador, recomendaciones, búsqueda, plan de compra), para ver
   de un vistazo si se macheó el de hombre con el de mujer. Ayudantes en `belle.html` al lado de `_prodMl`: `_genKey(p)` / `_genTag(p)`
-  (HTML) / `_genTxt(p)` (texto).
+  (HTML) / `_genTxt(p)` (texto). **Y la categoría en color al lado** (mismo día, Ger): S violeta · 1 verde · 2 azul · 3 naranja · N rojo
+  (`_CAT_COLS`, `_catKey` / `_catTag`; en el Ayudante se usa `_genCatTag(p)` = género + categoría).
   **Las dos ventanas de ingreso parcial NO se cierran con un clic afuera** (Ger: "toqué afuera y se me borró todo"); solo con la × o
   Cancelar, y si hay cantidades cargadas preguntan antes. La general además guarda lo cargado en el aparato (`localStorage
   belle_ing_general_borrador`, 7 días): al abrir de nuevo lo recupera y lo avisa; se borra al ingresar o con "Poner todo en 0".
