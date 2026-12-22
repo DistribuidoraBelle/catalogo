@@ -683,7 +683,8 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `pedidos_stock_log` (entra solo al aviso "Llegó mercadería nueva"; al cerrar el resultado se ofrece el aviso). Con token: reintentar no
   ingresa dos veces. Si no queda nada en camino, el pedido pasa a `recibido`. Solo para pedidos `pendiente`. Los controles de admin
   (`abrirControlPedido`) y vendedor (`abrirControlDavid`) ya no muestran los renglones `en_stock` (antes el admin además creía que había
-  un borrador y no arrancaba en "llegó todo"). El panel del vendedor NO tiene el botón (solo el admin). Banco:
+  un borrador y no arrancaba en "llegó todo"). El panel del vendedor NO tiene el botón (solo el admin). **"Ver items" vuelve a juntar el renglón partido** (`verDetallePedido`: misma producto + nombre + precio con una parte
+  `en_stock` y otra en camino → un renglón: Ped. total, Recib. lo que entró, Falt. lo que sigue en viaje, estado "📥 Entraron N · M en viaje"). Banco:
   `docs/herramientas/panel-pruebas/ingreso-parcial.js`.
 - **Tarjeta para compartir de PACKAGING / regalería (2026-12-17, pedido de Ger; aprobó la muestra en imagen).** `card.html?id=<producto>`
   con `tipo = 'regaleria'` ya no usa la tarjeta de perfume (salía "UNISEX", "10 o más / 3 o más / lista" y "Decant 5ml"): `cargarRegaleria(p)`

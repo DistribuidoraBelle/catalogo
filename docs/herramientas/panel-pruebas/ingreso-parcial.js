@@ -73,6 +73,10 @@ function ingreso(d){ // misma lógica que public.pedido_ingreso_parcial
  L('stock', [1,2,3].map(i=>'#'+i+' '+P(i).stock_actual+'/'+P(i).en_viaje).join(' · '));
  await p.evaluate(()=>document.getElementById('ipFin').click()); await p.waitForTimeout(300);
  L('aviso a clientes', await p.evaluate(()=>JSON.stringify((window.__aviso||[]).map(x=>x.id))));
+ // "Ver items": el renglón partido se muestra junto (pedido total, recibido lo que entró, falta lo que sigue en viaje)
+ await p.evaluate(()=>{ var el=document.getElementById('pp-items-1'); if(el) el.style.display='none'; verDetallePedido(1); }); await p.waitForTimeout(800);
+ L('ver items: 9pm (12 pedidos, 11 entraron)', await p.evaluate(()=>{ var tr=[].filter.call(document.querySelectorAll('#pp-items-1 tr'),t=>/AFNAN 9PM REBEL/.test(t.innerText))[0]; return tr?[].map.call(tr.cells,c=>c.innerText.replace(/\s+/g,' ').trim()).slice(3,7).concat([tr.cells[9].innerText]).join(' | '):'?'; }));
+ L('ver items: renglones', await p.evaluate(()=>document.querySelectorAll('#pp-items-1 tbody tr').length));
  // reintento con el mismo token (señal cortada)
  const r2=ingreso(Object.assign({},llamadas[0])); L('reintento mismo token', r2.repetida?'repetida, no suma':'SUMÓ DE NUEVO');
  // control después: no tiene que mostrar lo ya ingresado y el primer control sigue en "llegó todo"
