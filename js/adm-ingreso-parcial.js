@@ -22,7 +22,7 @@
     ov.style.cssText='position:fixed;inset:0;z-index:99980;background:rgba(5,7,12,.72);display:flex;align-items:center;justify-content:center;padding:.8rem';
     ov.innerHTML="<div id='ipCaja' style='background:var(--sur);border:1px solid var(--bd);border-radius:16px;max-width:680px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.55)'>"
       +"<div style='padding:1.4rem;text-align:center;color:var(--tx3)'><div class='spin'></div> Cargando el pedido…</div></div>";
-    ov.addEventListener('click', function(e){ if(e.target===ov && !(S&&S.enviando)) cerrar(); });
+    // 2026-12-22 (Ger): un clic afuera NO cierra (se perdía lo cargado). Solo la × o Cancelar.
     document.body.appendChild(ov);
     Promise.all([
       apiGet('pedidos_proveedor','select=id,nro_pedido,proveedor,estado&id=eq.'+pedidoId+'&limit=1'),
@@ -38,7 +38,13 @@
         +"<div style='text-align:right;margin-top:1rem'><button class='btn btn-g' onclick='_ingParcialCerrar()'>Cerrar</button></div></div>";
     });
   };
-  window._ingParcialCerrar = function(){ if(S&&S.enviando) return; cerrar(); };
+  window._ingParcialCerrar = function(){
+    if(S&&S.enviando) return;
+    var u=0; if(S) Object.keys(S.cant).forEach(function(k){ u+=S.cant[k]||0; });
+    if(u){ var msg='Tenés cargadas '+u+' unidad'+(u===1?'':'es')+' sin ingresar. ¿Cerrar igual? (se pierden)';
+      if(typeof bellConfirm==='function'){ bellConfirm(msg, cerrar); return; } if(!confirm(msg)) return; }
+    cerrar();
+  };
 
   function totales(){
     var n=0,u=0; Object.keys(S.cant).forEach(function(k){ var q=S.cant[k]||0; if(q>0){ n++; u+=q; } }); return {n:n,u:u};
@@ -189,7 +195,21 @@
      ───────────────────────────────────────────────────────────────────────── */
   var G = null;
   function gCerrar(){ var o=document.getElementById('igOv'); if(o&&o.parentNode) o.parentNode.removeChild(o); G=null; }
-  window._ingGeneralCerrar = function(){ if(G&&G.enviando) return; gCerrar(); };
+  // Lo cargado se guarda en el aparato (borrador): si se cierra o se recarga la página, al abrir de nuevo vuelve.
+  var BKEY='belle_ing_general_borrador';
+  function bGuardar(){ try{ var c={}; Object.keys(G.cant).forEach(function(k){ if(G.cant[k]>0) c[k]=G.cant[k]; }); if(Object.keys(c).length) localStorage.setItem(BKEY, JSON.stringify({t:Date.now(), c:c})); else localStorage.removeItem(BKEY); }catch(e){} }
+  function bLeer(){ try{ var o=JSON.parse(localStorage.getItem(BKEY)||'null'); if(o && o.c && Date.now()-(o.t||0) < 7*864e5) return o.c; }catch(e){} return null; }
+  function bBorrar(){ try{ localStorage.removeItem(BKEY); }catch(e){} }
+  window._ingGeneralCerrar = function(){
+    if(G&&G.enviando) return;
+    var t=G?gTot():{u:0};
+    if(t.u && !G.hecho){
+      var msg='Tenés cargadas '+t.u+' unidad'+(t.u===1?'':'es')+' sin ingresar.\n\nQuedan guardadas: la próxima vez que abras esta ventana vuelven a aparecer. ¿Cerrar?';
+      if(typeof bellConfirm==='function'){ bellConfirm(msg, function(){ bGuardar(); gCerrar(); }); return; }
+      if(!confirm(msg)) return; bGuardar();
+    }
+    gCerrar();
+  };
 
   window._ingGeneralAbrir = function(){
     gCerrar();
@@ -198,7 +218,7 @@
     ov.style.cssText='position:fixed;inset:0;z-index:99980;background:rgba(5,7,12,.72);display:flex;align-items:center;justify-content:center;padding:.8rem';
     ov.innerHTML="<div id='igCaja' style='background:var(--sur);border:1px solid var(--bd);border-radius:16px;max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.55)'>"
       +"<div style='padding:1.4rem;text-align:center;color:var(--tx3)'><div class='spin'></div> Cargando todo lo que está en viaje…</div></div>";
-    ov.addEventListener('click', function(e){ if(e.target===ov && !(G&&G.enviando)) gCerrar(); });
+    // 2026-12-22 (Ger): un clic afuera NO cierra esta ventana (se perdía todo lo cargado). Se cierra solo con la × o Cancelar.
     document.body.appendChild(ov);
     var g0=G;
     apiGet('pedidos_proveedor','select=id,nro_pedido,proveedor,created_at&estado=eq.pendiente&order=created_at.asc,id.asc&limit=500').then(function(peds){
@@ -229,6 +249,9 @@
         g.busca=norm(g.nombre+' '+(pr&&pr.empresa||'')+' '+Object.keys(g.nomProv).join(' ')+' '+Object.keys(g.prov).join(' ')+' '+g.notas.map(function(n){return n.nro;}).join(' '));
         return g;
       }).sort(function(a,b){ return a.nombre.localeCompare(b.nombre,'es'); });
+      var bor=bLeer(), rec=0;
+      if(bor) G.prods.forEach(function(g){ var q=parseInt(bor[g.producto_id],10)||0; if(q>0){ G.cant[g.producto_id]=Math.min(q,g.total); rec++; } });
+      G.recuperado=rec;
       gPintar();
     }).catch(function(e){
       var c=document.getElementById('igCaja'); if(!c) return;
@@ -271,6 +294,7 @@
       +"<div style='display:flex;align-items:center;gap:.6rem'><div style='font-size:1.02rem;font-weight:800'>📥 Ingreso parcial · todos los pedidos en camino</div>"
       +"<button onclick='_ingGeneralCerrar()' style='margin-left:auto;background:none;border:0;color:var(--tx3);font-size:1.3rem;cursor:pointer;line-height:1'>×</button></div>"
       +"<div style='font-size:.76rem;color:var(--tx2);margin-top:.35rem;line-height:1.45'>"+G.prods.length+" producto"+(G.prods.length===1?"":"s")+" en viaje en "+Object.keys(nNotas).length+" nota"+(Object.keys(nNotas).length===1?"":"s")+". Poné cuántos <b>llegaron</b> de cada uno: se reparten solos entre sus notas, <b>de la más vieja a la más nueva</b>. Lo que no llegó <b>sigue en viaje</b> (no va a Reclamos).</div>"
+      +(G.recuperado?"<div style='margin-top:.45rem;font-size:.74rem;background:rgba(80,200,120,.1);border:1px solid var(--green);color:var(--green);border-radius:8px;padding:.35rem .55rem'>Recuperé lo que habías cargado antes ("+G.recuperado+" producto"+(G.recuperado===1?"":"s")+"). Revisalo y tocá Ingresar, o \"Poner todo en 0\".</div>":"")
       +"<div style='display:flex;gap:.4rem;margin-top:.6rem;flex-wrap:wrap'><input id='igBus' placeholder='🔍 Buscar perfume, marca, proveedor o nota…' value='"+E(G.filtro)+"' style='flex:1;min-width:12rem;padding:.5rem .65rem;border-radius:9px;border:1px solid var(--bd);background:var(--sur2);color:var(--tx)'>"
       +"<button class='btn btn-g' id='igSolo' style='font-size:.7rem;white-space:nowrap' onclick='_ingGeneralSolo()'></button>"
       +"<button class='btn btn-g' style='font-size:.7rem;white-space:nowrap' onclick='_ingGeneralLimpiar()'>Poner todo en 0</button></div></div>";
@@ -308,10 +332,10 @@
     var inp=document.getElementById('igQ'+id);
     if(inp){ if(repintar) inp.value=q||''; inp.style.borderColor=q?'var(--green)':'var(--bd)'; }
     var rp=document.getElementById('igRep'+id); if(rp) rp.textContent=q?'→ '+reparto(g,q):'';
-    gPie();
+    bGuardar(); gPie();
   };
   window._ingGeneralMas = function(id, d){ if(!G) return; window._ingGeneralSet(id, Math.max(0,(G.cant[id]||0)+d), 1); };
-  window._ingGeneralLimpiar = function(){ if(!G||G.enviando) return; G.cant={}; G.solo=false; gPintar(); };
+  window._ingGeneralLimpiar = function(){ if(!G||G.enviando) return; G.cant={}; G.solo=false; G.recuperado=0; bBorrar(); gPintar(); };
   window._ingGeneralSolo = function(){ if(!G) return; G.solo=!G.solo; gFiltrar(); gPie(); };
 
   window._ingGeneralEnviar = function(){
@@ -330,6 +354,7 @@
     var usr=(typeof curUser!=='undefined'&&curUser)?String(curUser):null, st=G;
     apiPost('rpc/pedidos_ingreso_parcial_general',{p_productos:lista, p_usuario:usr, p_token:st.token}).then(function(res){
       if(!res || typeof res!=='object' || Array.isArray(res) || !res.ok) throw new Error((res&&(res.error||res.message))||'respuesta vacía del servidor');
+      bBorrar(); st.hecho=true;
       try{ _logAct('ingreso_parcial_general',{unidades:res.unidades||0, productos:(res.productos||[]).length}); }catch(e){}
       gResultado(res);
       try{ loadPedidosProveedor(); }catch(e){}

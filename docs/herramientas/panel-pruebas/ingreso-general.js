@@ -79,6 +79,14 @@ function general(d){ // misma lógica que public.pedidos_ingreso_parcial_general
  L('reparto 16 del #1', await p.evaluate(()=>document.getElementById('igRep1').innerText));
  L('reparto 5 del #2', await p.evaluate(()=>document.getElementById('igRep2').innerText));
  L('tope (#3 pidió 99)', await p.evaluate(()=>document.getElementById('igQ3').value));
+ // clic afuera NO cierra; lo cargado queda guardado aunque se recargue la página
+ await p.mouse.click(5,5); await p.waitForTimeout(300);
+ L('clic afuera', await p.evaluate(()=>document.getElementById('igOv')?'sigue abierta':'SE CERRÓ'));
+ await p.evaluate(()=>{ window.__c=0; var bc=window.bellConfirm; window.bellConfirm=function(m,ok){ window.__c++; }; _ingGeneralCerrar(); window.bellConfirm=bc; });
+ L('× con cantidades', await p.evaluate(()=>(window.__c?'pregunta antes':'NO pregunta')+' · '+(document.getElementById('igOv')?'sigue abierta':'cerró')));
+ await p.reload({waitUntil:'load'}); await p.evaluate(()=>{ try{_authToken='x';}catch(e){} _entrarStaff({nombre:'Prueba',rol:'admin'}); window.bellConfirm=function(m,ok){ window.__conf=String(m); ok&&ok(); }; window._pedStockOfrecerAviso=function(l){ window.__aviso=l; }; }); await p.waitForTimeout(3000);
+ await p.evaluate(()=>_ingGeneralAbrir()); await p.waitForTimeout(900);
+ L('después de recargar', await p.evaluate(()=>[1,2,3].map(i=>'#'+i+'='+document.getElementById('igQ'+i).value).join(' ')+' · '+(/Recuperé/.test(document.getElementById('igCaja').innerText)?'avisa que recuperó':'sin aviso')));
  await p.evaluate(()=>_ingGeneralSolo());
  L('ver solo lo marcado', await p.evaluate(()=>[].filter.call(document.querySelectorAll('#igLista .igRow'),r=>r.style.display!=='none').length+' visibles'));
  await p.screenshot({path:(process.env.FOTOS||'/tmp')+'/ig-pc.png'}).catch(()=>{});
@@ -88,6 +96,7 @@ function general(d){ // misma lógica que public.pedidos_ingreso_parcial_general
  L('renglones', T.pedidos_proveedor_items.filter(i=>i.producto_id).map(i=>'P'+i.pedido_id+'#'+i.id+':'+i.cantidad_pedida+'/'+i.estado_item).join(' '));
  L('en viaje vs pedidos', dif());
  await p.evaluate(()=>document.getElementById('igFin').click()); await p.waitForTimeout(300);
+ L('borrador después de ingresar', await p.evaluate(()=>localStorage.getItem('belle_ing_general_borrador')?'QUEDÓ':'borrado'));
  L('aviso a clientes', await p.evaluate(()=>JSON.stringify((window.__aviso||[]).map(x=>x.id))));
  } else {
  await p.evaluate(()=>_ingGeneralAbrir()); await p.waitForTimeout(900); await p.evaluate(()=>_ingGeneralSet(1,3,1));

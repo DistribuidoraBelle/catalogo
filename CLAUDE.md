@@ -693,6 +693,9 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `pedidos_ingreso_parcial_general(p_productos [{producto_id, cantidad}], p_usuario, p_token)` (`docs/sql/2026-12-22-ingreso-parcial-general.sql`,
   APLICADA y probada en seco) reparte **de la nota más vieja a la más nueva** (completa la primera, el resto a la siguiente) y llama a
   `pedido_ingreso_parcial` por cada pedido (token `<token>#<pedido>`): si uno falla no entra nada. Banco: `panel-pruebas/ingreso-general.js`.
+  **Las dos ventanas de ingreso parcial NO se cierran con un clic afuera** (Ger: "toqué afuera y se me borró todo"); solo con la × o
+  Cancelar, y si hay cantidades cargadas preguntan antes. La general además guarda lo cargado en el aparato (`localStorage
+  belle_ing_general_borrador`, 7 días): al abrir de nuevo lo recupera y lo avisa; se borra al ingresar o con "Poner todo en 0".
 - **Tarjeta para compartir de PACKAGING / regalería (2026-12-17, pedido de Ger; aprobó la muestra en imagen).** `card.html?id=<producto>`
   con `tipo = 'regaleria'` ya no usa la tarjeta de perfume (salía "UNISEX", "10 o más / 3 o más / lista" y "Decant 5ml"): `cargarRegaleria(p)`
   trae los hermanos del grupo (`grupo_id`, activos, no ocultos, con stock) y `renderCardRegaleria(p, lista)` arma: fotos de TODOS los colores
