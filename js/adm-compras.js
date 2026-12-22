@@ -635,6 +635,7 @@ function _bcParseAmericasCatalogo(txt, prov){
       if(!crudo || crudo.length<4 || !(precio>0) || vistos[cod]) continue;
       vistos[cod]=1;
       // nombre limpio: sin prefijo de la lista y sin la referencia interna entre paréntesis (entera o cortada al final)
+      var _gm=crudo.match(/^PERFUMES?\s+(MAS(C|CULINO)?|FEM(ININO|ENINO)?|UNI(SEX)?)\s+/i), _gp=_gm?(/^F/i.test(_gm[1])?'fem':/^M/i.test(_gm[1])?'mas':'U'):'';
       var nom=crudo.replace(/^PERFUMES?\s+(MAS(C|CULINO)?|FEM(ININO|ENINO)?|UNI(SEX)?)\s+/i,'').replace(/^PERFUMES?\s+/i,'')
                    .replace(/^ARABE\s+/i,'')
                    .replace(/\s*\(\s*\d{3,}\s*\)/g,' ')
@@ -647,6 +648,7 @@ function _bcParseAmericasCatalogo(txt, prov){
         var _esResto=/^\d{1,3}M?L?$/.test(_u) || ['EDP','EDT','EDC','EXDP','EXTRAIT','PARFUM','ELIXIR','EAU','INTENSE','INTENSO','ABSOLU'].some(function(w){ return _u.length<w.length && w.indexOf(_u)===0; });
         if(_esResto && _tk.length>3) nomM=_tk.slice(0,-1).join(' '); }
       var it={nombre_proveedor:nom+(trunc?'…':''), nombre_norm:bcNormalizarNombre(nomM), precio_usd:precio, proveedor:prov, codigo:cod, marca:''};
+      if(_gp) it.genero=_gp;   // 2026-12-22: el género que dice la lista (se saca del nombre pero se usa para machear)
       if(trunc){ it._truncado=true; it._marcaPag=marca; }
       items.push(it);
     }
@@ -1300,7 +1302,7 @@ function _bcIndiceProveedores(cacheOnly){
         if(typeof bcManualMatches!=='undefined' && bcManualMatches[nm]===-1) return;
         var cid;
         if(typeof bcManualMatches!=='undefined' && bcManualMatches[nm]) cid=bcManualMatches[nm];
-        else if(window._bcFindCache && window._bcFindCache.hasOwnProperty(nm)) cid=window._bcFindCache[nm];
+        else if(window._bcFindCache && window._bcFindCache.hasOwnProperty(_bcFindKey(it))) cid=window._bcFindCache[_bcFindKey(it)];
         else return; // aún no cacheado → se completará cuando termine el warm
         m = (cid==null)?null:(prods||[]).find(function(p){return p.id===cid;});
       } else {
@@ -4369,6 +4371,19 @@ function _bcGenDeTexto(txt){
   if(/ unisex /.test(hay)) return 'U';
   return '';
 }
+// 2026-12-22 (Ger): machear respetando el género. Si la lista dice FEM / MASC / UNI (o femme, woman, homme…) y en el
+// catálogo hay el mismo nombre en femenino y masculino, gana el del mismo género (después unisex, al final el opuesto).
+function _bcGenItem(item){
+  if(!item) return '';
+  var g=String(item.genero||'');
+  if(g==='fem'||g==='mas'||g==='U') return g;
+  var t=' '+(item.nombre_proveedor||'')+' '+(item.nombre_norm||'')+' ';
+  return _bcGenDeTexto(t) || (/ uni /.test(' '+bcNorm(t)+' ')?'U':'');   // "PERF UNI" de las listas
+}
+// la clave con que bcFindInProds guarda su resultado (nombre + género de la lista, si lo dice)
+function _bcFindKey(item){ var n=bcNorm((item&&(item.nombre_norm||item.nombre_proveedor))||''), g=_bcGenItem(item); return g?n+'\u0001'+g:n; }
+function _bcGenProdM(p){ return _bcGenDeProd(p) || _bcGenDeTexto((p&&p.nombre)||''); }
+function _bcGenRank(ig, pg){ if(!ig) return 0; if(!pg) return 1; if(ig===pg) return 0; if(ig==='U'||pg==='U') return 1; return 2; }
 function _bcGenDeProd(p){
   var g=String((p&&p.genero)||'');
   if(g.indexOf('♀')>=0||/^fem/i.test(g)) return 'fem';
@@ -6665,6 +6680,8 @@ function bcFindInProds(item){
   // Comparar con .nombre + .empresa, no solo nombre, para mejorar match con marcas.
   var nombre=bcNorm(item.nombre_norm||item.nombre_proveedor||'');
   if(!nombre) return null;
+  var _nomPlano=nombre, _ig=_bcGenItem(item);
+  if(_ig) nombre=nombre+'\u0001'+_ig;   // "X" FEM y "X" MASC no comparten el resultado guardado
   // 0. Lista propia (nuestro catálogo): el ítem ES el producto, sin adivinar por nombre
   if(item._propio && item.producto_id){ var _pp=_bcProdGet(item.producto_id); if(_pp) return _pp; }
   // 0/1. Macheo manual (buscado por todas las variantes de clave — ver _bcClavesDe)
@@ -6712,6 +6729,12 @@ function bcFindInProds(item){
       if(score > bestScore) bestScore = score;
     }
   });
+  if(_ig && candidatos.length>1){
+    candidatos.forEach(function(c){ c._rk=_bcGenRank(_ig, _bcGenProdM(c.prod)); });
+    var _minRk=Math.min.apply(null, candidatos.map(function(c){ return c._rk; }));
+    candidatos=candidatos.filter(function(c){ return c._rk===_minRk; });
+    bestScore=0; candidatos.forEach(function(c){ if(c.score>bestScore) bestScore=c.score; });
+  }
   if(!candidatos.length){
     // FALLBACK DIFUSO (2026-07): si el matcher estricto (modelo idéntico) no encontró
     // nada, auto-machear desde 0.70 usando bcSim, y Ger corrige a mano lo que esté mal.
@@ -6719,23 +6742,24 @@ function bcFindInProds(item){
     // volúmenes distintos. Se cachea igual que el camino estricto.
     var _fzBest=null, _fzScore=0;
     var _pMarcaN=_bcNM(provMarca||'');
-    var _pw=bcWords(provRaw), _fzDiff=99;
+    var _pw=bcWords(provRaw), _fzDiff=99, _fzRk=9;
     prods.forEach(function(p){
       var _ci=_bcCatInfo(p);
       var _cMarcaN=_ci.b;
       if(_pMarcaN && _cMarcaN && _pMarcaN!==_cMarcaN && _pMarcaN.indexOf(_cMarcaN)<0 && _cMarcaN.indexOf(_pMarcaN)<0 && _bcMarcaConocida(provMarca)) return;
       var _catTxt=_ci.txt;
       var _s=bcSim(provRaw, _catTxt);
+      var _gr=_ig?_bcGenRank(_ig, _bcGenProdM(p)):0; if(_gr===2) _s-=0.08;   // 2026-12-22: el del género opuesto pierde puntos; a igual parecido gana el del mismo género
       if(_s<0.70) return;
       // 🐛 FIX 2026-09-15: palabra distintiva del catálogo que el proveedor no nombra (o al revés) → otro producto
       if(_bcMatchSospechoso(provRaw, p) || _bcMatchSospechoso(_catTxt, {empresa:'',nombre:provRaw})) return;
       var _d=Math.abs(bcWords(_catTxt).length-_pw.length);
-      if(_s>_fzScore || (_s===_fzScore && _d<_fzDiff)){ _fzScore=_s; _fzBest=p; _fzDiff=_d; }
+      if(_s>_fzScore || (_s===_fzScore && (_gr<_fzRk || (_gr===_fzRk && _d<_fzDiff)))){ _fzScore=_s; _fzBest=p; _fzDiff=_d; _fzRk=_gr; }
     });
     if(_fzBest && _fzScore>=0.70){
       window._bcFindCache[nombre]=_fzBest.id;
       if(!window._bcFindScoreCache) window._bcFindScoreCache={};
-      window._bcFindScoreCache[nombre]=_fzScore;
+      window._bcFindScoreCache[nombre]=_fzScore; window._bcFindScoreCache[_nomPlano]=_fzScore;
       return _fzBest;
     }
     window._bcFindCache[nombre] = null;
@@ -6752,7 +6776,7 @@ function bcFindInProds(item){
     // 🛠️ 2026-08 AUDITORÍA: esta rama no guardaba el score → las vistas recalculaban con
     // bcSim y mostraban % bajos falsos (ej "67% 🔍" en un match correcto del matcher pro),
     // clasificando mal la fila ("no está en tu catálogo") y ocultándola en Recomendaciones.
-    if(window._bcFindScoreCache) window._bcFindScoreCache[nombre] = topCandidatos[0].score;
+    if(window._bcFindScoreCache){ window._bcFindScoreCache[nombre] = topCandidatos[0].score; window._bcFindScoreCache[_nomPlano] = topCandidatos[0].score; }
     return only;
   }
 
@@ -6796,7 +6820,7 @@ function bcFindInProds(item){
   window._bcFindCache[nombre] = winner.id;
   // 🆕 2026-05-26: cachear el score del ganador para mostrarlo como chip en UI
   if(!window._bcFindScoreCache) window._bcFindScoreCache = {};
-  window._bcFindScoreCache[nombre] = topCandidatos[0].score;
+  window._bcFindScoreCache[nombre] = topCandidatos[0].score; window._bcFindScoreCache[_nomPlano] = topCandidatos[0].score;
   return winner;
 }
 

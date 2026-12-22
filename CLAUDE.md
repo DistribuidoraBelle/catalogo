@@ -700,6 +700,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   de un vistazo si se macheó el de hombre con el de mujer. Ayudantes en `belle.html` al lado de `_prodMl`: `_genKey(p)` / `_genTag(p)`
   (HTML) / `_genTxt(p)` (texto). **Y la categoría en color al lado** (mismo día, Ger): S violeta · 1 verde · 2 azul · 3 naranja · N rojo
   (`_CAT_COLS`, `_catKey` / `_catTag`; en el Ayudante se usa `_genCatTag(p)` = género + categoría).
+  **Macheo por género (mismo día, Ger: "si la lista dice FEM, que machee con el femenino"):** antes las palabras FEM / MASC / UNI se
+  tiraban y el género del producto (`genero`) no se miraba: si había el mismo nombre en femenino y masculino ganaba el de más stock /
+  más vendido. Ahora `bcFindInProds` saca el género del renglón (`_bcGenItem`: `item.genero` —MEGAELECTRONICOS lo guarda del prefijo
+  "PERFUME MAS / FEM / UNI" antes de limpiarlo— o las palabras fem, femme, woman, her, mujer, dama, masc, man, homme, him, hombre,
+  caballero, unisex, uni) y entre los candidatos se queda con los del mismo género (si no hay, unisex; el opuesto, al final: `_bcGenRank`).
+  En el macheo aproximado el del género opuesto pierde 0,08 y a igual parecido gana el del mismo género. Si en el catálogo SOLO está el
+  del otro género, igual machea (se ve con el emoji). La caché del resultado lleva el género en la clave (`_bcFindKey`): "X" FEM y
+  "X" MASC no comparten resultado. Verificado: con la base de prueba de siempre (`bceq.js`) ningún renglón cambió de producto.
   **Las dos ventanas de ingreso parcial NO se cierran con un clic afuera** (Ger: "toqué afuera y se me borró todo"); solo con la × o
   Cancelar, y si hay cantidades cargadas preguntan antes. La general además guarda lo cargado en el aparato (`localStorage
   belle_ing_general_borrador`, 7 días): al abrir de nuevo lo recupera y lo avisa; se borra al ingresar o con "Poner todo en 0".
