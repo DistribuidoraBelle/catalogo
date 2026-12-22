@@ -50,3 +50,4 @@ Ojo: en este entorno los procesos de fondo solo avanzan mientras corre un comand
 
 - `cancelar-vend.js <carpeta>`: cartel de cancelar pedido del panel de ventas (6 casos: no vuelve al stock, plata a favor, se devuelve, plan de cuotas, entregado, sin motivo). Muestra el lote que viaja a `cobro_atomico`.
 - `ingreso-parcial.js <carpeta>`: "📥 Ingreso parcial" de Pedidos en viaje (ventana, envío, resultado, aviso, reintento, control posterior y "en viaje" contra los pedidos; PC y celular). `FOTOS=<carpeta>` guarda capturas.
+- `ingreso-general.js <carpeta>`: "📥 Ingreso parcial (todos los pedidos)": lista por producto con sus notas, buscador, reparto de la nota más vieja a la más nueva, envío, resultado y "en viaje" contra los pedidos; PC y celular.

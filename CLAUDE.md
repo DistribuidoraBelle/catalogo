@@ -686,6 +686,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   un borrador y no arrancaba en "llegó todo"). El panel del vendedor NO tiene el botón (solo el admin). **"Ver items" vuelve a juntar el renglón partido** (`verDetallePedido`: misma producto + nombre + precio con una parte
   `en_stock` y otra en camino → un renglón: Ped. total, Recib. lo que entró, Falt. lo que sigue en viaje, estado "📥 Entraron N · M en viaje"). Banco:
   `docs/herramientas/panel-pruebas/ingreso-parcial.js`.
+  **Ingreso parcial GENERAL (mismo día, Ger: "lo mismo pero general, no pedido por pedido"):** botón verde "📥 Ingreso parcial (todos
+  los pedidos)" arriba de Pedidos en viaje → `_ingGeneralAbrir()` (mismo archivo): TODOS los productos en viaje de los pedidos `pendiente`,
+  juntos por producto, con las notas al lado (`PED-… ×N`), buscador (perfume, marca, nombre del proveedor o número de nota), "Ver solo lo
+  marcado" y, al poner una cantidad, cómo se va a repartir ("completa PED-1 · 3 de 6 en PED-2"). La base lo hace en UNA transacción:
+  `pedidos_ingreso_parcial_general(p_productos [{producto_id, cantidad}], p_usuario, p_token)` (`docs/sql/2026-12-22-ingreso-parcial-general.sql`,
+  APLICADA y probada en seco) reparte **de la nota más vieja a la más nueva** (completa la primera, el resto a la siguiente) y llama a
+  `pedido_ingreso_parcial` por cada pedido (token `<token>#<pedido>`): si uno falla no entra nada. Banco: `panel-pruebas/ingreso-general.js`.
 - **Tarjeta para compartir de PACKAGING / regalería (2026-12-17, pedido de Ger; aprobó la muestra en imagen).** `card.html?id=<producto>`
   con `tipo = 'regaleria'` ya no usa la tarjeta de perfume (salía "UNISEX", "10 o más / 3 o más / lista" y "Decant 5ml"): `cargarRegaleria(p)`
   trae los hermanos del grupo (`grupo_id`, activos, no ocultos, con stock) y `renderCardRegaleria(p, lista)` arma: fotos de TODOS los colores
