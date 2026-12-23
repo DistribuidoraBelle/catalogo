@@ -1397,9 +1397,10 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     base (`_bcMatchesSubir`); nunca el objeto entero.
   - **Confirmar pedido en UN paso:** `_bcConfirmarPedidoFinal` llama a `rpc/pedido_proveedor_crear(p_token, p_pedido, p_items, p_usuario)`
     (`docs/sql/2026-12-23-pedido-proveedor-crear.sql`: cabecera + renglones + "en viaje" en una transacción, con identificador; mismo
-    lote reintentado = no duplica; `NRO_EXISTE`). **Probada en seco pero NO aplicada** (el modo automático no dejó aplicarla: falta el
-    OK de Ger). Mientras no esté, el panel detecta que falta (PGRST202) y usa el camino viejo (`_bcConfPedidoViejo`, ahora sin
-    reintento a ciegas del "en viaje"). Al producto oculto recién creado se le engancha el macheo con la clave de la confirmación.
+    lote reintentado = no duplica; `NRO_EXISTE`). **APLICADA el 2026-12-23 con el OK de Ger** y probada en seco después de instalada
+    (2 renglones, "en viaje" +2, reintento = `repetida`; anónimos sin permiso; tabla `pedidos_proveedor_lotes` con RLS y sin acceso
+    directo). Si alguna vez faltara, el panel lo detecta (PGRST202) y usa el camino viejo (`_bcConfPedidoViejo`, sin reintento a ciegas
+    del "en viaje"). Al producto oculto recién creado se le engancha el macheo con la clave de la confirmación.
   - "Editar matches" de un pedido (`cpGuardarMatchesExistente`) mueve lo que el renglón TIENE en viaje (`_ppEnViajeDe`), no lo pedido.
   - Banco: `scratchpad/audbc/caso.js` (confirmar nuevo / reintento con el mismo identificador / camino viejo, repetido, borradores sin
     cambios y con conflicto, macheos clave por clave) + `parse.js` (lector de texto) + `real.js`. `pags.js`: solo cambia el Ayudante.
