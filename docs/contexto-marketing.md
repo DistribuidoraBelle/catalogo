@@ -334,3 +334,11 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
   Música: `eleven_music_v2_5`, 10 s instrumental (celesta, cascabeles, cajita musical), 13 dB abajo y se corre cuando habla.
   **Truco para cambiar solo la voz de un video ya sincronizado: voice changer sobre la misma toma, no TTS nuevo.**
 - **Rayhaan en plastilina: Ger la cortó el 2026-12-20 ("no funcionó, no pegó"). No hacer la fila 3.**
+
+## Serie RABANNE (2026-12-22/23)
+- Guion v1: `marketing/videos/series/rabanne/GUION.md` (7 partes, "la bóveda").
+- **Prueba hecha 100 % por código (malla de discos dibujada, puerta de bóveda y lingotes en SVG): Ger "está horrible".** Lección: para
+  marcas de diseñador NO dibujar fondos/objetos por código; se ve berreta. Camino nuevo: fondos con calidad de foto generados con IA
+  (ElevenLabs gpt-image-2.5-sunburst, ~95–190 créditos c/u) **sin producto ni marca** + el frasco REAL (Fragrantica) encima.
+  OJO: si el prompt nombra la marca/el perfume ("Paco Rabanne 1 Million") la moderación lo bloquea (y cobra igual): pedir "EMPTY spot".
+- Se le mostraron 3 direcciones (A oro + notas flotando, B bóveda de banco con pedestal, C rojo pop con malla de metal). Falta que elija.
