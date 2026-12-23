@@ -4220,10 +4220,7 @@ function bcProcesarNuevoEnViaje(){
   if(typeof _fpAutoNombre==='function'){ _fpAutoNombre(); }
   var nomHid=document.getElementById("fpNom"); if(nomHid && !nomHid.value) nomHid.value=formatProdNombre(curr.nombre||"");
   _s("fpCI", curr.precio||"0");   // costo indumentaria = precio del proveedor (u$d)
-  // 2026-12-23: antes arrancaba con logística y ganancias en 0 (el producto quedaba a precio de COSTO en los tres precios: le
-  // pasó al Invictus Elixir) y siempre en Árabes. Ahora toma los de productos PARECIDOS (_bcPresetParecidos).
-  var _pz=_bcPresetParecidos(pre.marca, parseFloat(curr.precio)||0);
-  _s("fpCL",_pz.cl); _s("fpGM",_pz.gm); _s("fpGE",_pz.ge); _s("fpML","0");
+  _s("fpCL","0"); _s("fpGM","0"); _s("fpGE","0"); _s("fpML","0");
   _s("fpSA","0"); _s("fpSO","0"); _s("fpVD","0"); _s("fpVF","0");
   _s("fpVJ", curr.qty||"0");       // EN VIAJE = lo que se pidió
   _s("fpRE","0"); _s("fpDM","0");
@@ -4239,9 +4236,7 @@ function bcProcesarNuevoEnViaje(){
   // categoría catálogo por defecto ÁRABE (editable)
   var catSel=document.getElementById("fpCatCatalogo");
   if(catSel){
-    // la sección de la MARCA si ya hay productos de esa marca (Rabanne → Internacionales); si no, Árabes
-    var _secQ=_pz.sec||'arab';
-    var setArabe=function(){ var done=false; for(var i=0;i<catSel.options.length;i++){ if((catSel.options[i].value||'').toLowerCase().indexOf(_secQ)>=0){catSel.selectedIndex=i;done=true;break;} } return done; };
+    var setArabe=function(){ var done=false; for(var i=0;i<catSel.options.length;i++){ if((catSel.options[i].value||'').toLowerCase().indexOf('arab')>=0){catSel.selectedIndex=i;done=true;break;} } return done; };
     if(!setArabe()) setTimeout(setArabe,350); // por si las opciones se cargan async
   }
   // modo precio dinámico
@@ -4258,8 +4253,7 @@ function bcProcesarNuevoEnViaje(){
   }
   banner.innerHTML="🙈 <b>Este producto se va a crear OCULTO en el catálogo.</b><br>"+
     "Del proveedor: <b>"+(curr.nombre||"")+"</b>"+(curr.precio?" · u$d "+curr.precio:"")+
-    " · se suman <b>"+(curr.qty||0)+" en viaje</b>. Revisá los datos y creá. Después podés mostrarlo desde Stock y precios."+
-    (_pz.n?"<br>💲 Logística y ganancias <b>provisorias</b>, copiadas de "+_pz.n+" productos parecidos: revisalas antes de crear.":"<br>⚠️ No encontré productos parecidos: <b>cargá la ganancia</b>, si no queda al precio de costo.");
+    " · se suman <b>"+(curr.qty||0)+" en viaje</b>. Revisá los datos y creá. Después podés mostrarlo desde Stock y precios.";
   banner.style.display="block";
 
   // Footer con "Crear oculto" / "Omitir" (guardando el original para restaurarlo)
@@ -4273,28 +4267,6 @@ function bcProcesarNuevoEnViaje(){
   }
   if(moEl) moEl.classList.add("open");
   setTimeout(function(){ if(typeof calcModalP==='function')calcModalP(); },90);
-}
-
-// 2026-12-23: valores de arranque para un producto oculto nuevo, sacados de los productos que ya hay.
-//  · sección del catálogo: la que más usa la MARCA (si la marca no existe todavía → '' = Árabes, como antes)
-//  · logística y ganancias: la mediana de los productos de esa sección con costo parecido (±35 %, si no ±70 %, si no toda la
-//    sección); nunca 0 si hay de dónde copiar. Son provisorios: el cartel lo dice y se pueden cambiar antes de crear.
-function _bcPresetParecidos(marca, costo){
-  var L=(typeof prods!=='undefined'&&prods)||[];
-  var mN=bcNorm(marca||''), cnt={}, sec='';
-  // misma marca; si no hay, una que la contenga como palabras ("RABANNE" ↔ "PACO RABANNE")
-  var _cuenta=function(ok){ L.forEach(function(p){ if(p&&p.cat_catalogo&&p.cat_catalogo!=='regaleria'&&ok(bcNorm(p.empresa||''))) cnt[p.cat_catalogo]=(cnt[p.cat_catalogo]||0)+1; }); };
-  if(mN){ _cuenta(function(e){ return e===mN; });
-    if(!Object.keys(cnt).length && mN.length>=4) _cuenta(function(e){ return e.length>=4 && (' '+e+' ').indexOf(' '+mN+' ')>=0 || (' '+mN+' ').indexOf(' '+e+' ')>=0 && e.length>=4; }); }
-  Object.keys(cnt).forEach(function(k){ if(!sec||cnt[k]>cnt[sec]) sec=k; });
-  var secQ=sec?(sec.toLowerCase().indexOf('intern')>=0?'intern':(sec.toLowerCase().indexOf('arab')>=0?'arab':sec.toLowerCase())):'';
-  var base=L.filter(function(p){ return p&&(+p.costo_ind>0)&&(+p.gan_usd_may>0)&&p.cat_catalogo!=='regaleria'&&
-    (!secQ||String(p.cat_catalogo||'').toLowerCase().indexOf(secQ)>=0); });
-  var cerca=function(f){ return base.filter(function(p){ return !costo||Math.abs(p.costo_ind-costo)<=costo*f; }); };
-  var g=cerca(0.35); if(g.length<4) g=cerca(0.7); if(g.length<4) g=base;
-  var med=function(k){ var a=g.map(function(p){ return +p[k]||0; }).filter(function(x){ return x>0; }).sort(function(a,b){ return a-b; });
-    if(!a.length) return 0; var m=a.length>>1; return a.length%2?a[m]:Math.round((a[m-1]+a[m])/2*100)/100; };
-  return { sec:secQ, cl:String(med('costo_log')||2.5), gm:String(med('gan_usd_may')||0), ge:String(med('gan_usd_med')||0), n:g.length };
 }
 
 // Se llama desde saveProd cuando window._bcModeGenViaje está activo (tras el apiPost)
