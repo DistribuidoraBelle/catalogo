@@ -1357,6 +1357,52 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   Probado con la lista real de perfumes masculinos (502 renglones, 99 con el nombre cortado de verdad, 150 machean solos contra los 756
   productos activos), con base de mentira. El macheo es el de siempre (p. ej. un "Elixir" cortado puede quedar con la versión común): se
   corrige a mano y queda guardado por código.
+- **Ayudante de compras · AUDITORÍA COMPLETA (2026-12-23, Ger: "un trabajo serio").** Controles automáticos limpios; 5 lecturas
+  completas del código (`js/adm-compras.js` + las partes de `belle.html`) y una prueba con la lista REAL de STAR contra el catálogo real
+  (`scratchpad/audbc/real.js`, efímero; el catálogo se baja con SQL a un archivo, nunca con curl). **Reglas que salieron (respetarlas):**
+  - **Macheo:** además de marca, modelo y ml, separan productos: la **concentración** (familias EDT / EDC / EDP / Parfum-Extrait;
+    `_bcConcItem` del renglón, `_bcConcProd` = lo cargado después de la barra; "| Elixir" en el catálogo es versión, no concentración),
+    la **versión** (`_BC_VERS`: elixir, intense, absolu, extreme, overdose; "parfum intense" no cuenta), el **tamaño** (±15 %, salvo kits)
+    y el **género opuesto** (F contra M; unisex no choca). Todo en `_bcChoca`, que corre en el macheo estricto y en el aproximado
+    (en el aproximado el catálogo no traía los ml: el 150 ml iba al de 100). Con la lista real: 79 macheos que iban a otro producto
+    (Sauvage EDP → EDT, Le Male Elixir → EDT, 9PM 150 → 100, Eros Pour Femme → Eros) quedan sin equiparar. **Si el catálogo SOLO
+    tiene el del otro género, ya NO machea** (antes sí): se equipara a mano y queda guardado.
+  - **La memoria de `bcFindInProds` lleva la marca aparte y el código de los cortados** (`_bcFindKey`); el puntaje se lee con
+    `_bcScoreDe(item)` (manual o lista propia = 100 %): no volver a leer `_bcFindScoreCache[bcNorm(nombre)]`.
+  - **Toda pantalla que guarde o lea un macheo manual usa `_bcMK(renglón)`** (código en los cortados, nombre + género si la lista lo
+    trae, nombre). Nunca `bcNorm(nombre)`. La Comparativa machea con el renglón real (`bcProveedores[r.baseKey][r.baseIdx]`).
+  - **Producto de una línea del pedido = `_bcProdDeLinea(prov, línea)`** (lista propia → manual → automático): lo usan la confirmación,
+    el Excel, Analizar, el ahorro y "ya pedido". Lo ya pedido por producto en todo el borrador: `_bcYaPedidoPorProd()`.
+  - **Reposición, plan y acciones rápidas:** `stock_actual` YA es lo disponible (nunca restar `reserva`); lo vendido en combos cuenta
+    por componente y un decant consume 5 ml del frasco (como Reportes); un agotado usa el mejor ritmo de 30/60/90 días; se descuenta
+    lo que ya está en los pedidos del borrador ("🛒 N ya en el pedido"). `_bcCargarVentasRepo` encola los pedidos y, si falla, deja
+    una memoria vacía por 2 minutos (sin bucles).
+  - **Cargar en tanda** (plan, Reposición, sugerencias): `_bcCargarTanda` + `_bcItDeOp(op)` (valida que el índice siga siendo el mismo
+    producto); no pisa una cantidad mayor ya cargada, no le cambia el precio a la lista y redibuja una vez. Un renglón con precio 0 no
+    es opción de compra. "Dejar solo el más barato" deja la cantidad MAYOR que estaba pedida.
+  - **Cambios de lista:** "Sumar", "Precios bajos" y los precios propios pasan el precio nuevo al pedido (`_bcPedidoSyncPrecios`);
+    "Sumar" toma la oferta de la lista nueva; al reemplazar, el renglón toma el nombre nuevo y dos que caen en el mismo se suman; el
+    .txt / texto / PDF / OCR arman los renglones con `_bcItemsDeParse` (código, marca, stock); de los dos lectores de texto gana el que
+    lea más. Eliminar un proveedor avisa cuánto pedido se pierde. Las memorias de "más barato" se rehacen con `_bcListaVer` +
+    `_bcDatosVer` (se suben al cambiar lista, macheo, precio o borrador).
+  - **Lector de texto (`comprasParseAnyText`):** un renglón que termina en precio no es título de marca; OFERTAS / NOVEDADES… no son
+    marca; "$25" y "$22.5" valen; la línea de oferta de un producto que ya estaba lo actualiza; se conserva "(6pcs)". Probado: la lista
+    real de STAR sale idéntica (1.181 renglones).
+  - **Borradores (`belle.html`):** se sube SOLO el borrador que cambió (`_sucio`, huella `_draftSig`), y antes se mira la base: si otro
+    aparato lo guardó después (`_baseTs`), lo de este equipo queda como «… (copia de este equipo)» y se muestra la otra versión
+    (`_draftConflicto`). Sin cambios no se toca la fecha. Al volver a la pestaña se trae lo del otro aparato (`_draftRefrescarSiCambio`).
+    Cambiar / crear / borrar borrador guarda antes lo último. `_draftSnapshotNow` solo copia si la pantalla ES ese borrador
+    (`window._draftCargado`). **No volver a subir todos los borradores en cada guardado.**
+  - **Macheos manuales:** se suben solo las claves tocadas (`_bcMatchesPend`, también en el aparato), mezcladas clave por clave con la
+    base (`_bcMatchesSubir`); nunca el objeto entero.
+  - **Confirmar pedido en UN paso:** `_bcConfirmarPedidoFinal` llama a `rpc/pedido_proveedor_crear(p_token, p_pedido, p_items, p_usuario)`
+    (`docs/sql/2026-12-23-pedido-proveedor-crear.sql`: cabecera + renglones + "en viaje" en una transacción, con identificador; mismo
+    lote reintentado = no duplica; `NRO_EXISTE`). **Probada en seco pero NO aplicada** (el modo automático no dejó aplicarla: falta el
+    OK de Ger). Mientras no esté, el panel detecta que falta (PGRST202) y usa el camino viejo (`_bcConfPedidoViejo`, ahora sin
+    reintento a ciegas del "en viaje"). Al producto oculto recién creado se le engancha el macheo con la clave de la confirmación.
+  - "Editar matches" de un pedido (`cpGuardarMatchesExistente`) mueve lo que el renglón TIENE en viaje (`_ppEnViajeDe`), no lo pedido.
+  - Banco: `scratchpad/audbc/caso.js` (confirmar nuevo / reintento con el mismo identificador / camino viejo, repetido, borradores sin
+    cambios y con conflicto, macheos clave por clave) + `parse.js` (lector de texto) + `real.js`. `pags.js`: solo cambia el Ayudante.
 - **Ayudante de compras · ordenar la lista de un proveedor (2026-12-21, pedido de Ger** al sumar las 3 listas de MEGAELECTRONICOS
   —masc, fem y uni— que salían una detrás de la otra). Selector "Orden" de `bcRenderListaCompleta`: como vino la lista · **Relevancia**
   (primero lo equiparado que se vende, de categoría alta y con poco stock; después marcas que trabajamos; al final lo desconocido) ·

@@ -1996,7 +1996,7 @@ html[data-theme="light"] #hdVentasContainer>div{background:linear-gradient(180de
 <script src="js/adm-rotacion.js?v=26121203" defer></script>
 <script src="js/adm-precios.js?v=26122101" defer></script>
 <script src="js/adm-ingreso-parcial.js?v=26122204" defer></script>
-<script src="js/adm-compras.js?v=26122301" defer onerror="(function(t){ if(window._admComprasReintento) return; window._admComprasReintento=1; var s=document.createElement('script'); s.src=t.src+'&r=1'; document.head.appendChild(s); })(this)"></script>
+<script src="js/adm-compras.js?v=26122302" defer onerror="(function(t){ if(window._admComprasReintento) return; window._admComprasReintento=1; var s=document.createElement('script'); s.src=t.src+'&r=1'; document.head.appendChild(s); })(this)"></script>
 <script src="js/reportes-pro.js?v=26121201" defer></script>
 </head>
 <body data-v="1775272576">
@@ -5212,6 +5212,8 @@ function comprasParseAnyText(text, provNombre){
   var rASM=/^([\d]{2,7}-[\d])\s+(.+?)\s+(\d[\d.,]*\.[\d]{2})(?=\s|$)/;
   // STAR: "NAME - $22.50 - (Npcs)" or "NAME - 22.50"
   var rStar=/^(.+?)\s*-\s*\$?([\d]+\.[\d]{2})\s*(?:-\s*\(([\d]+)pcs\))?\s*$/i;
+  // 2026-12-23: con el signo $ también vale el precio sin dos decimales ("CLUB DE NUIT MAN - $25", "- $22.5"); antes se descartaban
+  var rStar2=/^(.+?)\s*-\s*\$\s*([\d]+(?:\.[\d])?)\s*(?:-\s*\(([\d]+)\s*pcs\))?\s*$/i;
   // Generic slash: "NAME / 22.50"
   var rSlash=/^(.+?)\s*\/\s*([\d]+[,\.][0-9]{2})\s*$/;
   // MEJORA (2026-05-12): nuevos patterns más flexibles
@@ -5228,17 +5230,28 @@ function comprasParseAnyText(text, provNombre){
 
   // 🔥 OFERTAS (2026-09-16): STAR marca los precios en oferta como "~$35.50~ ➡️  🔥$30.90🔥".
   // Se toma el precio de oferta como precio del item y se guarda el de lista tachado en precio_lista.
+  // 2026-12-23: se conserva el "(6pcs)" que viene después del precio de oferta, y si la lista no usa tildes
+  // ("NOMBRE - $35.50 ➡️ 🔥$30.90🔥") el precio de antes no queda pegado al nombre: pasa a precio de lista.
   function _bcOfertaDeLinea(l){
     l=String(l||'');
+    var pcs=function(rest){ var q=String(rest||'').match(/\((\d+)\s*pcs\)/i); return q?' - ('+q[1]+'pcs)':''; };
     var m=l.match(/~\s*\$?\s*(\d+(?:[.,]\d{1,2})?)\s*~([\s\S]*)$/);
-    if(m){ var m2=m[2].match(/\$?\s*(\d+(?:[.,]\d{1,2})?)/); if(m2){ return {linea:l.slice(0,m.index)+' $'+m2[1].replace(',','.'), lista:_bcParsePrecio(m[1]), precio:_bcParsePrecio(m2[1])}; } }
+    if(m){ var m2=m[2].match(/\$?\s*(\d+(?:[.,]\d{1,2})?)/); if(m2){ var tras=m[2].slice(m2.index+m2[0].length); return {linea:l.slice(0,m.index).replace(/\s*-\s*$/,'')+' - $'+_bcParsePrecio(m2[1]).toFixed(2)+pcs(tras), lista:_bcParsePrecio(m[1]), precio:_bcParsePrecio(m2[1])}; } }
     var f=l.match(/🔥\s*\$?\s*(\d+(?:[.,]\d{1,2})?)\s*🔥/);
-    if(f){ return {linea:l.slice(0,f.index)+' $'+f[1].replace(',','.'), lista:null, precio:_bcParsePrecio(f[1])}; }
+    if(f){
+      var pre=l.slice(0,f.index), lista=null;
+      var ant=pre.match(/\$\s*(\d+(?:[.,]\d{1,2})?)\s*(?:➡️|➡|->|=>|→)?\s*$/);
+      if(ant){ lista=_bcParsePrecio(ant[1]); pre=pre.slice(0,ant.index); }
+      return {linea:pre.replace(/\s*-\s*$/,'')+' - $'+_bcParsePrecio(f[1]).toFixed(2)+pcs(l.slice(f.index+f[0].length)), lista:lista, precio:_bcParsePrecio(f[1])};
+    }
     return null;
   }
+  var _seenIdx={}, _enOferta=false;
+  var _NO_MARCA=/^(OFERTAS?|NOVEDADES?|PROMOS?|PROMOCION(ES)?|LLEGARON|NUEVOS?( INGRESOS)?|INGRESOS?|LIQUIDACION|SALE|DESCUENTOS?|ULTIMOS?|DISPONIBLES?|STOCK)\b/;
   lines.forEach(function(lineOrig){
     var _of=_bcOfertaDeLinea(lineOrig);
     var _nAntes=items.length;
+    _enOferta=!!_of;
     (function(line){
     line=line.trim();
     if(!line||line.length<5) return;
@@ -5248,8 +5261,11 @@ function comprasParseAnyText(text, provNombre){
 
     // Detect brand header lines
     var cleanForBrand=line.replace(/[*▪►•]/g,'').replace(/[^\x00-\x7F]/g,'').trim();
-    if(cleanForBrand.length>2&&cleanForBrand.length<40&&/^[A-Z\s&'\.0-9]+$/.test(cleanForBrand)&&!/\$|\/|\d{2,}\.\d{2}/.test(cleanForBrand)){
-      currentBrand=cleanForBrand.trim();
+    // 2026-12-23: un renglón que termina con un precio ("ARMAF MINI 4.20", "• ANA ABIYEDH 6ML 9.50") no es un título de marca
+    // (antes se perdía y además le cambiaba la marca a todo lo que venía abajo)
+    if(cleanForBrand.length>2&&cleanForBrand.length<40&&/^[A-Z\s&'\.0-9]+$/.test(cleanForBrand)&&!/\$|\/|\d+[.,]\d{1,2}(\s+\d{1,2})?\s*$|\d{2,}\.\d{2}/.test(cleanForBrand)){
+      // "OFERTAS", "NOVEDADES"… son secciones, no marcas: lo de abajo es de varias marcas
+      currentBrand=_NO_MARCA.test(cleanForBrand.trim())?'':cleanForBrand.trim();
       return;
     }
 
@@ -5264,8 +5280,16 @@ function comprasParseAnyText(text, provNombre){
       if(pr<=0 || pr>100000) return false;
       // Filtros anti-falsos positivos
       if(/^(precio|valor|total|subtotal|envio|envío|descuento)/i.test(nom)) return false;
-      if(seen[nom]) return false;
-      seen[nom]=1;
+      nom=String(nom).replace(/\s*-\s*$/,'').trim();
+      // 2026-12-23: el freno de repetidos mira también el código (dos códigos con la misma descripción son dos renglones) y una
+      // línea de OFERTA de un producto que ya estaba actualiza ese renglón (antes quedaba el mismo producto dos veces)
+      var _sk=nom+'|'+(opts.codigo||'');
+      if(seen[_sk]){
+        var _ex=items[_seenIdx[_sk]];
+        if(_enOferta && _ex && pr>0 && pr<_ex.precio_usd){ _ex.precio_lista=_ex.precio_usd; _ex.precio_usd=pr; _ex.oferta=true; if(opts.stock!=null) _ex.stock_prov=opts.stock; return 'upd'; }
+        return false;
+      }
+      seen[_sk]=1; _seenIdx[_sk]=items.length;
       var fullNom = (currentBrand && !nom.toLowerCase().includes(currentBrand.toLowerCase()))
         ? currentBrand+' '+nom : nom;
       var obj = {
@@ -5309,7 +5333,7 @@ function comprasParseAnyText(text, provNombre){
       var prAsm=_bcParsePrecio(mAsm[3]);
       if(_addItem(nomAsm, prAsm, {codigo:codAsm})) return;
     }
-    m=rStar.exec(clean);
+    m=rStar.exec(clean)||rStar2.exec(clean);
     if(m){
       var nom2=m[1].trim();
       var pr2=parseFloat(m[2]);
@@ -28440,7 +28464,8 @@ function _bcTombGuardarLocal(){ try{ localStorage.setItem('belleDraftsDeleted',J
 function _bcTombMerge(obj){ var cambio=false; try{ Object.keys(obj||{}).forEach(function(id){ var t=parseInt(obj[id],10)||0; if(t>(_bcTomb[id]||0)){ _bcTomb[id]=t; cambio=true; } }); }catch(e){} if(cambio)_bcTombGuardarLocal(); return cambio; }
 function _bcTombPodar(){ var lim=Date.now()-45*864e5; Object.keys(_bcTomb).forEach(function(id){ if((_bcTomb[id]||0)<lim) delete _bcTomb[id]; }); }
 function _bcEstaBorrado(d){ if(!d||!d.id) return false; var t=_bcTomb[d.id]; if(!t) return false; return (d._ts||0)<=t; } // si lo editaron DESPUÉS de borrarlo (otra PC), gana la edición
-function _bcTombSubir(){ _bcTombPodar(); return apiUpsert('bellcito_drafts',{draft_id:'__deleted__',label:'deleted',items:'[]',proveedores:'{}',pedidos:'{}',extra:JSON.stringify(_bcTomb),updated_at:new Date().toISOString()}); }
+// 2026-12-23: antes de subir las lápidas se bajan y se juntan (si dos aparatos borraban cosas distintas, se perdía una)
+function _bcTombSubir(){ return _bcTombBajar().then(function(){ _bcTombPodar(); return apiUpsert('bellcito_drafts',{draft_id:'__deleted__',label:'deleted',items:'[]',proveedores:'{}',pedidos:'{}',extra:JSON.stringify(_bcTomb),updated_at:new Date().toISOString()}); }).catch(_bcAvisarGuardadoFallo); }
 function _bcTombBajar(){ return apiGet('bellcito_drafts','select=extra&draft_id=eq.__deleted__').then(function(rows){ var r=Array.isArray(rows)&&rows[0]; if(r&&r.extra){ try{ _bcTombMerge(JSON.parse(r.extra)); }catch(e){} } }).catch(function(){}); }
 // Saca de memoria los borradores con lápida; devuelve true si sacó alguno.
 function _bcPurgarBorrados(){
@@ -28462,26 +28487,84 @@ function draftPersist(){
   // Antes de subir, mirar si otra PC borró algo (para no resucitarlo)
   _bcTombBajar().then(function(){ _bcPurgarBorrados(); _draftPersistSubir(); });
 }
+// 2026-12-23 (auditoría del Ayudante): se suben SOLO los borradores que cambiaron en este aparato, y antes se mira la base: si
+// otro aparato lo guardó después de que este lo leyó, NO se pisa. Lo de este equipo se guarda como copia aparte y se muestra la
+// versión del otro aparato. Antes cada guardado subía TODOS los borradores con la hora de ahora y una pestaña vieja (o la PC
+// abierta desde la mañana) borraba lo que se había hecho en el celular.
 function _draftPersistSubir(){
-  // Supabase: upsert cada draft (nunca uno con lápida)
-  drafts.forEach(function(d){
-    if(_bcEstaBorrado(d)) return;
-    apiUpsert('bellcito_drafts',{
-      draft_id:d.id,
-      label:d.label||d.nombre||'Borrador',
-      items:JSON.stringify(d.items||[]),
-      proveedores:JSON.stringify(d.proveedores||{}),
-      pedidos:JSON.stringify(d.pedidos||{}),
-      updated_at:new Date().toISOString()
-    }).then(function(res){ if(res)_bcAvisarGuardadoFallo(res); }).catch(_bcAvisarGuardadoFallo);
-  });
+  var sucios=drafts.filter(function(d){ return d && d._sucio && !_bcEstaBorrado(d); });
+  if(sucios.length){
+    var ids=sucios.map(function(d){ return d.id; });
+    apiGet('bellcito_drafts','select=draft_id,updated_at&draft_id=in.('+ids.map(encodeURIComponent).join(',')+')').then(function(rows){
+      var remoto={}; (Array.isArray(rows)?rows:[]).forEach(function(r){ remoto[r.draft_id]=r.updated_at?new Date(r.updated_at).getTime():0; });
+      sucios.forEach(function(d){
+        var rt=remoto[d.id];
+        if(rt && rt>(d._baseTs||0)+1500){ _draftConflicto(d); return; }
+        var ts=new Date().toISOString(), sig=d._sig;
+        apiUpsert('bellcito_drafts',{
+          draft_id:d.id,
+          label:d.label||d.nombre||'Borrador',
+          items:JSON.stringify(d.items||[]),
+          proveedores:JSON.stringify(d.proveedores||{}),
+          pedidos:JSON.stringify(d.pedidos||{}),
+          updated_at:ts
+        }).then(function(res){
+          if(res && !Array.isArray(res) && (res.error||res.message)){ _bcAvisarGuardadoFallo(res); return; }
+          d._baseTs=new Date(ts).getTime();
+          if(d._sig===sig) d._sucio=false;   // si cambió mientras subía, queda para la próxima
+          try{localStorage.setItem('belleDrafts',JSON.stringify(drafts));}catch(e){}
+          try{ draftRenderTabs(); }catch(e){}
+        }).catch(_bcAvisarGuardadoFallo);
+      });
+    }).catch(_bcAvisarGuardadoFallo);
+  }
   // Guardar cual es el activo
   apiUpsert('bellcito_drafts',{
     draft_id:'__active__',label:'active',
     items:'[]',proveedores:'{}',pedidos:'{}',
     extra:activeDraftId,
     updated_at:new Date().toISOString()
-  });
+  }).catch(function(e){ console.warn('[bc] __active__:',e); });
+}
+// Otro aparato guardó este borrador después: lo de este equipo pasa a una copia y se trae la versión de la base.
+function _draftConflicto(d){
+  var copia={id:'draft-'+Date.now()+Math.floor(Math.random()*1000), label:(d.label||'Borrador')+' (copia de este equipo)',
+    items:d.items||[], proveedores:d.proveedores||{}, pedidos:d.pedidos||{}, _ts:Date.now(), _baseTs:0, _sucio:true};
+  copia.nombre=copia.label; copia._sig=d._sig;
+  drafts.push(copia);
+  apiGet('bellcito_drafts','select=*&draft_id=eq.'+encodeURIComponent(d.id)).then(function(rows){
+    var r=Array.isArray(rows)&&rows[0]; if(!r) return;
+    d.items=safeParseJson(r.items,[]); d.proveedores=safeParseJson(r.proveedores,{}); d.pedidos=safeParseJson(r.pedidos,{});
+    d.label=r.label||d.label; d.nombre=d.label; d._baseTs=r.updated_at?new Date(r.updated_at).getTime():Date.now(); d._ts=d._baseTs; d._sucio=false; d._sig=null;
+    if(activeDraftId===d.id){ window._draftCargado=null; draftLoad(d.id); }
+    try{localStorage.setItem('belleDrafts',JSON.stringify(drafts));}catch(e){}
+    try{ draftRenderTabs(); }catch(e){}
+    _draftPersistSubir();   // sube la copia
+    toast('⚠️ El borrador «'+(d.label||'')+'» se cambió en otro aparato. Te muestro esa versión y lo que tenías acá quedó guardado como «'+copia.label+'».','twarn',12000);
+  }).catch(_bcAvisarGuardadoFallo);
+}
+// Al volver a la pestaña: si el borrador abierto cambió en otro aparato y acá no hay nada sin guardar, se trae.
+function _draftRefrescarSiCambio(){
+  var d=drafts.find(function(x){ return x.id===activeDraftId; }); if(!d) return;
+  try{ clearTimeout(_draftSnapTimer); _draftSnapshotNow(); }catch(e){}
+  if(d._sucio) return;   // hay cambios de este aparato: se resuelve al guardar (_draftConflicto)
+  apiGet('bellcito_drafts','select=*&draft_id=eq.'+encodeURIComponent(d.id)).then(function(rows){
+    var r=Array.isArray(rows)&&rows[0]; if(!r||!r.updated_at) return;
+    var rt=new Date(r.updated_at).getTime();
+    if(rt<=(d._baseTs||0)+1500 || d._sucio || activeDraftId!==d.id) return;
+    d.items=safeParseJson(r.items,[]); d.proveedores=safeParseJson(r.proveedores,{}); d.pedidos=safeParseJson(r.pedidos,{});
+    d.label=r.label||d.label; d.nombre=d.label; d._baseTs=rt; d._ts=rt; d._sig=null;
+    window._draftCargado=null; draftLoad(d.id);
+    try{localStorage.setItem('belleDrafts',JSON.stringify(drafts));}catch(e){}
+    toast('🔄 «'+(d.label||'Borrador')+'» se actualizó con lo que cargaste en otro aparato','tok',5000);
+  }).catch(function(){});
+}
+// huella de lo que hay en pantalla (largo + suma corta): sirve para saber si cambió algo sin guardar copias enteras
+function _draftSig(){
+  var t=JSON.stringify(comprasItems||[])+'\u0001'+JSON.stringify(bcProveedores||{})+'\u0001'+JSON.stringify(bcPedidos||{});
+  var h1=5381, h2=52711;
+  for(var i=0;i<t.length;i++){ var c=t.charCodeAt(i); h1=((h1<<5)+h1+c)|0; h2=((h2<<5)+h2^c)|0; }
+  return t.length+':'+(h1>>>0).toString(36)+(h2>>>0).toString(36);
 }
 
 var _draftTimer=null, _draftSnapTimer=null;
@@ -28491,9 +28574,16 @@ var _draftTimer=null, _draftSnapTimer=null;
 function _draftSnapshotNow(){
   var d=drafts.find(function(x){return x.id===activeDraftId;});
   if(!d) return;
+  // 2026-12-23: solo si lo que hay en pantalla ES este borrador (al arrancar o en medio de un cambio de borrador la memoria
+  // todavía es otra cosa) y solo si cambió algo: sin cambios no se toca la fecha (antes, con solo cambiar de pestaña del
+  // navegador, el borrador "ganaba" contra lo hecho en otro aparato y un borrador borrado resucitaba)
+  if(window._draftCargado!==activeDraftId) return;
+  var sig=_draftSig();
+  if(sig===d._sig) return;
   d.items=JSON.parse(JSON.stringify(comprasItems||[]));
   d.proveedores=JSON.parse(JSON.stringify(bcProveedores||{}));
   d.pedidos=JSON.parse(JSON.stringify(bcPedidos||{}));
+  d._sig=sig; d._sucio=true;
   d._ts=Date.now(); // marca de tiempo local → sirve para ganar por fecha al sincronizar entre PCs/base
   try{localStorage.setItem('belleDrafts',JSON.stringify(drafts));
       localStorage.setItem('belleDraftsActive',activeDraftId);}catch(e){}
@@ -28515,10 +28605,9 @@ function _bcFlushGuardado(){
   try{ _draftSnapshotNow(); }catch(e){}   // forzar snapshot inmediato antes de persistir (cierre/guardar)
   try{ draftPersist(); }catch(e){}
   try{
-    clearTimeout(window._bcMatchSaveTimer);
-    var data=window._bcManualMatches||(typeof bcManualMatches!=='undefined'?bcManualMatches:{})||{};
-    // 🛡️ al cerrar no hay tiempo de leer la base: solo subir si esta sesión tocó macheos (evita pisar con una copia vieja)
-    if(window._bcMatchesTocados) apiUpsert('bellcito_drafts',{draft_id:'__matches__global',label:'matches',items:JSON.stringify(data),proveedores:'{}',pedidos:'{}',updated_at:new Date().toISOString()});
+    // 2026-12-23: solo lo tocado en este aparato, mezclado con la base clave por clave (antes subía el objeto entero y borraba
+    // de la base lo que había agregado otro aparato). Si no llega a subir, queda anotado y se sube al volver.
+    if(typeof _bcMatchesSubir==='function' && window._bcMatchesPend && Object.keys(window._bcMatchesPend).length){ clearTimeout(window._bcMatchSaveTimer); _bcMatchesSubir(); }
   }catch(e){}
 }
 function draftGuardarYa(){
@@ -28527,7 +28616,8 @@ function draftGuardarYa(){
   try{ toast('Guardado ✓','tok'); }catch(e){}
 }
 // Guardar automáticamente al salir/cerrar/ocultar la pestaña → no se pierde nada por el debounce.
-document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'){ try{ if(typeof drafts!=='undefined'&&drafts&&drafts.length){ draftSave(); _bcFlushGuardado(); } }catch(e){} } });
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'){ try{ if(typeof drafts!=='undefined'&&drafts&&drafts.length){ draftSave(); _bcFlushGuardado(); } }catch(e){} }
+  else if(document.visibilityState==='visible'){ try{ if(typeof drafts!=='undefined'&&drafts&&drafts.length&&window._draftCargado) _draftRefrescarSiCambio(); }catch(e){} } });
 window.addEventListener('beforeunload',function(){ try{ if(typeof drafts!=='undefined'&&drafts&&drafts.length){ draftSave(); _bcFlushGuardado(); } }catch(e){} });
 
 function draftInit(){
@@ -28568,19 +28658,28 @@ function draftInit(){
             proveedores:safeParseJson(r.proveedores,{}),
             pedidos:safeParseJson(r.pedidos,{}),
             _ts:(r.updated_at?new Date(r.updated_at).getTime():0)};
+          dbDraft._baseTs=dbDraft._ts;
           var loc=_localById[r.draft_id];
-          if(loc && (loc._ts||0) > (dbDraft._ts||0)){
-            loc.id=r.draft_id; loc.label=loc.label||dbDraft.label; loc.nombre=loc.label; _huboLocalGanador=true;
+          // gana lo del aparato solo si tiene cambios sin subir hechos sobre ESTA versión de la base o una posterior
+          if(loc && loc._sucio && (loc._ts||0) > (dbDraft._ts||0) && (loc._baseTs||0) >= (dbDraft._ts||0)-1500){
+            loc.id=r.draft_id; loc.label=loc.label||dbDraft.label; loc.nombre=loc.label; loc._baseTs=dbDraft._ts; _huboLocalGanador=true;
             return loc;
+          }
+          var _igual=false; if(loc){ try{ _igual=JSON.stringify(loc.pedidos||{})===JSON.stringify(dbDraft.pedidos||{}) && JSON.stringify(loc.proveedores||{})===JSON.stringify(dbDraft.proveedores||{}); }catch(e){} }
+          if(loc && !_igual && (loc._sucio || loc._sucio===undefined) && (loc._ts||0) > (dbDraft._ts||0)+1500){
+            // cambios de este aparato sobre una versión vieja: no se pisa la base, quedan como copia
+            var cp={id:'draft-'+Date.now()+Math.floor(Math.random()*1000), label:(loc.label||dbDraft.label)+' (copia de este equipo)', items:loc.items||[], proveedores:loc.proveedores||{}, pedidos:loc.pedidos||{}, _ts:loc._ts, _baseTs:0, _sucio:true};
+            cp.nombre=cp.label; (window._draftCopiasInit=window._draftCopiasInit||[]).push(cp); _huboLocalGanador=true;
           }
           return dbDraft;
         });
+        if(window._draftCopiasInit){ drafts=drafts.concat(window._draftCopiasInit); window._draftCopiasInit=null; }
         // Borradores creados en este navegador que todavía NO están en la base → conservarlos.
         if(Array.isArray(_localDrafts))_localDrafts.forEach(function(loc){
-          if(loc&&loc.id&&!_bcEstaBorrado(loc)&&!drafts.find(function(x){return x.id===loc.id;})){ drafts.push(loc); _huboLocalGanador=true; }
+          if(loc&&loc.id&&!_bcEstaBorrado(loc)&&!drafts.find(function(x){return x.id===loc.id;})){ loc._sucio=true; loc._baseTs=0; drafts.push(loc); _huboLocalGanador=true; }
         });
         if(!drafts.length){ // todos tenían lápida → arrancar uno nuevo
-          var _idN='draft-'+Date.now(); drafts=[{id:_idN,label:'Borrador 1',items:[],proveedores:{},pedidos:{}}]; _huboLocalGanador=true;
+          var _idN='draft-'+Date.now(); drafts=[{id:_idN,label:'Borrador 1',items:[],proveedores:{},pedidos:{},_sucio:true}]; _huboLocalGanador=true;
         }
         try{localStorage.setItem('belleDrafts',JSON.stringify(drafts));}catch(e){}
         // Si el navegador tenía algo más nuevo, subirlo a la base para sincronizar.
@@ -28601,8 +28700,8 @@ function draftInit(){
       if(la&&drafts.find(function(x){return x.id===la;})) activeDraftId=la;
     }catch(e){}
     if(!drafts.length){
-      var id='draft-1';
-      drafts=[{id:id,label:'Borrador 1',items:[],proveedores:{},pedidos:{}}];
+      var id='draft-'+Date.now();   // 2026-12-23: antes 'draft-1' fijo: si alguna vez se borró uno con ese id, la lápida lo volvía a sacar
+      drafts=[{id:id,label:'Borrador 1',items:[],proveedores:{},pedidos:{},_sucio:true}];
       activeDraftId=id;
       draftPersist();
     } else if(!activeDraftId){
@@ -28614,13 +28713,13 @@ function draftInit(){
     // Sin red — usar localStorage
     try{
       var s=localStorage.getItem('belleDrafts');
-      if(s) drafts=JSON.parse(s);
+      if(s) drafts=(JSON.parse(s)||[]).filter(function(d){return !_bcEstaBorrado(d);});
       var la=localStorage.getItem('belleDraftsActive');
       if(la&&drafts.find(function(x){return x.id===la;})) activeDraftId=la;
     }catch(e){}
     if(!drafts.length){
-      var id2='draft-1';
-      drafts=[{id:id2,label:'Borrador 1',items:[],proveedores:{},pedidos:{}}];
+      var id2='draft-'+Date.now();
+      drafts=[{id:id2,label:'Borrador 1',items:[],proveedores:{},pedidos:{},_sucio:true}];
       activeDraftId=id2;
     } else if(!activeDraftId){
       activeDraftId=drafts[0].id;
@@ -28632,6 +28731,9 @@ function draftInit(){
 }
 
 function draftLoad(id){
+  // 2026-12-23: lo último que se tocó en el borrador que estaba abierto se guarda ANTES de cambiar (antes la última cantidad se perdía)
+  try{ clearTimeout(_draftSnapTimer); _draftSnapshotNow(); }catch(e){}
+  window._draftCargado=null;
   activeDraftId=id;if(typeof bcLoadManualMatches!=="undefined")bcLoadManualMatches();
   var d=drafts.find(function(x){return x.id===id;});
   if(!d) return;
@@ -28643,10 +28745,17 @@ function draftLoad(id){
   try{ Object.keys(bcProveedores).forEach(function(k){ (bcProveedores[k]||[]).forEach(function(it){ if(it && !it.nombre_norm && it.nombre_proveedor && typeof bcNormalizarNombre==='function') it.nombre_norm=bcNormalizarNombre(it.nombre_proveedor); }); }); }catch(e){}
   bcPedidos=JSON.parse(JSON.stringify(d.pedidos||{}));
   bcMatchCache=null;
+  // el plan / las sugerencias armados con el borrador anterior apuntan a otra lista: se descartan
+  window._bcPedidoAutoData=null; try{ var _ac=document.getElementById('bcAutoContent'); if(_ac) _ac.innerHTML=''; }catch(e){}
+  window._bcListaVer=window._bcListaVer||{}; Object.keys(bcProveedores).forEach(function(k){ window._bcListaVer[k]=(window._bcListaVer[k]||0)+1; });
+  window._bcDatosVer=(window._bcDatosVer||0)+1;
+  window._draftCargado=id;
+  var _sigNueva=_draftSig(); if(d._sig==null && !d._sucio) d._sig=_sigNueva;   // lo recién cargado no cuenta como cambio
   try{localStorage.setItem('belleDraftsActive',id);}catch(e){}
   apiUpsert('bellcito_drafts',{draft_id:'__active__',label:'active',
     items:'[]',proveedores:'{}',pedidos:'{}',extra:id,
-    updated_at:new Date().toISOString()});
+    updated_at:new Date().toISOString()}).catch(function(e){ console.warn('[bc] __active__:',e); });
+  if(drafts.some(function(x){ return x._sucio; })){ try{ clearTimeout(_draftTimer); _draftTimer=setTimeout(draftPersist,1500); }catch(e){} }
   draftRenderTabs();
   bcRenderProvsList();
   bcRenderMain();
@@ -28657,10 +28766,12 @@ function draftLoad(id){
 }
 
 function draftNew(){
+  try{ clearTimeout(_draftSnapTimer); _draftSnapshotNow(); }catch(e){}   // 2026-12-23: guardar lo último del borrador anterior
   var id='draft-'+Date.now();
-  drafts.push({id:id,label:'Borrador '+(drafts.length+1),items:[],proveedores:{},pedidos:{}});
+  drafts.push({id:id,label:'Borrador '+(drafts.length+1),items:[],proveedores:{},pedidos:{},_sucio:true});
   activeDraftId=id;
   bcProveedores={};bcPedidos={};bcMatchCache=null;comprasItems=[];
+  window._draftCargado=id; window._bcPedidoAutoData=null;
   window._bcFindCache={};window._bcFindScoreCache={};window._bcFindCacheReady=false;
   window._bcRecomFiltroMacheo=70;window._bcRecomFiltroTipo='todas';window._bcRecomProvSel='todos';window._bcRecomEntries={};
   draftPersist();
@@ -28680,9 +28791,9 @@ function draftDelete(id){
 
   // 1) UPDATE LOCAL INMEDIATO — saca del array y re-renderiza tabs YA
   //    (no esperar nada de la red para feedback visual)
+  try{ clearTimeout(_draftSnapTimer); _draftSnapshotNow(); }catch(e){}   // 2026-12-23: lo pendiente del abierto no se pierde
   drafts=drafts.filter(function(d){return d.id!==id;});
   _bcTomb[id]=Date.now(); _bcTombGuardarLocal(); // lápida: nadie lo vuelve a subir
-  try{ clearTimeout(_draftTimer); }catch(e){}
   try{
     localStorage.setItem('belleDrafts',JSON.stringify(drafts));
     localStorage.removeItem('bcMatches_'+id);
@@ -28701,6 +28812,7 @@ function draftDelete(id){
   // 4) Borrar de Supabase en background y dejar la lápida en la base (para las otras PCs)
   _bcTombSubir();
   _bcBorrarDraftEnBase(id, 0);
+  if(drafts.some(function(x){ return x._sucio; })){ try{ clearTimeout(_draftTimer); _draftTimer=setTimeout(draftPersist,800); }catch(e){} }
   });
 }
 // Borra la fila y verifica que no quede; reintenta hasta 3 veces (antes fallaba en silencio y volvía a aparecer).
@@ -29744,7 +29856,7 @@ function cpGuardarMatchesExistente(){
 
   // Releer items frescos de BD para obtener producto_id y estado actual
   // (no confiar en cache — el match anterior pudo haberse modificado en otra pestaña)
-  apiGet("pedidos_proveedor_items","select=id,producto_id,cantidad_pedida,estado_item&pedido_id=eq."+pedidoId).then(function(itemsBd){
+  apiGet("pedidos_proveedor_items","select=id,producto_id,cantidad_pedida,cantidad_recibida,estado_item&pedido_id=eq."+pedidoId).then(function(itemsBd){
     if(!Array.isArray(itemsBd)){_liberarCp();toast("Error leyendo items","terr");return;}
     // Mapa por id para buscar rápido
     var bdById={};
@@ -29763,7 +29875,10 @@ function cpGuardarMatchesExistente(){
       // ¿El renglón ya tenía sumado su "en viaje"? Misma regla que el chequeo diario: en un pedido abierto, todo renglón
       // con producto lo tiene (también los "faltante" y "agregar después" de un pedido ya controlado: antes se les
       // volvía a sumar al tocar "Editar matches").
-      var teniaEnViaje=!!matchAnterior&&_ppEnViajeDe(estadoBd,1,0,false)>0;
+      // 2026-12-23: se mueve lo que el renglón TIENE en viaje (en un "parcial" es lo que falta llegar, no lo pedido entero)
+      var _recBd=itemBd.cantidad_recibida||0;
+      var viajeViejo=matchAnterior?_ppEnViajeDe(estadoBd,qty,_recBd,false):0;
+      var teniaEnViaje=viajeViejo>0;
 
       // 2026-12-19, rehecho. Antes se reescribía el estado de TODOS los renglones ('macheado' o 'pendiente'), también los que
       // no se habían tocado y los de un pedido ya controlado: un renglón que ya había entrado al stock volvía a 'macheado' (y se
@@ -29781,9 +29896,10 @@ function cpGuardarMatchesExistente(){
         if(!Array.isArray(rows)||!rows.length) return;      // otro proceso lo ingresó en el medio: no se mueve nada
         if(!(qty>0)) return;
         var mot='Editar matches (renglón '+itemId+')';
+        var viajeNuevo=nuevoMatchId?_ppEnViajeDe(nuevoEstado,qty,_recBd,false):0;
         return Promise.all([
-          teniaEnViaje?_pvAjustarEnViaje(matchAnterior,-qty,mot):null,
-          (nuevoMatchId && _ppEnViajeDe(nuevoEstado,1,0,false)>0)?_pvAjustarEnViaje(nuevoMatchId,+qty,mot):null
+          teniaEnViaje?_pvAjustarEnViaje(matchAnterior,-viajeViejo,mot):null,
+          (viajeNuevo>0)?_pvAjustarEnViaje(nuevoMatchId,+viajeNuevo,mot):null
         ]);
       }));
     });
@@ -35808,6 +35924,7 @@ function bcSetManualMatch(k,pid){
   if(pid===null||pid===undefined){delete bcManualMatches[k]; _bcMatchOlvidar(k);}
   else{bcManualMatches[k]=parseInt(pid);}
   window._bcManualMatches=bcManualMatches;
+  window._bcDatosVer=(window._bcDatosVer||0)+1;   // 2026-12-23: las memorias de "más barato" se rehacen con el macheo nuevo
   // PERF: invalidar SOLO la key que cambió (no toda la caché → evita recalcular ~500 productos)
   try{
     if(window._bcFindCache) delete window._bcFindCache[k];
@@ -36027,15 +36144,23 @@ function _bcAplicarSugerencias(){
 
   if(!bcPedidos[provNombre]) bcPedidos[provNombre] = {items:{}};
 
-  var aplicados = 0, ajustadosPorViaje = 0;
+  var aplicados = 0, ajustadosPorViaje = 0, yaEnOtro = 0;
+  // 2026-12-23: lo que ya está pedido de cada producto en OTROS renglones (otro proveedor o otro renglón de este) se descuenta,
+  // y cada producto se sugiere UNA sola vez aunque aparezca en dos renglones de la lista (antes se pedía dos veces)
+  var _ya = (typeof _bcYaPedidoPorProd==='function') ? _bcYaPedidoPorProd() : {};
+  var _visto = {};
   items.forEach(function(it, idx){
-    var match = bcFindInProds(it);
+    var _x = (it._propio && it.producto_id && typeof _bcProdGet==='function') ? _bcProdGet(it.producto_id) : null;
+    var match = _x || bcFindInProds(it);
     if(!match) return; // sin match: no se sugiere
+    if(_visto[match.id]) return; _visto[match.id]=1;
 
     var stock = match.stock_actual||0;
     var enViaje = match.en_viaje||0;
-    var reserva = match.reserva||0;
-    var dispFut = stock + enViaje - reserva; // lo que REALMENTE vamos a tener disponible
+    var _lnEste = bcPedidos[provNombre].items['l'+idx];
+    var _otros = Math.max(0, (_ya[match.id]||0) - ((_lnEste&&_lnEste.qty)||0));
+    // stock_actual YA es lo disponible (antes se le restaba la reserva otra vez y se pedía de más)
+    var dispFut = stock + enViaje + _otros; // lo que REALMENTE vamos a tener disponible
     var cat = String(match.cat||'3').replace('.0','');
     var objetivo = 0; // nivel de unidades a alcanzar según los criterios elegidos
 
@@ -36052,10 +36177,13 @@ function _bcAplicarSugerencias(){
     //     stock 0 + 3 en viaje y objetivo 6 → pide 3.
     var qty = Math.max(0, objetivo - Math.max(0, dispFut));
     if(qty < objetivo && enViaje > 0) ajustadosPorViaje++;
+    if(qty < objetivo && _otros > 0) yaEnOtro++;
 
     if(qty > 0){
+      // la línea vieja con clave de Comparativa ('c…') del mismo producto se saca (si no, se contaba dos veces)
+      Object.keys(bcPedidos[provNombre].items).forEach(function(kk){ if(kk.charAt(0)==='c'){ var o=bcPedidos[provNombre].items[kk]; if(o && bcNorm(o.nombre||'')===bcNorm(it.nombre_proveedor||'')) delete bcPedidos[provNombre].items[kk]; } });
       bcPedidos[provNombre].items['l'+idx] = {
-        nombre: it.nombre_proveedor,
+        nombre: bcTitleCase(it.nombre_proveedor||''),
         precio: it.precio_usd,
         qty: qty,
         key: 'l'+idx,
@@ -36070,7 +36198,7 @@ function _bcAplicarSugerencias(){
   bcRenderListaCompleta(provNombre);
   bcRenderPedidos();
   bcRenderFloating();
-  toast('Aplicadas '+aplicados+' sugerencias'+(ajustadosPorViaje?' · '+ajustadosPorViaje+' ajustada'+(ajustadosPorViaje===1?'':'s')+' por lo que ya viene en viaje':''),'tok');
+  toast('Aplicadas '+aplicados+' sugerencias'+(ajustadosPorViaje?' · '+ajustadosPorViaje+' ajustada'+(ajustadosPorViaje===1?'':'s')+' por lo que ya viene en viaje':'')+(yaEnOtro?' · '+yaEnOtro+' descontando lo que ya está pedido en otro renglón':''),'tok',6000);
 }
 
 function guardarBorradorControl(){

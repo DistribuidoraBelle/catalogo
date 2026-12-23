@@ -334,14 +334,32 @@ function bcCargarTexto(){
   if(!nombre){toast('Selecciona un proveedor','twarn');return;}
   var text=document.getElementById('bcTexto').value||'';
   if(!text.trim()){toast('El texto esta vacio','twarn');return;}
-  var parsed=comprasParseText(text);
-  var items=parsed.map(function(p){return {nombre_proveedor:p.nombre_proveedor,nombre_norm:bcNormalizarNombre(p.nombre_proveedor),precio_usd:p.precio_usd,proveedor:nombre,codigo:p.codigo||'',marca:p.marca||''};});
-  if(!items.length) items=comprasParseAnyText(text,nombre);
+  var items=_bcItemsDeTexto(text,nombre);
   if(!items.length){toast('No se detectaron productos','twarn');return;}
   var _modo=((document.getElementById('bcSumarCheck')||{}).checked)?'sumar':'reemplazar';
-  bcGuardarProveedor(nombre,items,_modo);
+  // 2026-12-23: si la carga pregunta antes (reemplazo que saca renglones del pedido), el texto pegado queda por si cancela
+  if(bcGuardarProveedor(nombre,items,_modo)==='pregunta') return;
   document.getElementById('bcTexto').value='';
   document.getElementById('bcTextoArea').style.display='none';
+}
+
+// 2026-12-23: un solo armado de renglones para texto pegado, .txt y PDF de texto (el .txt perdía código, marca y stock del
+// proveedor: con «Sumar» cada renglón se duplicaba y no se aplicaban los macheos guardados por código)
+function _bcItemsDeParse(parsed, nombre){
+  return (parsed||[]).map(function(p){
+    var o={nombre_proveedor:p.nombre_proveedor,nombre_norm:bcNormalizarNombre(p.nombre_proveedor),precio_usd:p.precio_usd,proveedor:nombre,codigo:p.codigo||'',marca:p.marca||''};
+    if(p.estoque!=null) o.estoque=p.estoque;
+    if(p._precioBajo){ o._precioBajo=true; o._precioOriginal=p._precioOriginal; }
+    if(p.oferta){ o.oferta=true; if(p.precio_lista!=null) o.precio_lista=p.precio_lista; }
+    return o;
+  });
+}
+function _bcItemsDeTexto(text, nombre){
+  var items=_bcItemsDeParse(comprasParseText(text), nombre);
+  // 2026-12-23: se prueban los dos lectores y gana el que lea más renglones (antes, si el primero leía 1 o 2 por casualidad,
+  // la lista entera quedaba reemplazada por esos pocos)
+  var otros=(comprasParseAnyText(text,nombre)||[]).map(function(p){ p.nombre_norm=p.nombre_norm||bcNormalizarNombre(p.nombre_proveedor); return p; });
+  return otros.length>items.length*1.2 ? otros : (items.length?items:otros);
 }
 
 function bcToggleManual(){
@@ -490,7 +508,11 @@ function _bcPropioSet(prov, pid, campo, val, desdeLista){
   if(!prov||!pid) return;
   // si el panel tenía cargado OTRO proveedor, su mapa de precios no sirve para este (antes se mezclaban)
   if(_bcPropio.prov!==prov){ _bcPropio.prov=prov; _bcPropio.precios={}; _bcPropio.cargado=false; }
-  var rec=_bcPropio.precios[pid]||(_bcPropio.precios[pid]={precio_usd:0,codigo:''});
+  // 2026-12-23: si el panel no tenía cargado ese producto (pasa después de recargar), se parte de lo que dice el renglón de la lista;
+  // antes nacía con código vacío y al cambiar solo el precio se borraba el código guardado en la base
+  var rec=_bcPropio.precios[pid];
+  if(!rec){ var _li=(bcProveedores[prov]||[]).find(function(x){ return x&&x._propio&&Number(x.producto_id)===Number(pid); });
+    rec=_bcPropio.precios[pid]={precio_usd:_li?(+_li.precio_usd||0):0, codigo:_li&&_li.codigo?String(_li.codigo):''}; }
   if(campo==='precio_usd'){ var n=parseFloat(String(val).replace(',','.')); rec.precio_usd=(isNaN(n)||n<0)?0:Math.round(n*100)/100; }
   else rec.codigo=String(val||'').trim();
   clearTimeout(_bcPropioTimers[pid]);
@@ -534,13 +556,15 @@ function bcPropioCargar(){
   if(_hayReal){
     var _yaProp={};
     _exist.forEach(function(it,i){ if(it && it._propio) _yaProp[it.producto_id]=i; });
-    var add=0, upd=0;
+    var add=0, upd=0, _camb=[];
     items.forEach(function(it){
       var pid=it.producto_id;
-      if(_yaProp.hasOwnProperty(pid)){ var ex=_exist[_yaProp[pid]]; if(Math.abs((ex.precio_usd||0)-(it.precio_usd||0))>=0.005){ ex.precio_usd=it.precio_usd; _bcMatchSetPrecio(prov, _yaProp[pid], it.precio_usd); upd++; } return; }
+      if(_yaProp.hasOwnProperty(pid)){ var ex=_exist[_yaProp[pid]]; if(Math.abs((ex.precio_usd||0)-(it.precio_usd||0))>=0.005){ ex.precio_usd=it.precio_usd; _bcMatchSetPrecio(prov, _yaProp[pid], it.precio_usd); upd++; _camb.push(_yaProp[pid]); } return; }
       _exist.push(it); add++;
     });
     bcProveedores[prov]=_exist; bcMatchCache=null; _bcResetFindCache();
+    _bcPedidoSyncPrecios(prov, _camb);
+    window._bcListaVer=window._bcListaVer||{}; window._bcListaVer[prov]=(window._bcListaVer[prov]||0)+1;
     if(typeof draftSave==='function') draftSave();
     bcRenderProvsList(); try{ bcRenderMain(); }catch(e){}
     if(typeof bcWarmMatchCache==='function') bcWarmMatchCache();
@@ -684,6 +708,7 @@ function _bcParseAmericasCatalogo(txt, prov){
 function _bcStarCompletarNombres(items, conocidos){
   var pool=[], visto={};
   (conocidos||[]).forEach(function(c){ if(!c||c._truncado) return; var n=String(c.nombre_proveedor||c.nombre||'').replace(/\s+/g,' ').trim(); if(n.length<8) return;
+    if(/(\.{2,}|…)\s*$/.test(n)) return;   // 2026-12-23: un nombre de un pedido anterior que también vino cortado no sirve para completar
     var k=n.toUpperCase(); if(visto[k]) return; visto[k]=1; pool.push({u:k, n:n, p:parseFloat(c.precio_usd)||0}); });
   var hechos=0, cortados=0;
   if(!pool.length){ (items||[]).forEach(function(it){ if(it._truncado) cortados++; }); return {completados:0, cortados:cortados}; }
@@ -749,7 +774,7 @@ function bcCargarArchivo(input, modo){
       var s=document.createElement('script');
       s.src='https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.0/tesseract.min.js';
       s.onload=function(){setTimeout(cb,200);};
-      s.onerror=function(){toast('Error cargando OCR','terr');};
+      s.onerror=function(){toast('Error cargando OCR','terr'); _bcLimpiarLoading(nombre);};
       document.head.appendChild(s);
     }
     function doOCR(arrayBuf){
@@ -774,9 +799,8 @@ function bcCargarArchivo(input, modo){
           var allText='';
           function processPage(idx){
             if(idx>=totalPages){
-              var parsed=comprasParseText(allText);
-              var items=parsed.map(function(p){return{nombre_proveedor:p.nombre_proveedor,nombre_norm:bcNormalizarNombre(p.nombre_proveedor),precio_usd:p.precio_usd,proveedor:nombre,codigo:p.codigo||'',marca:p.marca||''};});
-              if(!items.length){items=comprasParseAnyText(allText,nombre).map(function(p){p.nombre_norm=p.nombre_norm||bcNormalizarNombre(p.nombre_proveedor);return p;});}
+              var items=_bcItemsDeTexto(allText,nombre);
+              if(!items.length){ toast('El OCR no encontró productos en el PDF','twarn'); _bcLimpiarLoading(nombre); return; }
               bcGuardarProveedor(nombre,items,_modo);
               return;
             }
@@ -797,10 +821,10 @@ function bcCargarArchivo(input, modo){
                 canvas.width=1; canvas.height=1; // liberar memoria
                 processPage(idx+1);
               }).catch(function(){processPage(idx+1);});
-            });
+            }).catch(function(){ processPage(idx+1); });
           }
           processPage(0);
-        });
+        }).catch(function(e){ console.error('[bc] OCR PDF:',e); toast('No se pudo abrir el PDF para el OCR','terr'); _bcLimpiarLoading(nombre); });
       });
     }
     function doParse(){
@@ -830,9 +854,7 @@ function bcCargarArchivo(input, modo){
             // MEGAELECTRONICOS (Importadora Americas) · catálogo en PDF (tarjetas con código y "Pr. A U$"): mismo circuito que STAR
             var _ame=null; try{ _ame=_bcParseAmericasCatalogo(txt,nombre); }catch(_eA){ console.error('[bc] catálogo Americas',_eA); _ame=null; }
             if(_ame){ _bcStarCargar(nombre,_ame,_modo); return; }
-            var parsed=comprasParseText(txt);
-            var items=parsed.map(function(p){var o={nombre_proveedor:p.nombre_proveedor,nombre_norm:bcNormalizarNombre(p.nombre_proveedor),precio_usd:p.precio_usd,proveedor:nombre,codigo:p.codigo||'',marca:p.marca||''}; if(p._precioBajo){o._precioBajo=true;o._precioOriginal=p._precioOriginal;} return o;});
-            if(!items.length){items=comprasParseAnyText(txt,nombre).map(function(p){p.nombre_norm=p.nombre_norm||bcNormalizarNombre(p.nombre_proveedor);return p;});}
+            var items=_bcItemsDeTexto(txt,nombre);
             bcGuardarProveedor(nombre,items,_modo);
           }).catch(function(err){
             console.error('[bc] PDF parse error:',err);
@@ -847,6 +869,7 @@ function bcCargarArchivo(input, modo){
     var sc=document.createElement('script');
     sc.src='js/vendor/pdfjs-3.11.174/pdf.min.js';
     sc.onload=function(){setTimeout(doParse,100);};
+    sc.onerror=function(){ toast('No se pudo cargar el lector de PDF','terr'); _bcLimpiarLoading(nombre); };
     document.head.appendChild(sc);
 
   } else if(ext==='xlsx'||ext==='xls'){
@@ -940,13 +963,13 @@ function bcCargarArchivo(input, modo){
     var sc2=document.createElement('script');
     sc2.src='js/vendor/xlsx-0.18.5.full.min.js';
     sc2.onload=function(){setTimeout(doExcel,100);};
+    sc2.onerror=function(){ toast('No se pudo cargar el lector de Excel','terr'); _bcLimpiarLoading(nombre); };
     document.head.appendChild(sc2);
   } else {
     var rd=new FileReader();
     rd.onload=function(e){
-      var parsed=comprasParseText(e.target.result);
-      var items=parsed.map(function(p){return {nombre_proveedor:p.nombre_proveedor,nombre_norm:bcNormalizarNombre(p.nombre_proveedor),precio_usd:p.precio_usd,proveedor:nombre};});
-      if(!items.length) items=comprasParseAnyText(e.target.result,nombre).map(function(p){p.nombre_norm=p.nombre_norm||bcNormalizarNombre(p.nombre_proveedor);return p;});
+      var items=_bcItemsDeTexto(e.target.result,nombre);
+      if(!items.length){ toast('No se detectaron productos en el archivo','twarn'); _bcLimpiarLoading(nombre); return; }
       bcGuardarProveedor(nombre,items,_modo);
     };
     rd.readAsText(file,'utf-8');
@@ -994,8 +1017,8 @@ function bcGuardarProveedor(nombre, items, modo, _forzado){
       if(c){ mapCod[c]=it.precio_usd; var cl=_codLoose(it.codigo); if(cl && mapCodL[cl]==null) mapCodL[cl]=it.precio_usd; }
       var n=bcNorm(it.nombre_proveedor||it.nombre_norm||''); if(n && mapNom[n]==null) mapNom[n]=it.precio_usd;
     });
-    var upd=0, porCod=0, porNom=0;
-    existentes.forEach(function(it){
+    var upd=0, porCod=0, porNom=0, _cambiados=[];
+    existentes.forEach(function(it, _ii){
       var c=_bcCodKey(it.codigo), p=null;
       if(c && mapCod.hasOwnProperty(c)){ p=mapCod[c]; porCod++; }
       else {
@@ -1003,9 +1026,10 @@ function bcGuardarProveedor(nombre, items, modo, _forzado){
         if(cl && mapCodL.hasOwnProperty(cl)){ p=mapCodL[cl]; porCod++; }
         else { var n=bcNorm(it.nombre_proveedor||it.nombre_norm||''); if(n && mapNom.hasOwnProperty(n)){ p=mapNom[n]; porNom++; } }
       }
-      if(p!=null){ if(it._precioOriginal==null && Math.abs(p-(it.precio_usd||0))>=0.01) it._precioOriginal=it.precio_usd; it.precio_usd=p; it._precioBajo=true; upd++; }
+      if(p!=null){ if(it._precioOriginal==null && Math.abs(p-(it.precio_usd||0))>=0.01) it._precioOriginal=it.precio_usd; it.precio_usd=p; it._precioBajo=true; upd++; _cambiados.push(_ii); }
     });
     bcProveedores[nombre]=existentes;
+    _bcPedidoSyncPrecios(nombre, _cambiados);
     if(upd===0){
       try{
         console.warn('[precios bajos] '+nombre+': leí '+conPrecio+' precios del Excel pero 0 coincidieron con el stock cargado.',
@@ -1021,13 +1045,20 @@ function bcGuardarProveedor(nombre, items, modo, _forzado){
     if(!items.length){ toast(nombre+': 0 productos en esa lista','twarn'); return; }
     var idx={};
     existentes.forEach(function(it,i){ var k=_bcCodKey(it.codigo)||('n:'+bcNorm(it.nombre_proveedor||it.nombre_norm||'')); if(k)idx[k]=i; });
-    var add=0, upd2=0;
+    var add=0, upd2=0, _camb2=[];
     items.forEach(function(it){
       var k=_bcCodKey(it.codigo)||('n:'+bcNorm(it.nombre_proveedor||it.nombre_norm||''));
-      if(k && idx.hasOwnProperty(k)){ existentes[idx[k]].precio_usd=it.precio_usd; upd2++; }
+      if(k && idx.hasOwnProperty(k)){
+        // 2026-12-23: el renglón toma el precio y la oferta de la lista NUEVA (antes quedaban "🔥 oferta" / "orig" de la anterior)
+        var ex=existentes[idx[k]]; ex.precio_usd=it.precio_usd;
+        ['oferta','precio_lista','_precioBajo','_precioOriginal'].forEach(function(f){ if(it[f]!=null) ex[f]=it[f]; else delete ex[f]; });
+        if(it.estoque!=null) ex.estoque=it.estoque;
+        upd2++; _camb2.push(idx[k]);
+      }
       else { existentes.push(it); if(k)idx[k]=existentes.length-1; add++; }
     });
     bcProveedores[nombre]=existentes;
+    _bcPedidoSyncPrecios(nombre, _camb2);
     toast(nombre+': +'+add+' nuevos · '+upd2+' actualizados ('+existentes.length+' total)','tok');
 
   } else {
@@ -1048,7 +1079,9 @@ function bcGuardarProveedor(nombre, items, modo, _forzado){
     Object.keys(_pedidoViejo).forEach(function(kk){
       var ln=_pedidoViejo[kk]; if(!ln || !ln.qty) return;
       var provItViejo=null;
-      if(kk.charAt(0)==='l'){ var oi=parseInt(kk.slice(1)); if(!isNaN(oi)) provItViejo=_viejaLista[oi]||null; }
+      if(kk.charAt(0)==='l'){ var oi=parseInt(kk.slice(1)); if(!isNaN(oi)) provItViejo=_viejaLista[oi]||null;
+        // 2026-12-23: el índice viejo tiene que seguir siendo el mismo producto (si no, se buscaba por el código de otro)
+        if(provItViejo && ln.nombre && bcNorm(provItViejo.nombre_proveedor||provItViejo.nombre_norm||'')!==bcNorm(ln.nombre)) provItViejo=_viejaLista.find(function(x){ return x && bcNorm(x.nombre_proveedor||x.nombre_norm||'')===bcNorm(ln.nombre); })||null; }
       var ni;
       if(provItViejo){
         var kc=_bcCodKey(provItViejo.codigo)||'';
@@ -1058,15 +1091,18 @@ function bcGuardarProveedor(nombre, items, modo, _forzado){
       if(ni===undefined && ln.nombre){ var kn2='n:'+bcNorm(ln.nombre); if(_idxNueva.hasOwnProperty(kn2)) ni=_idxNueva[kn2]; }
       if(ni===undefined){ _perdidos++; _perdNom.push((ln.nombre||'?')+' ×'+ln.qty); return; }
       var nit=items[ni];
-      _nuevoItems['l'+ni]={nombre:ln.nombre, precio:(nit.precio_usd!=null?nit.precio_usd:ln.precio), qty:ln.qty, key:'l'+ni, codigo:nit.codigo||ln.codigo||''};
+      // 2026-12-23: el renglón toma el NOMBRE de la lista nueva (con el viejo, la confirmación macheaba por un nombre que ya no
+      // está y perdía los macheos guardados por código); si dos renglones viejos caen en el mismo, se suman (antes se pisaban)
+      var _prev=_nuevoItems['l'+ni];
+      _nuevoItems['l'+ni]={nombre:(typeof bcTitleCase==='function'?bcTitleCase(nit.nombre_proveedor||ln.nombre||''):(nit.nombre_proveedor||ln.nombre)), precio:(nit.precio_usd!=null?nit.precio_usd:ln.precio), qty:ln.qty+(_prev?_prev.qty:0), key:'l'+ni, codigo:nit.codigo||ln.codigo||''};
     });
     // 2026-12-23: si al reemplazar la lista se caen líneas del pedido, se pregunta ANTES (antes se perdían con un aviso al pie)
     if(_perdidos && !_forzado && typeof bellConfirm==='function'){
       var _ej=_perdNom.slice(0,6).map(function(s){ return '• '+String(s).replace(/[<>&]/g,''); }).join('\n')+(_perdNom.length>6?'\n… y '+(_perdNom.length-6)+' más':'');
       bellConfirm('⚠️ La lista nueva de '+nombre+' REEMPLAZA a la que estaba, y '+_perdidos+' producto'+(_perdidos===1?'':'s')+' del pedido no '+(_perdidos===1?'está':'están')+' en ella: se '+(_perdidos===1?'quitaría':'quitarían')+' del pedido.\n\n'+_ej+'\n\nSi solo querés agregar o actualizar precios, cancelá y tildá «Sumar» antes de cargar.\n\n¿Reemplazar igual?',
-        function(){ bcGuardarProveedor(nombre, items, modo, true); },
-        function(){ toast('No se cambió nada: la lista y el pedido de '+nombre+' quedaron como estaban','tok',4000); });
-      return;
+        function(){ bcGuardarProveedor(nombre, items, modo, true); var _t=document.getElementById('bcTexto'); if(_t) _t.value=''; },
+        function(){ toast('No se cambió nada: la lista y el pedido de '+nombre+' quedaron como estaban','tok',4000); if(typeof _bcLimpiarLoading==='function') _bcLimpiarLoading(nombre); });
+      return 'pregunta';
     }
     bcProveedores[nombre]=items;
     if(bcPedidos[nombre]) bcPedidos[nombre].items=_nuevoItems;
@@ -1087,6 +1123,16 @@ function bcGuardarProveedor(nombre, items, modo, _forzado){
   bcRenderMain();
   if(typeof bcWarmMatchCache==='function') bcWarmMatchCache();
   if(typeof bcPreciosCompararYGuardar==='function') bcPreciosCompararYGuardar(nombre, bcProveedores[nombre]);
+}
+
+// 2026-12-23: cuando una carga cambia el precio de renglones de la lista ("Sumar", "Precios bajos", lista propia), el pedido
+// armado toma el precio nuevo (antes el pedido y la confirmación seguían con el viejo hasta tocar la cantidad).
+function _bcPedidoSyncPrecios(prov, idxs){
+  var ped=bcPedidos[prov]&&bcPedidos[prov].items, lista=bcProveedores[prov]||[], n=0;
+  if(!ped || !idxs || !idxs.length) return 0;
+  idxs.forEach(function(i){ var ln=ped['l'+i], it=lista[i]; if(ln && it && it.precio_usd!=null && Math.abs((ln.precio||0)-it.precio_usd)>=0.005){ ln.precio=it.precio_usd; n++; } });
+  if(n) toast(prov+': '+n+' producto'+(n===1?'':'s')+' del pedido '+(n===1?'tomó':'tomaron')+' el precio nuevo','tok',4500);
+  return n;
 }
 
 // MEJORA 2026-06: histórico de precios — comparar precio actual vs última lista del proveedor
@@ -1206,7 +1252,11 @@ function bcRenderProvsList(){
 }
 
 function bcEliminarProv(nombre){
-  bellConfirm('Eliminar la lista de "'+nombre+'"?', function(){
+  // 2026-12-23: decir qué se pierde del pedido (antes se borraba sin avisar)
+  var _its=Object.values((bcPedidos[nombre]&&bcPedidos[nombre].items)||{}).filter(function(i){ return i&&i.qty>0; });
+  var _u=_its.reduce(function(a,i){ return a+i.qty; },0), _t=_its.reduce(function(a,i){ return a+(+i.precio||0)*i.qty; },0);
+  bellConfirm('¿Eliminar la lista de "'+nombre+'"?'+(_its.length?'\n\n⚠️ También se borra su PEDIDO armado: '+_its.length+' producto'+(_its.length===1?'':'s')+', '+_u+' u., u$d '+_t.toFixed(2)+'.':''), function(){
+  window._bcListaVer=window._bcListaVer||{}; window._bcListaVer[nombre]=(window._bcListaVer[nombre]||0)+1;
   delete bcProveedores[nombre];
   delete bcPedidos[nombre];
   bcMatchCache=null;
@@ -1245,25 +1295,52 @@ function _bcFmtU(n){ n=Math.round((n||0)*100)/100; return 'u$d '+n.toLocaleStrin
 function _bcCargarVentasRepo(cb){
   var ahora=Date.now();
   if(window._bcVentasAgg && window._bcVentasAggTs && (ahora-window._bcVentasAggTs<10*60*1000)){ if(cb)cb(); return; }
-  if(window._bcVentasLoading){ return; }
+  // 2026-12-23: los pedidos que llegan mientras carga se encolan (antes se perdían: "Analizando…" quedaba colgado) y, si la
+  // consulta falla, queda una memoria vacía por 2 minutos (antes las pantallas volvían a pedir sin parar mientras no hubiera red)
+  window._bcVentasCbs=window._bcVentasCbs||[];
+  if(cb) window._bcVentasCbs.push(cb);
+  if(window._bcVentasLoading) return;
   window._bcVentasLoading=true;
   var desde=new Date(Date.now()-95*24*3600*1000).toISOString();
-  apiGet('ventas','select=producto_id,cantidad,created_at,estado&created_at=gte.'+encodeURIComponent(desde)+'&limit=20000').then(function(rows){
-    var agg={}, now=Date.now();
-    (Array.isArray(rows)?rows:[]).forEach(function(v){
-      if(!v.producto_id) return;
-      if(v.estado!=='confirmada' && v.estado!=='archivada_periodo') return;   // 2026-12-19: solo ventas vigentes (antes filtraba 'anulada', que no existe: contaban las eliminadas y devueltas)
-      var dias=(now-new Date(v.created_at).getTime())/86400000;
-      var a=agg[v.producto_id]||(agg[v.producto_id]={u30:0,u60:0,u90:0,ultima:9999});
-      var c=v.cantidad||0;
-      if(dias<=90)a.u90+=c;
-      if(dias<=60)a.u60+=c;
-      if(dias<=30)a.u30+=c;
+  var fin=function(){ window._bcVentasLoading=false; var q=window._bcVentasCbs||[]; window._bcVentasCbs=[]; q.forEach(function(f){ try{ f(); }catch(e){ console.error('[bc repo ventas cb]',e); } }); };
+  // 2026-12-23: misma cuenta que Reportes › Qué comprar: lo vendido dentro de combos cuenta para cada perfume del combo, y un
+  // decant consume 5 ml del frasco (antes los combos no contaban y cada decant contaba como un frasco entero)
+  Promise.all([
+    apiGet('ventas','select=producto_id,combo_id,cantidad,segmento,created_at,estado&created_at=gte.'+encodeURIComponent(desde)+'&limit=20000'),
+    apiGet('combos','select=id,combo_items(producto_id,cantidad,es_decan)&limit=2000').catch(function(){ return []; })
+  ]).then(function(r){
+    var rows=r[0], combos={}, mlDe={}, agg={}, now=Date.now();
+    if(!Array.isArray(rows)) throw new Error('respuesta inválida de ventas');
+    (Array.isArray(r[1])?r[1]:[]).forEach(function(c){ combos[c.id]=c.combo_items||[]; });
+    (prods||[]).forEach(function(p){ mlDe[p.id]=parseFloat(p.ml)||100; });
+    var sumar=function(pid, q, created){
+      if(!pid || !(q>0)) return;
+      var dias=(now-new Date(created).getTime())/86400000;
+      var a=agg[pid]||(agg[pid]={u30:0,u60:0,u90:0,ultima:9999});
+      if(dias<=90)a.u90+=q;
+      if(dias<=60)a.u60+=q;
+      if(dias<=30)a.u30+=q;
       if(dias<a.ultima)a.ultima=dias;
+    };
+    rows.forEach(function(v){
+      if(v.estado!=='confirmada' && v.estado!=='archivada_periodo') return;   // 2026-12-19: solo ventas vigentes
+      var q=parseFloat(v.cantidad)||0; if(q<=0) return;
+      var seg=String(v.segmento||'').toLowerCase();
+      if(v.producto_id){
+        if(seg==='decan') q=q*5/(mlDe[v.producto_id]||100);
+        sumar(v.producto_id, q, v.created_at); return;
+      }
+      if(v.combo_id!=null){ (combos[v.combo_id]||[]).forEach(function(ci){ if(!ci||!ci.producto_id) return; var qq=q*(parseInt(ci.cantidad)||1); if(ci.es_decan) qq=qq*5/(mlDe[ci.producto_id]||100); sumar(ci.producto_id, qq, v.created_at); }); }
     });
-    window._bcVentasAgg=agg; window._bcVentasAggTs=Date.now(); window._bcVentasLoading=false;
-    if(cb)cb();
-  }).catch(function(e){ window._bcVentasLoading=false; console.error('[bc repo ventas]',e); if(cb)cb(); });
+    window._bcVentasAgg=agg; window._bcVentasAggTs=Date.now();
+    fin();
+  }).catch(function(e){
+    console.error('[bc repo ventas]',e);
+    // se deja una memoria vacía que vence en 2 minutos: las pantallas siguen (sin ventas) y no vuelven a pedir sin parar
+    if(!window._bcVentasAgg){ window._bcVentasAgg={}; window._bcVentasAggTs=Date.now()-8*60*1000; }
+    if(typeof toast==='function') toast('No se pudieron leer las ventas: Reposición y el plan quedan sin datos de venta. Probá de nuevo en un rato.','terr',7000);
+    fin();
+  });
 }
 
 // Calcula métricas de reposición para TODOS los productos activos
@@ -1272,19 +1349,26 @@ function _bcCalcReposicion(){
   var vent=parseInt(_bcRepo.ventana)||30;
   var diasObj=Math.max(7, parseInt(_bcRepo.diasObj)||60);
   var out=[];
+  var _ya={}; try{ _ya=_bcYaPedidoPorProd(); }catch(e){}   // 2026-12-23: lo ya cargado en los pedidos del borrador se descuenta
   (prods||[]).forEach(function(p){
     if(p.activo===false) return;
     var a=agg[p.id]||{u30:0,u60:0,u90:0,ultima:9999};
     var uVent = vent===30?a.u30:(vent===60?a.u60:a.u90);
     var velDia = uVent/vent;
-    var velMes = velDia*30;
     var stock=p.stock_actual||0, reserva=p.reserva||0, viaje=p.en_viaje||0;
-    var libre=stock-reserva;
-    var dispFut=stock+viaje-reserva;
+    // 2026-12-23: un producto agotado no vende porque no hay, no porque no salga: se toma el mejor ritmo de las tres ventanas
+    // (antes, agotado hace más de 30 días quedaba "dormido" y desaparecía justo lo que más urge comprar)
+    if(stock<=0) velDia=Math.max(velDia, a.u30/30, a.u60/60, a.u90/90);
+    var velMes = velDia*30;
+    // 2026-12-23: stock_actual YA es lo disponible (apartar hace stock −N / reserva +N): antes se restaba la reserva otra vez
+    // y se sugería comprar de más en cada producto con pedidos apartados
+    var libre=stock;
+    var dispFut=stock+viaje;
     var cobViaje = velDia>0 ? (dispFut/velDia) : (dispFut>0?9999:0);
     var cobActual = velDia>0 ? (libre/velDia) : (libre>0?9999:0);
     var objU = Math.ceil(velDia*diasObj);
-    var sugerido = Math.max(0, objU - dispFut);
+    var yaPed = _ya[p.id]||0;
+    var sugerido = Math.max(0, objU - dispFut - yaPed);
     var r=calcP(p);
     // tendencia: comparar últimos 30d vs 30-60d
     var prev=a.u60-a.u30, tend=0;
@@ -1296,7 +1380,7 @@ function _bcCalcReposicion(){
       var diasIng=(Date.now()-new Date(p.ultimo_ingreso_at).getTime())/86400000;
       if(diasIng<=40 && velMes>=3) nuevoPega=true;
     }
-    var esperando = reserva>stock; // clientes con reserva sin stock físico suficiente
+    var esperando = reserva>0 && stock<=0; // todo lo que queda está apartado para clientes
     var margenAlto = r.rM>=35;
     // categoría de urgencia
     var cat;
@@ -1307,7 +1391,7 @@ function _bcCalcReposicion(){
     else { cat='aire'; }
     out.push({p:p,velMes:velMes,velDia:velDia,libre:libre,stock:stock,viaje:viaje,reserva:reserva,
       dispFut:dispFut,cobViaje:cobViaje,cobActual:cobActual,sugerido:sugerido,cat:cat,tend:tend,
-      costoU:r.ct,rM:r.rM,nuevoPega:nuevoPega,esperando:esperando,margenAlto:margenAlto,ultimaVenta:a.ultima});
+      costoU:r.ct,rM:r.rM,nuevoPega:nuevoPega,esperando:esperando,margenAlto:margenAlto,ultimaVenta:a.ultima,yaPed:yaPed});
   });
   var rank={quiebre:0,reponer:1,aire:2,dormido:3};
   out.sort(function(x,y){
@@ -1327,7 +1411,8 @@ function _bcIndiceProveedores(cacheOnly){
   Object.keys(bcProveedores||{}).forEach(function(prov){
     (bcProveedores[prov]||[]).forEach(function(it,i){
       var m;
-      if(cacheOnly){
+      if(cacheOnly && it && it._propio && it.producto_id){ m=_bcProdGet(it.producto_id); }   // 2026-12-23: la lista propia (SUPREME) también cuenta
+      else if(cacheOnly){
         var nm=(typeof _bcMK==='function')?_bcMK(it):bcNorm(it.nombre_norm||it.nombre_proveedor||''); if(!nm) return;
         if(typeof bcManualMatches!=='undefined' && bcManualMatches[nm]===-1) return;
         var cid;
@@ -1338,7 +1423,8 @@ function _bcIndiceProveedores(cacheOnly){
       } else {
         m=bcFindInProds(it);
       }
-      if(m && m.id){ (idx[m.id]=idx[m.id]||[]).push({prov:prov, idx:i, precio:it.precio_usd||0, nombreProv:it.nombre_proveedor||''}); }
+      // 2026-12-23: un renglón sin precio (0) no es una opción de compra: antes podía ganar como "el más barato" y entrar a u$d 0
+      if(m && m.id && (+it.precio_usd||0)>0){ (idx[m.id]=idx[m.id]||[]).push({prov:prov, idx:i, precio:+it.precio_usd, nombreProv:it.nombre_proveedor||''}); }
     });
   });
   return idx;
@@ -1346,20 +1432,55 @@ function _bcIndiceProveedores(cacheOnly){
 // Índice producto→proveedores cacheado por firma. Usa cacheOnly (no bloquea) y se recomputa
 // cuando termina el warm (para completarse) o cambian las listas.
 function _bcGetProvIdxCached(){
-  var sig=Object.keys(bcProveedores||{}).map(function(k){return k+':'+((bcProveedores[k]||[]).length);}).join('|')+'|'+(window._bcFindCacheReady?'R':'r');
+  // 2026-12-23: la firma lleva la versión de cada lista y de los macheos / precios (antes, con la misma cantidad de renglones, quedaba
+  // el índice viejo: "más barato" con precios viejos y "Agregar" a una posición que ya era otro producto)
+  var sig=Object.keys(bcProveedores||{}).map(function(k){return k+':'+((bcProveedores[k]||[]).length)+':'+((window._bcListaVer||{})[k]||0);}).join('|')+'|'+(window._bcFindCacheReady?'R':'r')+'|'+(window._bcDatosVer||0);
   if(window._bcRepoProvIdxSig===sig && window._bcRepoProvIdx) return window._bcRepoProvIdx;
   window._bcRepoProvIdx=_bcIndiceProveedores(true);
   window._bcRepoProvIdxSig=sig;
   return window._bcRepoProvIdx;
 }
+// 2026-12-23: el renglón al que apunta una opción del plan / Reposición ({prov, idx, nombreProv}). Si la lista cambió desde
+// que se armó (otra lista, otro borrador), el índice puede ser OTRO producto: se valida por nombre y si no, se busca.
+function _bcItDeOp(op){
+  if(!op) return null;
+  var lista=bcProveedores[op.prov]||[], it=lista[op.idx];
+  if(it && (!op.nombreProv || it.nombre_proveedor===op.nombreProv)) return {it:it, idx:op.idx};
+  if(!op.nombreProv) return null;
+  for(var i=0;i<lista.length;i++){ if(lista[i] && lista[i].nombre_proveedor===op.nombreProv) return {it:lista[i], idx:i}; }
+  return null;
+}
+// Carga en tanda (plan, Reposición, sugerencias): sin avisos de repetido uno por uno y un solo redibujo. fn(cargar) recibe
+// cargar(op, qty, precio) → 'ok' | 'ya' (ya estaba con esa cantidad o más: se deja) | 'nf' (el renglón ya no está en la lista).
+// El precio va a la línea del pedido, no se le pisa a la lista.
+function _bcCargarTanda(fn){
+  var r={ok:0, ya:0, nf:0};
+  window._bcSuppressDup=true; window._bcBulk=true; window._bcBulkSucio=false;
+  try{
+    fn(function(op, qty, precio){
+      var x=_bcItDeOp(op); if(!x){ r.nf++; return 'nf'; }
+      qty=Math.max(0, parseInt(qty)||0); if(!qty) return 'ya';
+      var ped=bcPedidos[op.prov]&&bcPedidos[op.prov].items, ln=ped&&ped['l'+x.idx];
+      if(ln && (ln.qty||0)>=qty){ r.ya++; return 'ya'; }
+      var pr=(precio!=null && +precio>0)?+precio:(+x.it.precio_usd||0);
+      bcToggleLista(op.prov, x.idx, qty, bcTitleCase(x.it.nombre_proveedor||''), pr); r.ok++; return 'ok';
+    });
+  } finally {
+    window._bcSuppressDup=false; window._bcBulk=false;
+    if(window._bcBulkSucio){ try{ bcRenderFloating(); }catch(e){} try{ bcRenderPedidos(); }catch(e){} }
+  }
+  r.txt=(r.ya?' · '+r.ya+' ya estaban en el pedido con esa cantidad o más (se dejaron)':'')+(r.nf?' · ⚠️ '+r.nf+' ya no están en la lista (cambió desde que se armó el plan)':'');
+  return r;
+}
 // Agregar al pedido, desde Reposición, la cantidad sugerida al proveedor MÁS BARATO que lo tenga.
 function _bcRepoAgregar(prodId, sug){
-  var idx=window._bcRepoProvIdx||{};
+  var idx=_bcGetProvIdxCached()||{};
   var provs=(idx[prodId]||[]).slice().sort(function(a,b){return (a.precio||1e9)-(b.precio||1e9);});
   if(!provs.length){ if(typeof toast==='function')toast('Ese producto no está en tus listas de proveedor cargadas','twarn'); return; }
   var best=provs[0];
   var cant=Math.max(1, parseInt(sug)||1);
-  if(typeof bcToggleLista==='function') bcToggleLista(best.prov, best.idx, cant, best.nombreProv, best.precio||0);
+  var x=_bcItDeOp(best); if(!x){ toast('La lista de '+best.prov+' cambió: volvé a abrir Reposición','twarn'); return; }
+  bcToggleLista(best.prov, x.idx, cant, bcTitleCase(x.it.nombre_proveedor||''), best.precio||0);
   if(typeof toast==='function') toast('➕ '+cant+'u agregadas a '+best.prov+' (el más barato)','tok');
 }
 // Agrega TODO lo urgente (quiebre + reponer) al proveedor más barato de cada uno, de una.
@@ -1374,14 +1495,13 @@ function _bcRepoAgregarTodo(){
   if(!conLista.length){ if(typeof toast==='function')toast('Ninguno de los '+pedir.length+' urgentes está en tus listas de proveedor','twarn'); return; }
   var invU=conLista.reduce(function(s,x){var b=(idx[x.p.id]||[]).slice().sort(function(a,c){return (a.precio||1e9)-(c.precio||1e9);})[0]; return s+(b?(b.precio||0):0)*x.sugerido;},0);
   bellConfirm('Agregar '+conLista.length+' producto(s) al pedido, cada uno del proveedor más barato?\n\nInversión aprox: '+_bcFmtU(invU)+(sinLista?('\n\n('+sinLista+' urgentes NO están en tus listas y quedan afuera)'):''), function(){
-  window._bcSuppressDup=true;
-  try{
+  var _r=_bcCargarTanda(function(cargar){
     conLista.forEach(function(x){
       var best=(idx[x.p.id]||[]).slice().sort(function(a,b){return (a.precio||1e9)-(b.precio||1e9);})[0];
-      if(best && typeof bcToggleLista==='function') bcToggleLista(best.prov, best.idx, x.sugerido, best.nombreProv, best.precio||0);
+      if(best) cargar(best, x.sugerido, best.precio||0);
     });
-  } finally { window._bcSuppressDup=false; }
-  if(typeof toast==='function') toast('✅ '+conLista.length+' productos agregados al pedido (más barato c/u)'+(sinLista?' · '+sinLista+' quedaron afuera (no están en tus listas)':''),'tok');
+  });
+  if(typeof toast==='function') toast('✅ '+_r.ok+' productos agregados al pedido (más barato c/u)'+(sinLista?' · '+sinLista+' quedaron afuera (no están en tus listas)':'')+_r.txt,'tok',6000);
   bcRenderReposicion();
   });
 }
@@ -1684,39 +1804,39 @@ function _bcAnalisisPro(presu, perfilKey, criterioNuevos){
 function _bcProCargarTodo(){
   var porProv=window._bcPedidoAutoData||{}; var provs=Object.keys(porProv);
   if(!provs.length){ if(typeof toast==='function')toast('Nada para cargar','twarn'); return; }
-  var total=0;
-  provs.forEach(function(prov){
-    (porProv[prov]||[]).forEach(function(c){
-      if(c.qty<=0) return;
-      var it=(bcProveedores[prov]||[])[c.op.idx]; if(!it) return;
-      if(c.precio && c.precio!==it.precio_usd) it.precio_usd=c.precio;
-      if(c.esNuevo){ try{ bcSetManualMatch(bcNorm(it.nombre_norm||it.nombre_proveedor||''), -1); }catch(e){} }
-      bcToggleLista(prov, c.op.idx, c.qty, bcTitleCase(it.nombre_proveedor||''), it.precio_usd); total++;
+  var _r=_bcCargarTanda(function(cargar){
+    provs.forEach(function(prov){
+      (porProv[prov]||[]).forEach(function(c){
+        if(c.qty<=0) return;
+        var x=_bcItDeOp(c.op); if(!x){ cargar(c.op,0); return; }
+        // 2026-12-23: "es nuevo" con la clave del renglón (_bcMK: código en los nombres cortados), no con el nombre
+        if(c.esNuevo){ try{ bcSetManualMatch(_bcMK(x.it), -1); }catch(e){} }
+        cargar(c.op, c.qty, c.precio);
+      });
     });
   });
-  if(typeof toast==='function')toast('¡Listo! '+total+' líneas cargadas. Revisá cada proveedor y confirmá.','tok');
+  if(typeof toast==='function')toast('¡Listo! '+_r.ok+' líneas cargadas'+_r.txt+'. Revisá cada proveedor y confirmá.','tok',6000);
 }
 function _bcProCargarProv(prov){
   var data=(window._bcPedidoAutoData||{})[prov];
   if(!data||!data.length){ if(typeof toast==='function')toast('Nada para cargar','twarn'); return; }
-  var n=0;
-  data.forEach(function(c){
-    if(c.qty<=0) return;
-    var it=(bcProveedores[prov]||[])[c.op.idx]; if(!it)return;
-    if(c.precio && c.precio!==it.precio_usd) it.precio_usd=c.precio;
-    if(c.esNuevo){ try{ bcSetManualMatch(bcNorm(it.nombre_norm||it.nombre_proveedor||''), -1); }catch(e){} }
-    bcToggleLista(prov, c.op.idx, c.qty, bcTitleCase(it.nombre_proveedor||''), it.precio_usd); n++;
+  var _r=_bcCargarTanda(function(cargar){
+    data.forEach(function(c){
+      if(c.qty<=0) return;
+      var x=_bcItDeOp(c.op); if(!x){ cargar(c.op,0); return; }
+      if(c.esNuevo){ try{ bcSetManualMatch(_bcMK(x.it), -1); }catch(e){} }
+      cargar(c.op, c.qty, c.precio);
+    });
   });
-  if(typeof toast==='function')toast('Cargadas '+n+' líneas de '+prov+' — revisá y confirmá','tok');
+  if(typeof toast==='function')toast('Cargadas '+_r.ok+' líneas de '+prov+_r.txt+' — revisá y confirmá','tok',6000);
 }
 
 // Corregir el macheo de una línea del plan (reusa el modal de equiparación del ayudante)
 function _bcPlanEditarMatch(key){
   var c=_bcAutoFindByKey(key); if(!c){ if(typeof toast==='function')toast('No encuentro la línea','terr'); return; }
-  var prov=c.op&&c.op.prov, idx=c.op&&c.op.idx;
-  var it=(bcProveedores[prov]||[])[idx];
+  var _x=_bcItDeOp(c.op), it=_x&&_x.it;
   if(!it){ if(typeof toast==='function')toast('No encuentro la línea del proveedor','terr'); return; }
-  var mk=bcNorm(it.nombre_norm||it.nombre_proveedor||'');
+  var mk=_bcMK(it);
   var cur=c.esNuevo?-1:((c.x&&c.x.p)?c.x.p.id:null);
   bcAbrirMatchModal(mk, cur, it.nombre_proveedor||it.nombre_norm||'');
 }
@@ -2072,7 +2192,7 @@ function bcArmarPedidoAuto(){
     var totalProv=lista.reduce(function(s,c){return s+c.qty*(c.precio||0);},0);
     html+="<div style='background:var(--sur);border:1px solid var(--bd);border-radius:10px;padding:.7rem;margin-bottom:.7rem'>"+
       "<div style='display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.4rem;flex-wrap:wrap'>"+
-        "<div><span style='font-weight:800;color:var(--acc);font-size:.9rem'>"+_admEsc(prov)+"</span> <span style='font-size:.63rem;color:var(--tx3)'>"+lista.length+" prod · <b id='bcAutoTotProv_"+_admEsc(prov).replace(/[^A-Za-z0-9]/g,'')+"'>"+_bcFmtU(totalProv)+"</b></span></div>"+
+        "<div><span style='font-weight:800;color:var(--acc);font-size:.9rem'>"+_admEsc(prov)+"</span> <span style='font-size:.63rem;color:var(--tx3)'>"+lista.length+" prod · <b id='bcAutoTotProv_"+String(prov).replace(/[^A-Za-z0-9]/g,'')+"'>"+_bcFmtU(totalProv)+"</b></span></div>"+
         "<button onclick=\"bcRepoCargarProv('"+String(prov).replace(/'/g,"\\'")+"')\" style='padding:.35rem .7rem;background:var(--acc);border:none;border-radius:7px;color:#000;font-weight:700;font-size:.7rem;cursor:pointer'>⬇️ Cargar</button>"+
       "</div>";
     lista.forEach(function(c){
@@ -2135,32 +2255,17 @@ function bcAutoSetPrecio(key,val){ var c=_bcAutoFindByKey(key); if(c){ c.precio=
 function bcRepoCargarProv(prov){
   var data=(window._bcPedidoAutoData||{})[prov];
   if(!data||!data.length){ if(typeof toast==='function')toast('Nada para cargar','twarn'); return; }
-  var n=0;
-  data.forEach(function(c){
-    if(c.qty<=0) return;
-    var it=(bcProveedores[prov]||[])[c.op.idx];
-    if(!it)return;
-    if(c.precio && c.precio!==it.precio_usd) it.precio_usd=c.precio; // respetar precio editado
-    if(typeof bcToggleLista==='function'){ bcToggleLista(prov, c.op.idx, c.qty, bcTitleCase(it.nombre_proveedor||''), it.precio_usd); n++; }
-  });
-  if(typeof toast==='function')toast('Cargadas '+n+' líneas al pedido de '+prov+' — revisalas en su pestaña y confirmá','tok');
+  // 2026-12-23: el precio editado en el plan va a la línea del pedido (antes se le pisaba a la lista para siempre)
+  var _r=_bcCargarTanda(function(cargar){ data.forEach(function(c){ if(c.qty>0) cargar(c.op, c.qty, c.precio); }); });
+  if(typeof toast==='function')toast('Cargadas '+_r.ok+' líneas al pedido de '+prov+_r.txt+' — revisalas en su pestaña y confirmá','tok',6000);
 }
 
 function bcRepoCargarTodo(){
   var porProv=window._bcPedidoAutoData||{};
   var provs=Object.keys(porProv);
   if(!provs.length){ if(typeof toast==='function')toast('Nada para cargar','twarn'); return; }
-  var total=0;
-  provs.forEach(function(prov){
-    (porProv[prov]||[]).forEach(function(c){
-      if(c.qty<=0) return;
-      var it=(bcProveedores[prov]||[])[c.op.idx];
-      if(!it) return;
-      if(c.precio && c.precio!==it.precio_usd) it.precio_usd=c.precio;
-      if(typeof bcToggleLista==='function'){ bcToggleLista(prov, c.op.idx, c.qty, bcTitleCase(it.nombre_proveedor||''), it.precio_usd); total++; }
-    });
-  });
-  if(typeof toast==='function')toast('¡Listo! '+total+' líneas cargadas en '+provs.length+' proveedor(es). Revisá cada pestaña y confirmá.','tok');
+  var _r=_bcCargarTanda(function(cargar){ provs.forEach(function(prov){ (porProv[prov]||[]).forEach(function(c){ if(c.qty>0) cargar(c.op, c.qty, c.precio); }); }); });
+  if(typeof toast==='function')toast('¡Listo! '+_r.ok+' líneas cargadas en '+provs.length+' proveedor(es)'+_r.txt+'. Revisá cada pestaña y confirmá.','tok',6000);
 }
 
 
@@ -2263,6 +2368,7 @@ function bcRenderReposicion(){
     var chips='';
     if(x.tend===1) chips+="<span style='font-size:.58rem;background:rgba(229,72,77,.12);color:#e5484d;padding:.05rem .35rem;border-radius:8px;font-weight:700'>🔥 Acelerando</span> ";
     if(x.tend===-1) chips+="<span style='font-size:.58rem;background:var(--sur3);color:var(--tx3);padding:.05rem .35rem;border-radius:8px'>❄️ Bajando</span> ";
+    if(x.yaPed>0) chips+="<span style='font-size:.58rem;background:rgba(80,180,100,.14);color:var(--green);padding:.05rem .35rem;border-radius:8px;font-weight:700'>🛒 "+x.yaPed+" ya en el pedido</span> ";
     if(x.esperando) chips+="<span style='font-size:.58rem;background:rgba(0,180,216,.12);color:#00b4d8;padding:.05rem .35rem;border-radius:8px;font-weight:700'>⏳ "+x.reserva+" esperando</span> ";
     if(x.nuevoPega) chips+="<span style='font-size:.58rem;background:rgba(123,97,255,.12);color:#7b61ff;padding:.05rem .35rem;border-radius:8px;font-weight:700'>🆕 Nuevo que pega</span> ";
     if(x.margenAlto) chips+="<span style='font-size:.58rem;background:rgba(99,187,106,.12);color:var(--green);padding:.05rem .35rem;border-radius:8px;font-weight:700'>💎 "+Math.round(x.rM)+"% margen</span> ";
@@ -2611,28 +2717,59 @@ function bcRechazarCrossProv(baseNorm, prov){
 // 🛡️ 2026-09-16: macheos borrados en ESTA sesión (para no resucitarlos al mezclar con la base)
 window._bcMatchesBorradas=window._bcMatchesBorradas||{};
 function _bcMatchOlvidar(k){ if(k) window._bcMatchesBorradas[k]=1; }
+// 2026-12-23 (auditoría): se suben solo los macheos que se TOCARON en este aparato, mezclados clave por clave con lo que tiene la
+// base. Antes se subía el objeto entero: un aparato con una copia vieja pisaba lo corregido en otro, al ocultar la pestaña se
+// borraban de la base los macheos que había agregado otro aparato, y al cambiar de borrador ganaba la base y se perdía la
+// corrección que todavía no había subido (o resucitaba un "deshacer").
+window._bcMatchesBase=window._bcMatchesBase||null;   // lo último que se leyó / escribió en la base
+window._bcMatchesPend=window._bcMatchesPend||(function(){ try{ return JSON.parse(localStorage.getItem('bcMatches_pend')||'{}')||{}; }catch(e){ return {}; } })();
+function _bcMatchesPendGuardar(){ try{ localStorage.setItem('bcMatches_pend', JSON.stringify(window._bcMatchesPend||{})); }catch(e){} }
 function _bcPersistMatches(){
   var data=window._bcManualMatches||bcManualMatches||{};
   window._bcMatchesTocados=true;
   try{bcManualMatches=data;}catch(e){}
   window._bcManualMatches=data;
+  // qué cambió respecto de la base (valor nuevo, o null = se quitó)
+  var base=window._bcMatchesBase||{}, pend=window._bcMatchesPend;
+  Object.keys(data).forEach(function(k){ if(data[k]!==base[k]) pend[k]=data[k]; else if(pend.hasOwnProperty(k)) delete pend[k]; });
+  Object.keys(base).forEach(function(k){ if(!(k in data)) pend[k]=null; });
+  Object.keys(window._bcMatchesBorradas||{}).forEach(function(k){ if(!(k in data)) pend[k]=null; });
+  _bcMatchesPendGuardar();
   try{localStorage.setItem('bcMatches_global',JSON.stringify(data));}catch(e){}
   try{localStorage.setItem('bcCrossReject_global',JSON.stringify(data));}catch(e){}
   // PERF: NO reseteamos toda la find cache acá (lo hace bcSetManualMatch solo para la key
   // que cambió). Reseteo global sólo en cambios de umbral / recargas masivas.
   bcMatchCache=null;
   clearTimeout(window._bcMatchSaveTimer);
-  window._bcMatchSaveTimer=setTimeout(function(){
-    // 🛡️ 2026-09-16: antes de subir, mezclar con lo que haya en la base (macheos hechos desde otra PC
-    // o cargados por admin después de abrir esta pestaña). Lo borrado acá no se resucita.
-    apiGet('bellcito_drafts','select=items&draft_id=eq.__matches__global').catch(function(){return null;}).then(function(rows){
-      try{
-        var db=(Array.isArray(rows)&&rows[0]&&rows[0].items)?JSON.parse(rows[0].items):null;
-        if(db&&typeof db==='object'){ var cur=window._bcManualMatches||bcManualMatches||{}; var n=0; Object.keys(db).forEach(function(k){ if(!(k in cur)&&!window._bcMatchesBorradas[k]){ cur[k]=db[k]; n++; } }); if(n){ bcManualMatches=window._bcManualMatches=cur; data=cur; try{localStorage.setItem('bcMatches_global',JSON.stringify(cur));}catch(e){} bcMatchCache=null; } }
-      }catch(e){}
-      return apiUpsert('bellcito_drafts',{draft_id:'__matches__global',label:'matches',items:JSON.stringify(data),proveedores:'{}',pedidos:'{}',updated_at:new Date().toISOString()});
-    }).catch(function(e){console.error('[bc] save matches err:',e);});
-  },700);
+  window._bcMatchSaveTimer=setTimeout(_bcMatchesSubir,700);
+}
+function _bcMatchesSubir(){
+  var pend=window._bcMatchesPend||{}, ks=Object.keys(pend);
+  if(!ks.length) return Promise.resolve();
+  if(window._bcMatchesSubiendo){ window._bcMatchesOtraVez=true; return window._bcMatchesSubiendo; }
+  var enviados={}; ks.forEach(function(k){ enviados[k]=pend[k]; });
+  window._bcMatchesSubiendo=apiGet('bellcito_drafts','select=items&draft_id=eq.__matches__global').then(function(rows){
+    if(!Array.isArray(rows)) throw new Error('no se pudo leer la base');
+    var db={}; try{ db=(rows[0]&&rows[0].items)?(JSON.parse(rows[0].items)||{}):{}; }catch(e){ db={}; }
+    Object.keys(enviados).forEach(function(k){ if(enviados[k]===null||enviados[k]===undefined) delete db[k]; else db[k]=enviados[k]; });
+    return apiUpsert('bellcito_drafts',{draft_id:'__matches__global',label:'matches',items:JSON.stringify(db),proveedores:'{}',pedidos:'{}',updated_at:new Date().toISOString()}).then(function(){
+      window._bcMatchesBase=JSON.parse(JSON.stringify(db));
+      Object.keys(enviados).forEach(function(k){ if(window._bcMatchesPend[k]===enviados[k]) delete window._bcMatchesPend[k]; });
+      _bcMatchesPendGuardar();
+      // lo que otros aparatos agregaron también pasa a la memoria (sin pisar lo que se tocó acá mientras subía)
+      var cur=window._bcManualMatches||{}, n=0;
+      Object.keys(db).forEach(function(k){ if(!window._bcMatchesPend.hasOwnProperty(k) && cur[k]!==db[k]){ cur[k]=db[k]; n++; } });
+      if(n){ bcManualMatches=window._bcManualMatches=cur; bcMatchCache=null; try{localStorage.setItem('bcMatches_global',JSON.stringify(cur));}catch(e){} }
+    });
+  }).catch(function(e){
+    console.error('[bc] save matches err:',e);
+    var ahora=Date.now(); if(!window._bcMatchAvisoTs || ahora-window._bcMatchAvisoTs>30000){ window._bcMatchAvisoTs=ahora; try{ toast('⚠️ No se pudieron guardar las equiparaciones en la nube (quedan en este equipo y se reintentan)','twarn',6000); }catch(_e){} }
+    clearTimeout(window._bcMatchSaveTimer); window._bcMatchSaveTimer=setTimeout(_bcMatchesSubir,30000);
+  }).then(function(){
+    window._bcMatchesSubiendo=null;
+    if(window._bcMatchesOtraVez){ window._bcMatchesOtraVez=false; _bcMatchesSubir(); }
+  });
+  return window._bcMatchesSubiendo;
 }
 function _bcLoadMatchesUnificado(){
   if(window._bcMatchesLoading) return;
@@ -2651,20 +2788,25 @@ function _bcLoadMatchesUnificado(){
     // 🛡️ 2026-09-16: si la base no se pudo leer (red caída, sesión vencida), NO consolidar:
     // se usaría solo lo local (quizás vacío) y se pisarían todos los macheos guardados.
     if(!_leidoOk){ window._bcMatchesLoading=false; console.warn('[bc] matches: no se pudo leer la base, se mantiene lo local sin subir'); return; }
-    var merged={};
+    var merged={}, _hayViejo=false;
     function absorb(rows){ if(Array.isArray(rows)&&rows[0]&&rows[0].items){ try{var o=JSON.parse(rows[0].items); if(o&&typeof o==='object')Object.assign(merged,o);}catch(e){} } }
     absorb(res[1]); // crossreject historico
+    try{ _hayViejo=!!(Array.isArray(res[1])&&res[1][0]&&res[1][0].items&&res[1][0].items!=='{}'); }catch(e){}
     absorb(res[0]); // matches historico (gana en colision)
-    // 🛠️ 2026-08 AUDITORÍA: NO pisar lo local — los macheos hechos en esta PC (o durante la
-    // carga, dentro del debounce de 700ms) que la base todavía no tiene se conservan.
-    var _cur=window._bcManualMatches||local||{};
-    Object.keys(_cur).forEach(function(k){ if(!(k in merged)) merged[k]=_cur[k]; });
+    window._bcMatchesBase=JSON.parse(JSON.stringify(merged));
+    // 2026-12-23: lo que se tocó en este aparato y todavía no subió gana sobre la base (clave por clave); lo demás es de la base
+    var _pend=window._bcMatchesPend||{};
+    Object.keys(_pend).forEach(function(k){ if(_pend[k]===null||_pend[k]===undefined) delete merged[k]; else merged[k]=_pend[k]; });
     bcManualMatches=window._bcManualMatches=merged;
     try{localStorage.setItem('bcMatches_global',JSON.stringify(merged));}catch(e){}
     try{localStorage.setItem('bcCrossReject_global',JSON.stringify(merged));}catch(e){}
-    // Consolidar todo en __matches__global y vaciar el viejo para que no reviva nada
-    apiUpsert('bellcito_drafts',{draft_id:'__matches__global',label:'matches',items:JSON.stringify(merged),proveedores:'{}',pedidos:'{}',updated_at:new Date().toISOString()}).catch(function(){});
-    apiUpsert('bellcito_drafts',{draft_id:'__crossreject__global',label:'crossreject',items:'{}',proveedores:'{}',pedidos:'{}',updated_at:new Date().toISOString()}).catch(function(){});
+    if(Object.keys(_pend).length){ clearTimeout(window._bcMatchSaveTimer); window._bcMatchSaveTimer=setTimeout(_bcMatchesSubir,700); }
+    // Consolidar el registro histórico viejo una sola vez (si todavía tiene algo)
+    if(_hayViejo){
+      apiUpsert('bellcito_drafts',{draft_id:'__matches__global',label:'matches',items:JSON.stringify(window._bcMatchesBase),proveedores:'{}',pedidos:'{}',updated_at:new Date().toISOString()}).then(function(){
+        return apiUpsert('bellcito_drafts',{draft_id:'__crossreject__global',label:'crossreject',items:'{}',proveedores:'{}',pedidos:'{}',updated_at:new Date().toISOString()});
+      }).catch(function(){});
+    }
     window._bcMatchesLoading=false;
     if(typeof _bcResetFindCache==='function')_bcResetFindCache();
     bcMatchCache=null;
@@ -2961,6 +3103,8 @@ function bcGetMatches(){
 //  - key 'l'+idx (vista Lista) → índice directo en bcProveedores[k]
 //  - key 'c'+ri (vista Comparar) → se identifica POR NOMBRE (ri no es índice del array)
 // Antes se hacía parseInt(key.replace('l','')) que daba NaN en las 'c…' → macheo/flag "nuevo" mal.
+// 2026-12-23: mismo nombre sin importar espacios ni signos ("Bade'e" = "Badee": la Comparativa guardaba el nombre sin apóstrofe)
+function _bcNomIgual(a, b){ return bcNorm(a).replace(/\s+/g,'')===bcNorm(b).replace(/\s+/g,''); }
 function _bcProvItDe(k, it){
   var arr=bcProveedores[k]||[];
   var key=String((it&&it.key)||'');
@@ -2971,10 +3115,10 @@ function _bcProvItDe(k, it){
       // 🛠️ 2026-08 AUDITORÍA: validar que el índice siga apuntando al MISMO producto
       // (si la lista se re-subió y quedó desalineada, resolver por nombre más abajo)
       var cand=arr[idx];
-      if(!nom || bcNorm(cand.nombre_proveedor||cand.nombre_norm||'')===bcNorm(nom)) return cand;
+      if(!nom || _bcNomIgual(cand.nombre_proveedor||cand.nombre_norm||'', nom)) return cand;
     }
   }
-  var found=arr.find(function(p){return p.nombre_proveedor===nom||p.nombre_norm===nom;});
+  var found=arr.find(function(p){return p.nombre_proveedor===nom||p.nombre_norm===nom;}) || (nom ? arr.find(function(p){ return _bcNomIgual(p.nombre_proveedor||p.nombre_norm||'', nom); }) : null);
   if(found) return found;
   var nomN=bcNorm(nom);
   if(nomN){ found=arr.find(function(p){return bcNorm(p.nombre_proveedor||p.nombre_norm||'')===nomN;}); if(found) return found; }
@@ -3004,7 +3148,9 @@ function bcToggleComp(k, ri, val, nombre, precio, idx){
     if(_nrm0){ Object.keys(bcPedidos[k].items).forEach(function(kk){ if(kk.charAt(0)==='c'){ var o=bcPedidos[k].items[kk]; if(o && bcNorm(o.nombre||'')===_nrm0) delete bcPedidos[k].items[kk]; } }); }
   } else {
     var provItC=(listIdx>=0?(bcProveedores[k]||[])[listIdx]:null)||{};
-    bcPedidos[k].items[key]={nombre:nombre,precio:precio,qty:qty,key:key,codigo:provItC.codigo||''};
+    // 2026-12-23: con renglón de la lista, el nombre es el de la lista (el que llega del botón viene sin apóstrofes)
+    if(listIdx>=0 && provItC.nombre_proveedor) nombre=bcTitleCase(provItC.nombre_proveedor);
+    bcPedidos[k].items[key]={nombre:nombre,precio:(+precio||0),qty:qty,key:key,codigo:provItC.codigo||''};
   }
   bcRenderFloating();
   bcRenderPedidos();
@@ -3032,6 +3178,7 @@ function bcToggleLista(k, idx, val, nombre, precio){
     });
   }
   draftSave();
+  if(window._bcBulk){ window._bcBulkSucio=true; return; }   // 2026-12-23: carga en tanda → se redibuja una sola vez al final
   bcRenderFloating();
   bcRenderPedidos();
   // 🆕 2026-07/08 (bug 1): avisar si el MISMO producto del catálogo está en otro proveedor,
@@ -3087,7 +3234,7 @@ function _bcChequearDup(prov, key, idx, precio, nombre){
       if(Object.keys(bcProveedores||{}).length<2) return; // con 1 proveedor no hay comparación
       var row=_bcRenglonDe(prov, idx);
       if(!row) return;
-      var dups=_bcAlternativasDe(row, prov);
+      var dups=_bcAlternativasDe(row, prov).filter(function(d){ return (parseFloat(d.precio)||0)>0; });   // 2026-12-23: sin precio no es "más barato"
       if(!dups.length) return;
       // Si el que estás eligiendo ya es el MÁS BARATO (o empata), no molestamos con el cartel.
       var minDup=Infinity; dups.forEach(function(d){ var p=parseFloat(d.precio); if(!isNaN(p)&&p<minDup)minDup=p; });
@@ -3100,7 +3247,8 @@ function _bcChequearDup(prov, key, idx, precio, nombre){
 function _bcDupModal(prov, key, idx, precio, nombre, dups){
   var ex=document.getElementById('_moBcDup'); if(ex)ex.remove();
   var todos=[{prov:prov,key:key,idx:idx,precio:precio,nombre:nombre,_new:true}].concat(dups);
-  var min=Math.min.apply(null, todos.map(function(t){return t.precio||0;}));
+  var _conP=todos.filter(function(t){ return (+t.precio||0)>0; });
+  var min=_conP.length?Math.min.apply(null, _conP.map(function(t){return +t.precio;})):0;
   var listaH=todos.map(function(t){
     var barato=((t.precio||0)<=min);
     var estado = t._new ? " <span style='color:var(--acc);font-size:.62rem'>(recién agregado)</span>"
@@ -3135,18 +3283,24 @@ function _bcDupResolver(accion){
   } else if(accion==='barato'){
     // 🆕 2026-08: si el más barato estaba solo en una LISTA (sin agregar), agregarlo al pedido.
     var elMin=null;
-    c.todos.forEach(function(t){ if(!elMin && (t.precio||0)<=c.min+1e-9) elMin=t; });
-    if(elMin && elMin._list){
+    c.todos.forEach(function(t){ if(!elMin && (+t.precio||0)>0 && (+t.precio||0)<=c.min+1e-9) elMin=t; });
+    // 2026-12-23: la cantidad que queda en el más barato es la MAYOR de las que estaban pedidas (antes, si el más barato ya
+    // estaba con 2 y se habían agregado 6 en otro proveedor, quedaban 2 y se perdían las 6)
+    var _qmax=0;
+    c.todos.forEach(function(t){ if(t._list) return; var ln=bcPedidos[t.prov]&&bcPedidos[t.prov].items&&bcPedidos[t.prov].items[t.key]; if(ln&&ln.qty>_qmax) _qmax=ln.qty; });
+    if(!_qmax) _qmax=1;
+    if(elMin){
       if(!bcPedidos[elMin.prov]) bcPedidos[elMin.prov]={items:{}};
+      var _kMin=elMin._list?('l'+elMin.idx):elMin.key;
       var provItMin=(bcProveedores[elMin.prov]||[])[elMin.idx]||{};
-      // 🛠️ 2026-08 AUDITORÍA: respetar la CANTIDAD que el usuario había pedido (antes qty:1 fija)
-      var _qtyElegida=(bcPedidos[c.prov]&&bcPedidos[c.prov].items&&bcPedidos[c.prov].items[c.key]&&bcPedidos[c.prov].items[c.key].qty)||1;
-      bcPedidos[elMin.prov].items['l'+elMin.idx]={nombre:elMin.nombre,precio:elMin.precio,qty:_qtyElegida,key:'l'+elMin.idx,codigo:provItMin.codigo||''};
+      var _lnMin=bcPedidos[elMin.prov].items[_kMin];
+      if(_lnMin) _lnMin.qty=_qmax;
+      else bcPedidos[elMin.prov].items[_kMin]={nombre:(provItMin.nombre_proveedor?bcTitleCase(provItMin.nombre_proveedor):elMin.nombre),precio:elMin.precio,qty:_qmax,key:_kMin,codigo:provItMin.codigo||''};
     }
-    // quitar del pedido los que son más caros que el mínimo (los _list no están en el pedido)
+    // quitar del pedido los otros (los _list no están en el pedido)
     c.todos.forEach(function(t){
-      if(t._list) return;
-      if((t.precio||0)>c.min){ if(bcPedidos[t.prov]&&bcPedidos[t.prov].items) delete bcPedidos[t.prov].items[t.key]; }
+      if(t._list || t===elMin) return;
+      if(bcPedidos[t.prov]&&bcPedidos[t.prov].items) delete bcPedidos[t.prov].items[t.key];
     });
     toast('Dejamos solo el más barato ✓','tok');
   } else {
@@ -3172,7 +3326,7 @@ function bcRenderPedidos(){
   keys.forEach(function(k){
     var sel = Object.values((bcPedidos[k]||{}).items||{}).filter(function(it){return it.qty>0;});
     if(!sel.length) return;
-    var totalProv = sel.reduce(function(s,it){return s+it.precio*it.qty;},0);
+    var totalProv = sel.reduce(function(s,it){return s+(+it.precio||0)*it.qty;},0);
     var unitsProv = sel.reduce(function(s,it){return s+it.qty;},0);
     statsGlobal.totalUSD += totalProv;
     statsGlobal.totalUnidades += unitsProv;
@@ -3185,7 +3339,7 @@ function bcRenderPedidos(){
       var provIt=_bcProvItDe(k,it);
       var mk=_bcMK(provIt)||bcNorm(it.nombre||'');
       var esNuevo=(typeof bcManualMatches!=='undefined'&&bcManualMatches[mk]===-1);
-      var match = esNuevo?null:bcFindInProds(provIt);
+      var match = esNuevo?null:_bcProdDeLinea(k,it);
       if(match && match.costo_ind > 0){
         var diff = match.costo_ind - it.precio; // positivo = ahorramos
         statsGlobal.ahorro += diff * it.qty;
@@ -3238,7 +3392,7 @@ function bcRenderPedidos(){
 
     if(statsGlobal.sinMatch > 0){
       html += '<div style="background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.3);border-radius:6px;padding:.5rem">';
-      html += '<div style="font-size:.6rem;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em">Nuevos en catálogo</div>';
+      html += '<div style="font-size:.6rem;color:var(--tx3);text-transform:uppercase;letter-spacing:.04em">Sin equiparar</div>';
       html += '<div style="font-size:1.1rem;font-weight:700;color:#a855f7;margin-top:.1rem">'+statsGlobal.sinMatch+'</div>';
       html += '</div>';
     }
@@ -3271,7 +3425,7 @@ function bcRenderPedidos(){
     var ped=bcPedidos[k];
     var sel=Object.values(ped.items||{}).filter(function(it){return it.qty>0;});
     if(!sel.length) return;
-    var total=sel.reduce(function(s,it){return s+it.precio*it.qty;},0);
+    var total=sel.reduce(function(s,it){return s+(+it.precio||0)*it.qty;},0);
     var units=sel.reduce(function(s,it){return s+it.qty;},0);
     html+=
       '<div id="bcped-'+k+'" class="tbl-wrap" style="padding:.7rem;margin-bottom:.5rem">'+
@@ -3314,8 +3468,8 @@ function bcRenderPedidos(){
               '<div style="display:flex;align-items:center;gap:.3rem;flex-shrink:0">'+
                 '<input type="number" value="'+it.qty+'" min="1" max="99" onchange="bcSetQtyPedido(\''+k+'\',\''+it.key+'\',this.value)" style="width:42px;text-align:center;background:var(--sur3);border:1px solid var(--bd);border-radius:4px;color:var(--tx);font-size:.7rem;padding:.1rem">'+
                 '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:.1rem">'+
-                  '<input type="number" value="'+it.precio.toFixed(2)+'" min="0" step="0.01" onchange="bcSetPrecioPedido(\''+k+'\',\''+it.key+'\',this.value)" style="width:58px;text-align:right;background:var(--sur3);border:1px solid var(--acc);border-radius:4px;color:var(--acc);font-size:.7rem;padding:.1rem;font-weight:600" title="Precio USD - editable">'+
-                  '<span style="font-size:.6rem;color:var(--tx3)">= u$d '+(it.precio*it.qty).toFixed(2)+'</span>'+
+                  '<input type="number" value="'+(+it.precio||0).toFixed(2)+'" min="0" step="0.01" onchange="bcSetPrecioPedido(\''+k+'\',\''+it.key+'\',this.value)" style="width:58px;text-align:right;background:var(--sur3);border:1px solid var(--acc);border-radius:4px;color:var(--acc);font-size:.7rem;padding:.1rem;font-weight:600" title="Precio USD - editable">'+
+                  '<span style="font-size:.6rem;color:var(--tx3)">= u$d '+((+it.precio||0)*it.qty).toFixed(2)+'</span>'+
                 '</div>'+
                 '<button onclick="bcRemoveItemPedido(\''+k+'\',\''+it.key+'\')" style="color:var(--red);background:transparent;border:none;cursor:pointer;font-size:.75rem">&#10006;</button>'+
               '</div>'+
@@ -3357,7 +3511,7 @@ function bcCopiarResumenWA(){
   keys.forEach(function(k){
     var sel = Object.values((bcPedidos[k]||{}).items||{}).filter(function(it){return it.qty>0;});
     if(!sel.length) return;
-    var totalProv = sel.reduce(function(s,it){return s+it.precio*it.qty;},0);
+    var totalProv = sel.reduce(function(s,it){return s+(+it.precio||0)*it.qty;},0);
     var unitsProv = sel.reduce(function(s,it){return s+it.qty;},0);
     totalGral += totalProv;
     unitsGral += unitsProv;
@@ -3415,7 +3569,7 @@ function bcAnalizarBorrador(){
   keys.forEach(function(k){
     var sel = Object.values((bcPedidos[k]||{}).items||{}).filter(function(it){return it.qty>0;});
     sel.forEach(function(it){
-      var match = bcFindInProds({nombre_norm:it.nombre, nombre_proveedor:it.nombre});
+      var match = _bcProdDeLinea(k, it);   // 2026-12-23: el mismo producto que muestra el pedido y que se confirma
       var score = 0;
       if(match){
         var pFull = (match.empresa||'') + ' ' + (match.nombre||'') + (match.ml? (' '+match.ml+'ml') : '');
@@ -3435,7 +3589,7 @@ function bcAnalizarBorrador(){
     if(!t.match) return;
     var pid = t.match.id;
     if(!productosMultiProv[pid]) productosMultiProv[pid] = {nombre: t.match.empresa+' '+_prodMl(t.match), ofertas:[]};
-    productosMultiProv[pid].ofertas.push({prov:t.prov, precio:t.precio, qty:t.qty});
+    if((+t.precio||0)>0) productosMultiProv[pid].ofertas.push({prov:t.prov, precio:t.precio, qty:t.qty});
   });
   var alertasMejor = [];
   Object.keys(productosMultiProv).forEach(function(pid){
@@ -3584,6 +3738,7 @@ function bcSetQtyPedido(k, key, val){
 // emparejamiento cruzado de proveedores en el próximo dibujado — eso "tildaba" la UI en cada
 // precio. Ahora se actualiza solo ese precio dentro del cache y se conserva el resto.
 function _bcMatchSetPrecio(provKey, idx, precio){
+  window._bcDatosVer=(window._bcDatosVer||0)+1;   // 2026-12-23: precio cambiado → el índice de "más barato" se rehace
   try{
     if(!bcMatchCache || !Array.isArray(bcMatchCache)) return;
     idx=Number(idx);
@@ -3602,6 +3757,8 @@ function bcSetPrecioPedido(k,key,val){
   // (precios cargados a mano, p. ej. SUPREME), además queda guardado en la base para la próxima compra.
   try{
     var lista=bcProveedores[k], idx=(String(key).charAt(0)==='l')?parseInt(String(key).slice(1),10):-1, li=(Array.isArray(lista)&&idx>=0)?lista[idx]:null;
+    // 2026-12-23: solo si el índice sigue siendo el mismo producto (si no, el precio iba a otro renglón y a la base)
+    if(li && !_bcNomIgual(li.nombre_proveedor||li.nombre_norm||'', bcPedidos[k].items[key].nombre||'')) li=null;
     if(li){
       li.precio_usd=precio; _bcMatchSetPrecio(k, idx, precio);
       if(li._propio&&li.producto_id&&typeof _bcPropioSet==='function'){ _bcPropioSet(k, li.producto_id, 'precio_usd', precio, true); }
@@ -3620,7 +3777,7 @@ function bcPedidoEditarMatch(k, itemKeyPedido){
   var provIt=_bcProvItDe(k,it);
   var provNombre=provIt.nombre_proveedor||it.nombre||'';
   var actual=bcFindInProds(provIt);
-  bcAbrirMatchModal(bcNorm(provIt.nombre_norm||provIt.nombre_proveedor||it.nombre||''), actual?actual.id:null, provNombre);
+  bcAbrirMatchModal(_bcMK(provIt), actual?actual.id:null, provNombre);   // 2026-12-23: la misma clave que lee la Lista y la confirmación
 }
 
 // Helper: clave de macheo coherente para una línea del pedido
@@ -3628,7 +3785,7 @@ function _bcPedidoMK(k, itemKeyPedido){
   var it=(bcPedidos[k]&&bcPedidos[k].items)?bcPedidos[k].items[itemKeyPedido]:null;
   if(!it) return null;
   var provIt=_bcProvItDe(k,it);
-  return bcNorm(provIt.nombre_norm||provIt.nombre_proveedor||it.nombre||'');
+  return _bcMK(provIt);
 }
 // Marcar/desmarcar una línea del pedido como PRODUCTO NUEVO (toggle).
 // Repinta el pedido de forma directa para que el cambio se vea SIEMPRE,
@@ -3674,7 +3831,7 @@ function bcRenderFloating(){
   var html='';
   keys.forEach(function(k){
     var sel=Object.values(bcPedidos[k].items).filter(function(i){return i.qty>0;});
-    var total=sel.reduce(function(s,i){return s+i.precio*i.qty;},0);
+    var total=sel.reduce(function(s,i){return s+(+i.precio||0)*i.qty;},0);
     var units=sel.reduce(function(s,i){return s+i.qty;},0);
     html+='<div class="bc-float-badge" data-k="'+k+'" '+
       'style="display:flex;align-items:center;gap:.4rem;background:var(--sur);border:1.5px solid var(--acc);border-radius:20px;padding:.3rem .75rem;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.4);white-space:nowrap">'+
@@ -3736,15 +3893,16 @@ function bcExportarBorradorCSV(){
   keys.forEach(function(k){
     var sel=Object.values((bcPedidos[k]||{}).items||{}).filter(function(it){return it.qty>0;});
     sel.forEach(function(it){
-      var m=bcFindInProds({nombre_norm:it.nombre, nombre_proveedor:it.nombre});
+      var m=_bcProdDeLinea(k, it);   // 2026-12-23: el mismo producto que muestra el pedido y que se confirma
       var matchTxt=m?(((m.empresa||'')+' '+_prodMl(m)).trim()):'(sin equiparar)';
-      var sub=(it.precio||0)*(it.qty||0); totalGen+=sub; count++;
-      rows.push([k, it.nombre, matchTxt, it.qty, (it.precio||0).toFixed(2), sub.toFixed(2)]);
+      var sub=(+it.precio||0)*(it.qty||0); totalGen+=sub; count++;
+      // coma decimal: el Excel en español toma "12.50" como texto y no suma
+      rows.push([k, it.nombre, matchTxt, it.qty, (+it.precio||0).toFixed(2).replace('.',','), sub.toFixed(2).replace('.',',')]);
     });
   });
   if(!count){ toast('No hay items en el borrador','twarn'); return; }
   rows.push([]);
-  rows.push(['','','','','TOTAL', totalGen.toFixed(2)]);
+  rows.push(['','','','','TOTAL', totalGen.toFixed(2).replace('.',',')]);
   var csv=rows.map(function(r){
     return r.map(function(c){
       var s=String(c==null?'':c);
@@ -3757,7 +3915,7 @@ function bcExportarBorradorCSV(){
     var url=URL.createObjectURL(blob);
     var a=document.createElement('a');
     a.href=url;
-    a.download='borrador_compras_'+new Date().toISOString().slice(0,10)+'.csv';
+    a.download='borrador_compras_'+((typeof _hoyAR==='function')?_hoyAR():new Date().toISOString().slice(0,10))+'.csv';
     document.body.appendChild(a); a.click();
     setTimeout(function(){ if(a.parentNode)a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 600);
     toast('CSV exportado ✓ ('+count+' items)','tok');
@@ -3767,9 +3925,10 @@ function bcExportarBorradorCSV(){
 function bcExportPedidoWA(k){
   var sel=Object.values(bcPedidos[k]&&bcPedidos[k].items||{}).filter(function(i){return i.qty>0;});
   if(!sel.length){toast('Pedido vacio','twarn');return;}
-  var total=sel.reduce(function(s,i){return s+i.precio*i.qty;},0);
+  var total=sel.reduce(function(s,i){return s+(+i.precio||0)*i.qty;},0);
   var lines=['*Pedido '+k+'*',''];
-  sel.forEach(function(it){lines.push('• '+it.nombre+' x'+it.qty+' = u$d '+(it.precio*it.qty).toFixed(2));});
+  // 2026-12-23: con el código del proveedor (dos tamaños con el mismo nombre cortado se distinguen por el código)
+  sel.forEach(function(it){ var cod=it.codigo||(_bcProvItDe(k,it).codigo)||''; lines.push('• '+(cod?'['+cod+'] ':'')+it.nombre+' x'+it.qty+' = u$d '+((+it.precio||0)*it.qty).toFixed(2));});
   lines.push('');lines.push('*TOTAL: u$d '+total.toFixed(2)+'*');
   var texto=lines.join('\n');
   // Intentar clipboard nativo
@@ -3822,7 +3981,7 @@ function _bcCopiarTextoModal(){
 function bcExportPedidoPDF(k){
   var sel=Object.values(bcPedidos[k]&&bcPedidos[k].items||{}).filter(function(i){return i.qty>0;});
   if(!sel.length){toast('Pedido vacio','twarn');return;}
-  var total=sel.reduce(function(s,i){return s+i.precio*i.qty;},0);
+  var total=sel.reduce(function(s,i){return s+(+i.precio||0)*i.qty;},0);
   var units=sel.reduce(function(s,i){return s+i.qty;},0);
   var w=window.open('','_blank');
   if(!w){toast('El navegador bloqueo el popup. Permiti popups para este sitio.','twarn');return;}
@@ -3831,8 +3990,8 @@ function bcExportPedidoPDF(k){
       '<td style="width:80px;color:#666;font-size:10px;white-space:nowrap">'+( it.codigo||'—')+'</td>'+
       '<td>'+it.nombre+'</td>'+
       '<td style="text-align:center;width:40px">'+it.qty+'</td>'+
-      '<td style="text-align:right;width:80px">u$d '+it.precio.toFixed(2)+'</td>'+
-      '<td style="text-align:right;width:80px">u$d '+(it.precio*it.qty).toFixed(2)+'</td>'+
+      '<td style="text-align:right;width:80px">u$d '+(+it.precio||0).toFixed(2)+'</td>'+
+      '<td style="text-align:right;width:80px">u$d '+((+it.precio||0)*it.qty).toFixed(2)+'</td>'+
     '</tr>';
   }).join('');
   w.document.write(
@@ -4011,7 +4170,9 @@ function _bcAfterCrearOculto(res){
   }
   // Bonus: dejar el macheo guardado para la próxima (nombre proveedor → nuevo producto)
   if(newId && curr.nombre){
-    try{ var mk=bcNorm(curr.nombre); if(mk){ bcManualMatches[mk]=newId; window._bcManualMatches=bcManualMatches; if(typeof _bcPersistMatches==='function')_bcPersistMatches(); } }catch(e){}
+    // 2026-12-23: con la clave que usó la confirmación (la marca de "nuevo" quedó ahí; con el nombre de pantalla no se pisaba y el
+    // pedido siguiente volvía a ofrecer crear OTRO producto)
+    try{ var mk=curr.mk||bcNorm(curr.nombre); if(mk){ bcSetManualMatch(mk, newId); } }catch(e){}
   }
   if(typeof toast==='function') toast('Producto oculto creado ✓ (+'+(curr.qty||0)+' en viaje)','tok');
   _bcCerrarModalGenViaje();
@@ -4054,7 +4215,7 @@ function _bcGenViajeFin(){
 function bcConfirmarPedido(k){
   var sel=Object.values(bcPedidos[k]&&bcPedidos[k].items||{}).filter(function(i){return i.qty>0;});
   if(!sel.length){toast('Pedido vacio','twarn');return;}
-  var total=sel.reduce(function(s,i){return s+i.precio*i.qty;},0);
+  var total=sel.reduce(function(s,i){return s+(+i.precio||0)*i.qty;},0);
   var unidades=sel.reduce(function(s,i){return s+i.qty;},0);
   var nroSugerido='PED-'+Math.floor(100000+Math.random()*900000);
 
@@ -4134,78 +4295,55 @@ function _bcConfirmarPedidoFinal(k){
 
   var sel=Object.values(bcPedidos[k]&&bcPedidos[k].items||{}).filter(function(i){return i.qty>0;});
   if(!sel.length){toast('Pedido vacio','twarn');window._bcConfirmandoPed=false;return;}
-  var total=Math.round(sel.reduce(function(s,i){return s+i.precio*i.qty;},0)*100)/100;
+  var total=Math.round(sel.reduce(function(s,i){return s+(+i.precio||0)*i.qty;},0)*100)/100;
 
-  // Verificar que el nro no exista
-  apiGet('pedidos_proveedor','select=id&nro_pedido=eq.'+encodeURIComponent(nro)).then(function(existe){
-    if(Array.isArray(existe)&&existe.length){
-      toast('Ya existe un pedido con número '+nro+' — elegí otro','terr');
-      return;
-    }
-    return apiPost('pedidos_proveedor',{
-      nro_pedido:nro, proveedor:k,
-      fecha_pedido:(function(){var d=new Date();d.setHours(d.getHours()-3);return d.toISOString().slice(0,10);})(),
-      total_usd:total, estado:'pendiente',
-      notas:notas
-    }).then(function(res){
-      var pedidoId=res&&res[0]?res[0].id:null;
-      if(!pedidoId){toast('Error guardando pedido en DB','terr');return;}
-      var proms=sel.map(function(it){
-        // Usar la MISMA key que la vista de pedidos y el editor de macheo: el
-        // nombre_norm ORIGINAL del proveedor (recuperado por índice), no el
-        // título de display. Así el flag "es nuevo" (-1) y los macheos manuales
-        // se respetan al confirmar, y se dispara bien la creación de productos nuevos.
-        var provIt=_bcProvItDe(k,it);
-        var key=_bcMK(provIt)||bcNorm(it.nombre||'');
-        var match;
-        if(bcManualMatches[key]===-1){ match=null; }                                   // marcado NUEVO
-        else if(bcManualMatches[key]){ match=_bcProdGet(bcManualMatches[key]); }
-        else { match=bcFindInProds(provIt); }
-        var prodId=match?match.id:null;
-        return apiPost('pedidos_proveedor_items',{
-          pedido_id:pedidoId, nombre_proveedor:(provIt.nombre_proveedor||it.nombre), marca:k,
-          precio_usd:it.precio, cantidad_pedida:it.qty, cantidad_recibida:0,
-          codigo_proveedor:it.codigo||'', producto_id:prodId,
-          es_nuevo:!prodId, estado_item:(prodId?'borrador_match':'pendiente'), observacion:''
-        }).then(function(ir){
-          return {it:it, itemId:(ir&&ir[0]?ir[0].id:null), prodId:prodId};
-        }).catch(function(e){
-          // 🛠️ 2026-08 AUDITORÍA: capturar la falla POR LÍNEA (antes un solo insert fallido
-          // rechazaba todo, dejaba el pedido a medias y sin forma limpia de reintentar)
-          console.error('[bc confirm] línea falló:',it.nombre,e);
-          return {it:it, itemId:null, prodId:prodId, _fail:true, _key:it.key};
-        });
-      });
-      return Promise.all(proms).then(function(rows){
-        // 🛠️ 2026-08 AUDITORÍA: en_viaje AGRUPADO por producto — dos líneas macheadas al
-        // mismo producto se pisaban entre sí (read-modify-write en paralelo perdía una).
-        var viaje={};
-        rows.forEach(function(r){ if(!r._fail && r.prodId && r.itemId) viaje[r.prodId]=(viaje[r.prodId]||0)+(r.it.qty||0); });
-        // 2026-12-19: (1) si NO entró ningún renglón, el pedido se borra (antes quedaba uno vacío con el total entero);
-        // (2) si entró una parte, el total del pedido se corrige a lo que entró (antes sumaba dos veces con el pedido del reintento);
-        // (3) el "en viaje" que falla se reintenta una vez y, si sigue fallando, se dice QUÉ producto y cuánto.
-        var _ok=rows.filter(function(r){ return !r._fail && r.itemId; });
-        if(!_ok.length){
-          return apiDelete('pedidos_proveedor','id=eq.'+pedidoId).catch(function(e){ console.error('[bc confirm] borrar cabecera vacía:',e); }).then(function(){
-            toast('⚠️ No se pudo guardar ningún renglón: el pedido '+nro+' NO se creó. Tu borrador sigue intacto, probá de nuevo.','terr',9000);
-            return null;
-          });
-        }
-        var _pTot=Promise.resolve();
-        if(_ok.length<rows.length){
-          var _totOk=Math.round(_ok.reduce(function(t,r){ return t+(r.it.precio||0)*(r.it.qty||0); },0)*100)/100;
-          _pTot=apiPatch('pedidos_proveedor',{total_usd:_totOk},'id=eq.'+pedidoId).catch(function(e){ console.error('[bc confirm] corregir total:',e); });
-        }
-        var _nomDe=function(pid){ var r=rows.filter(function(x){ return String(x.prodId)===String(pid); })[0]; return (r&&r.it&&r.it.nombre)||('producto '+pid); };
-        var _sumar=function(pid){ return patchStockFresco(parseInt(pid),{en_viaje:+viaje[pid]},'Pedido '+nro+' — en viaje (Ayudante)'); };
-        var vp=Object.keys(viaje).map(function(pid){
-          return _sumar(pid).catch(function(){ return new Promise(function(res){ setTimeout(res,900); }).then(function(){ return _sumar(pid); }); })
-            .catch(function(e){ console.error('[bc confirm] en_viaje:',e); toast('⚠️ No se pudo sumar "en viaje": '+_nomDe(pid)+' (+'+viaje[pid]+' u.). Cargalo a mano en Stock y precios.','terr',12000); });
-        });
-        return Promise.all(vp.concat([_pTot])).then(function(){ return {nro:nro,pedidoId:pedidoId,rows:rows}; });
-      });
+  // Producto de cada renglón, con la MISMA regla que muestra el pedido: lista propia por su producto, después el macheo
+  // manual (con la clave del renglón: código en los nombres cortados) y por último el automático.
+  var lineas=sel.map(function(it){
+    var provIt=_bcProvItDe(k,it);
+    var key=_bcMK(provIt)||bcNorm(it.nombre||'');
+    var match;
+    if(provIt._propio && provIt.producto_id){ match=_bcProdGet(provIt.producto_id); }   // 2026-12-23: la lista propia manda (50 / 100 ml comparten nombre)
+    else if(bcManualMatches[key]===-1){ match=null; }                                   // marcado NUEVO
+    else if(bcManualMatches[key]){ match=_bcProdGet(bcManualMatches[key]); }
+    else { match=bcFindInProds(provIt); }
+    return {it:it, provIt:provIt, mk:key, prodId:match?match.id:null};
+  });
+
+  // 2026-12-23: TODO en una sola llamada a la base (cabecera + renglones + "en viaje"), todo o nada, con identificador: si se
+  // corta la señal y se toca Confirmar de nuevo, no se duplica. Mientras la función no esté instalada se usa el camino viejo.
+  var _p;
+  if(!window._bcSinRpcPedido){
+    var firma=k+'|'+nro+'|'+lineas.map(function(l){ return (l.it.key||'')+':'+l.it.qty+':'+(+l.it.precio||0)+':'+(l.prodId||''); }).join(',');
+    window._bcConfPend=window._bcConfPend||{};
+    var pend=window._bcConfPend[k];
+    var token=(pend && pend.firma===firma && Date.now()-pend.ts<6*3600e3) ? pend.token : ('bc-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9));
+    window._bcConfPend[k]={firma:firma, token:token, ts:Date.now()};
+    var payload=lineas.map(function(l){ return {key:l.it.key, nombre_proveedor:(l.provIt.nombre_proveedor||l.it.nombre), codigo:l.it.codigo||l.provIt.codigo||'', precio:(+l.it.precio||0), qty:l.it.qty, producto_id:l.prodId}; });
+    var _usr=(typeof curUser!=='undefined'&&curUser)?String(curUser):null;
+    _p=apiPost('rpc/pedido_proveedor_crear',{p_token:token, p_pedido:{nro_pedido:nro, proveedor:k, notas:notas}, p_items:payload, p_usuario:_usr}).then(function(res){
+      if(!res || typeof res!=='object' || Array.isArray(res) || !res.ok) throw new Error((res&&(res.error||res.message))||'respuesta vacía del servidor');
+      delete window._bcConfPend[k];
+      var porKey={}; (res.items||[]).forEach(function(r){ porKey[r.key]=r; });
+      return {nro:res.nro||nro, pedidoId:res.pedido_id, repetida:!!res.repetida,
+        rows:lineas.map(function(l){ var r=porKey[l.it.key]||{}; return {it:l.it, itemId:r.item_id||null, prodId:(r.producto_id!=null?r.producto_id:null), mk:l.mk}; })};
+    }, function(e){
+      var m=String((e&&e.message)||e||'');
+      if(/Could not find the function|PGRST202|schema cache/i.test(m)){ window._bcSinRpcPedido=true; delete window._bcConfPend[k]; return _bcConfPedidoViejo(k,nro,notas,total,lineas); }
+      if(/NRO_EXISTE/.test(m)){ delete window._bcConfPend[k]; toast('Ya existe un pedido con número '+nro+' — elegí otro','terr'); return null; }
+      if(/Sin conexión|Failed to fetch|NetworkError|timeout|abort/i.test(m)){
+        toast('⚠️ Se cortó la conexión y no sé si el pedido '+nro+' entró. Tocá «Confirmar» de nuevo con el MISMO número: si ya había entrado no se duplica.','terr',12000);
+        return null;
+      }
+      delete window._bcConfPend[k];
+      toast('No se guardó el pedido: '+m+'. Tu borrador sigue intacto.','terr',9000);
+      return null;
     });
-  }).then(function(result){
+  } else {
+    _p=_bcConfPedidoViejo(k,nro,notas,total,lineas);
+  }
+
+  _p.then(function(result){
     window._bcConfirmandoPed=false;
     if(!result)return;
     var _m=document.getElementById('_moBcConfPed');if(_m)_m.remove();
@@ -4240,7 +4378,7 @@ function _bcConfirmarPedidoFinal(k){
     // TANDA 4 (2026-07): crear los productos NUEVOS como ocultos y sumarlos en viaje
     var _nuevos=(result.rows||[]).filter(function(r){return !r.prodId && r.itemId;});
     if(_nuevos.length){
-      window._bcGenViajeQueue=_nuevos.map(function(r){return {nombre:r.it.nombre,marca:k,precio:r.it.precio,qty:r.it.qty,itemId:r.itemId};});
+      window._bcGenViajeQueue=_nuevos.map(function(r){return {nombre:r.it.nombre,marca:k,precio:r.it.precio,qty:r.it.qty,itemId:r.itemId,mk:r.mk};});
       window._bcGenViajeHechos=0;
       toast('Vas a crear '+_nuevos.length+' producto(s) nuevo(s) — se crean ocultos','twarn');
       setTimeout(bcProcesarNuevoEnViaje,450);
@@ -4250,6 +4388,62 @@ function _bcConfirmarPedidoFinal(k){
     // Fix #9: Preguntar qué hacer con el borrador si todos los proveedores fueron confirmados
     _bcMaybePromptDraftClose();
   }).catch(function(err){window._bcConfirmandoPed=false;toast('Error: '+(err&&err.message||'desconocido'),'terr');console.error(err);});
+}
+
+// Camino viejo (varias escrituras sueltas): solo mientras la base no tenga pedido_proveedor_crear.
+function _bcConfPedidoViejo(k,nro,notas,total,lineas){
+  return apiGet('pedidos_proveedor','select=id&nro_pedido=eq.'+encodeURIComponent(nro)).then(function(existe){
+    if(Array.isArray(existe)&&existe.length){
+      toast('Ya existe un pedido con número '+nro+' — elegí otro','terr');
+      return null;
+    }
+    return apiPost('pedidos_proveedor',{
+      nro_pedido:nro, proveedor:k,
+      fecha_pedido:(typeof _hoyAR==='function')?_hoyAR():(function(){var d=new Date();d.setHours(d.getHours()-3);return d.toISOString().slice(0,10);})(),
+      total_usd:total, estado:'pendiente',
+      notas:notas
+    }).then(function(res){
+      var pedidoId=res&&res[0]?res[0].id:null;
+      if(!pedidoId){toast('Error guardando pedido en DB','terr');return null;}
+      var proms=lineas.map(function(l){
+        var it=l.it, prodId=l.prodId;
+        return apiPost('pedidos_proveedor_items',{
+          pedido_id:pedidoId, nombre_proveedor:(l.provIt.nombre_proveedor||it.nombre), marca:k,
+          precio_usd:(+it.precio||0), cantidad_pedida:it.qty, cantidad_recibida:0,
+          codigo_proveedor:it.codigo||'', producto_id:prodId,
+          es_nuevo:!prodId, estado_item:(prodId?'borrador_match':'pendiente'), observacion:''
+        }).then(function(ir){
+          return {it:it, itemId:(ir&&ir[0]?ir[0].id:null), prodId:prodId, mk:l.mk};
+        }).catch(function(e){
+          console.error('[bc confirm] línea falló:',it.nombre,e);
+          return {it:it, itemId:null, prodId:prodId, mk:l.mk, _fail:true, _key:it.key};
+        });
+      });
+      return Promise.all(proms).then(function(rows){
+        var viaje={};
+        rows.forEach(function(r){ if(!r._fail && r.prodId && r.itemId) viaje[r.prodId]=(viaje[r.prodId]||0)+(r.it.qty||0); });
+        var _ok=rows.filter(function(r){ return !r._fail && r.itemId; });
+        if(!_ok.length){
+          return apiDelete('pedidos_proveedor','id=eq.'+pedidoId).catch(function(e){ console.error('[bc confirm] borrar cabecera vacía:',e); }).then(function(){
+            toast('⚠️ No se pudo guardar ningún renglón: el pedido '+nro+' NO se creó. Tu borrador sigue intacto, probá de nuevo.','terr',9000);
+            return null;
+          });
+        }
+        var _pTot=Promise.resolve();
+        if(_ok.length<rows.length){
+          var _totOk=Math.round(_ok.reduce(function(t,r){ return t+(+r.it.precio||0)*(r.it.qty||0); },0)*100)/100;
+          _pTot=apiPatch('pedidos_proveedor',{total_usd:_totOk},'id=eq.'+pedidoId).catch(function(e){ console.error('[bc confirm] corregir total:',e); });
+        }
+        var _nomDe=function(pid){ var r=rows.filter(function(x){ return String(x.prodId)===String(pid); })[0]; return (r&&r.it&&r.it.nombre)||('producto '+pid); };
+        // sin reintento a ciegas: si la respuesta se perdió, reintentar lo sumaba dos veces
+        var vp=Object.keys(viaje).map(function(pid){
+          return patchStockFresco(parseInt(pid),{en_viaje:+viaje[pid]},'Pedido '+nro+' — en viaje (Ayudante)')
+            .catch(function(e){ console.error('[bc confirm] en_viaje:',e); toast('⚠️ No sé si se sumó "en viaje" de '+_nomDe(pid)+' (+'+viaje[pid]+' u.). Revisalo en Historial de stock antes de cargarlo a mano.','terr',12000); });
+        });
+        return Promise.all(vp.concat([_pTot])).then(function(){ return {nro:nro,pedidoId:pedidoId,rows:rows}; });
+      });
+    });
+  });
 }
 
 // Fix #9: si después de confirmar no quedan items pendientes en ningún proveedor, preguntar
@@ -4411,9 +4605,70 @@ function _bcGenItem(item){
   return _bcGenDeTexto(t) || (/ uni /.test(' '+bcNorm(t)+' ')?'U':'');   // "PERF UNI" de las listas
 }
 // la clave con que bcFindInProds guarda su resultado (nombre + género de la lista, si lo dice)
-function _bcFindKey(item){ var n=bcNorm((item&&(item.nombre_norm||item.nombre_proveedor))||''), g=_bcGenItem(item); return g?n+'\u0001'+g:n; }
+// 2026-12-23: la clave lleva también la marca que viene aparte (NEBULA, Excel con columna Marca: dos "VANILLA EDP" de marcas
+// distintas compartían el resultado) y el código en los nombres cortados (50 / 100 ml con el mismo nombre cortado)
+function _bcFindKey(item){
+  var n=bcNorm((item&&(item.nombre_norm||item.nombre_proveedor))||''); if(!n) return '';
+  var g=_bcGenItem(item), k=n;
+  var m=bcNorm((item&&item.marca)||''); if(m && n.indexOf(m)!==0 && n.indexOf(' '+m+' ')<0) k+='\u0002'+m;
+  if(item && item._truncado && item.codigo) k+='\u0003'+item.codigo;
+  return g?k+'\u0001'+g:k;
+}
+// puntaje del macheo de un renglón, tal como lo decidió bcFindInProds (1 si es manual o de la lista propia)
+function _bcScoreDe(item, match){
+  if(!item) return 0;
+  if(item._propio && item.producto_id) return 1;
+  var man=_bcManualDe(item); if(man.val && man.val!==-1) return 1;
+  var sc=window._bcFindScoreCache||{}, k=_bcFindKey(item);
+  if(sc.hasOwnProperty(k)) return sc[k];
+  if(match){ var pFull=(match.empresa||'')+' '+(match.nombre||'')+(match.ml?(' '+match.ml+'ml'):''); return bcSim(bcNorm(pFull), bcNorm(item.nombre_norm||item.nombre_proveedor||'')); }
+  return 0;
+}
 function _bcGenProdM(p){ return _bcGenDeProd(p) || _bcGenDeTexto((p&&p.nombre)||''); }
 function _bcGenRank(ig, pg){ if(!ig) return 0; if(!pg) return 1; if(ig===pg) return 0; if(ig==='U'||pg==='U') return 1; return 2; }
+// 2026-12-23 (auditoría del Ayudante): la concentración, las versiones (Elixir / Intense / Absolu / Extreme) y el tamaño también
+// separan productos. Con la lista real de STAR: "Le Male Elixir Parfum" iba al Le Male EDT, "Sauvage EDP" al Sauvage EDT,
+// "9PM 150 ml" al de 100 ml, "Eros Pour Femme" al Eros de hombre. Antes estas palabras se tiraban como "relleno".
+// Familias: T = EDT · C = EDC / colonia · D = EDP · P = Parfum / Extrait.
+// del ítem del proveedor: lo que diga el renglón ("... ELIXIR PARFUM 100ML" → P; "... ELIXIR EDP" → D: la sigla manda)
+function _bcConcItem(t){
+  var s=' '+bcNorm(t||'')+' ';
+  if(/ (edt|toilette) /.test(s)) return 'T';
+  if(/ (edc|cologne) /.test(s)) return 'C';
+  if(/ (exdp|extrait|extract) /.test(s)) return 'P';
+  if(/ (edp|eau de parfum) /.test(s)) return 'D';
+  if(/ (parfum|parfume) /.test(s)) return 'P';
+  return '';   // "ELIXIR" solo es la versión (lo controla _bcVersionChoca), no dice la concentración
+}
+// del producto: lo cargado después de la barra ("Nombre | EDP"); sin barra no se sabe
+function _bcConcProd(p){
+  var n=String((p&&p.nombre)||''); var i=n.indexOf('|'); if(i<0) return '';
+  var t=n.slice(i+1);
+  // "Nombre | Elixir" en el catálogo es la versión, no la concentración (Odyssey Mandarin Sky | Elixir = "… ELIXIR EDP" de la lista)
+  if(/^\s*elixir\s*(\||$)/i.test(t)) return '';
+  return _bcConcItem(t);
+}
+// palabras de versión: si una de las dos las nombra y la otra no, son productos distintos (Le Male ≠ Le Male Elixir)
+var _BC_VERS=['elixir','intense','intenso','absolu','absolute','extreme','overdose'];
+function _bcVersiones(t){ var s=' '+bcNorm(t||'').replace(/\b(parfum|parfume) intense\b/g,'parfum')+' ', o={}; _BC_VERS.forEach(function(w){ if(s.indexOf(' '+w+' ')>=0) o[w]=1; }); return o; }
+function _bcVersionChoca(provTxt, catTxt){
+  var a=_bcVersiones(provTxt), b=_bcVersiones(catTxt), cw=bcNorm(catTxt||'').split(' '), pw=bcNorm(provTxt||'').split(' ');
+  function hay(w, ws){ for(var j=0;j<ws.length;j++){ if(ws[j]===w || (typeof _bcWordsCercanas==='function' && _bcWordsCercanas(w, ws[j]))) return true; } return false; }
+  for(var w in a){ if(!b[w] && !hay(w, cw)) return true; }
+  for(var w2 in b){ if(!a[w2] && !hay(w2, pw)) return true; }
+  return false;
+}
+// ¿choca el producto con el renglón? (concentración, versión, tamaño fuera de tolerancia, género opuesto)
+function _bcChoca(provRaw, item, p, ci){
+  var cp=_bcConcProd(p), cv=_bcConcItem(provRaw);
+  if(cp && cv && cp!==cv) return 'conc';
+  if(_bcVersionChoca(provRaw, (p.empresa||'')+' '+(p.nombre||''))) return 'version';
+  var vP=_bcExtraerVolumen(provRaw), vC=ci?ci.vol:null;
+  var esKit=/\b(kit|set)\b|\+/i.test(String(provRaw||''));   // en los kits el primer "ml" de la lista no es el del producto
+  if(!esKit && vP && vC && Math.abs(vP-vC)/Math.max(vP,vC) > 0.15) return 'ml';
+  var ig=_bcGenItem(item); if(ig && _bcGenRank(ig, _bcGenProdM(p))===2) return 'genero';
+  return '';
+}
 function _bcGenDeProd(p){
   var g=String((p&&p.genero)||'');
   if(g.indexOf('♀')>=0||/^fem/i.test(g)) return 'fem';
@@ -4480,28 +4735,19 @@ function bcRenderComparativa(){
 
   // ═══ PASO 1: enriquecer cada row con datos de matcheo y stock ═══
   var enriched = rows.map(function(r){
-    var mk = bcNorm(r.nombre);
-    var manualRej = (bcManualMatches[mk]===-1);
-    var manualPid = (!manualRej && bcManualMatches[mk]) ? bcManualMatches[mk] : null;
-    var matchCat = manualRej ? null : (manualPid 
-      ? (prods||[]).find(function(p){return p.id===manualPid;})
-      : bcFindInProds({nombre_norm:r.nombre, nombre_proveedor:r.nombre}));
+    // 2026-12-23: se machea con el renglón REAL de la lista (con su marca, género, código y si es de la lista propia), como
+    // en la Lista y en la confirmación. Antes se armaba uno con solo el nombre: no veía los macheos guardados por código,
+    // perdía la marca aparte (NEBULA) y el género (MEGA), y dejaba en la memoria un resultado que después veían las demás vistas.
+    var _rIt = (bcProveedores[r.baseKey]||[])[r.baseIdx] || {nombre_norm:r.nombre, nombre_proveedor:r.nombre};
+    var mk = _bcMK(_rIt);
+    var _man = _bcManualDe(_rIt);
+    var manualRej = (_man.val===-1);
+    var manualPid = (!manualRej && _man.val) ? _man.val : null;
+    var matchCat = manualRej ? null : bcFindInProds(_rIt);
+    var matchScore = matchCat ? _bcScoreDe(_rIt, matchCat) : 0;
 
-    var matchScore = 0;
-    if(matchCat){
-      // 🆕 2026-05-26 (HÍBRIDO C): preferir score cacheado si bcFindInProds lo guardó
-      // (porque incluye los matches por fallback de palabras que bcSim sola no captura)
-      var nombreNorm = bcNorm(r.nombre);
-      if(window._bcFindScoreCache && window._bcFindScoreCache.hasOwnProperty(nombreNorm)){
-        matchScore = window._bcFindScoreCache[nombreNorm];
-      } else {
-        var pFull = (matchCat.empresa||'') + ' ' + (matchCat.nombre||'');
-        matchScore = bcSim(bcNorm(pFull), nombreNorm);
-      }
-    }
-
-    // Cuántos proveedores tienen este producto
-    var provsConProd = keys.filter(function(k){return r[k];});
+    // Cuántos proveedores tienen este producto (2026-12-23: un precio en 0 = sin precio, no cuenta como el más barato)
+    var provsConProd = keys.filter(function(k){return r[k] && (+r[k].precio||0)>0;});
     var precios = provsConProd.map(function(k){return r[k].precio;});
     var minP = precios.length ? Math.min.apply(null, precios) : null;
     var maxP = precios.length ? Math.max.apply(null, precios) : null;
@@ -4572,7 +4818,7 @@ function bcRenderComparativa(){
     if(vista==='todas') return true;
     if(vista==='catalogo') return e.esCatalogo;
     if(vista==='comparables') return e.esComparable && !e.esCatalogo;
-    if(vista==='unicos') return e.esUnico;
+    if(vista==='unicos') return e.esUnico && !e.esCatalogo;   // 2026-12-23: igual que el número del botón
     if(vista==='conDif') return e.difPct >= 5;
     if(vista==='mejorPrecio'){
       if(!e.esCatalogo) return false;
@@ -4594,7 +4840,7 @@ function bcRenderComparativa(){
       var t = e.row.nombre||'';
       // 🛠️ 2026-08 AUDITORÍA: las columnas por proveedor viven en e.row[k], no en e[k]
       (e.provsConProd||[]).forEach(function(k){ if(e.row[k]) t += ' ' + (e.row[k].nombre||e.row[k].norm||''); });
-      g = _bcGenDeTexto(t);
+      g = _bcGenDeTexto(t) || _bcGenItem((bcProveedores[e.row.baseKey]||[])[e.row.baseIdx]||{});
     }
     e.row._gen = g;
     return g;
@@ -5076,8 +5322,15 @@ function bcRenderListaCompleta(nombre){
   var brands=bcGetBrandsFor(nombre);
   var catalogBrands=bcGetCatalogBrands()||[];
 
+  // 2026-12-23: la búsqueda va por PALABRAS (en cualquier orden) sobre nombre + marca + código + el producto equiparado
+  // (antes buscaba la frase entera solo en el nombre: "lattafa" no encontraba nada en las listas con la marca aparte)
+  var _qw=search?norm(search).split(/\s+/).filter(Boolean):[];
   var filtered=items.filter(function(it){
-    if(search&&norm(it.nombre_proveedor||'').indexOf(norm(search))<0) return false;
+    if(_qw.length){
+      var _m=bcFindInProds(it);
+      var _hay=norm((it.nombre_proveedor||'')+' '+(it.marca||'')+' '+(it.codigo||'')+' '+(_m?((_m.empresa||'')+' '+(_m.nombre||'')):''));
+      for(var _i=0;_i<_qw.length;_i++){ if(_hay.indexOf(_qw[_i])<0) return false; }
+    }
     if(brandF&&bcGetBrand(it).toUpperCase()!==brandF) return false;
     if(soloNuestras&&catalogBrands.length>0){
       if(catalogBrands.indexOf(bcGetBrand(it).toUpperCase())<0) return false;
@@ -5114,7 +5367,7 @@ function bcRenderListaCompleta(nombre){
   function _itGen(it){
     var m=bcFindInProds(it);
     var g=m?_bcGenDeProd(m):'';
-    if(!g) g=_bcGenDeTexto(it.nombre_proveedor||'');
+    if(!g) g=_bcGenItem(it);   // 2026-12-23: también el género que trae la lista aparte (MEGA: "PERFUME MAS / FEM / UNI")
     return g;
   }
   // 🆕 2026-09-15: filtro por CATEGORÍA del catálogo (S / 1 / 2 / 3) del producto equiparado
@@ -5241,16 +5494,7 @@ function bcRenderListaCompleta(nombre){
     var match=bcFindInProds(it);
     var mk=_bcMK(it);
     var esNuevoMarcado=(typeof bcManualMatches!=='undefined'&&bcManualMatches[mk]===-1);
-    var matchScore=0;
-    if(match){
-      // 🆕 2026-05-26 (HÍBRIDO C): preferir score cacheado si está disponible
-      var nombreNorm = bcNorm(it.nombre_norm||it.nombre_proveedor||'');
-      if(window._bcFindScoreCache && window._bcFindScoreCache.hasOwnProperty(nombreNorm)){
-        matchScore = Math.round(window._bcFindScoreCache[nombreNorm]*100);
-      } else {
-        matchScore=Math.round(bcSim(nombreNorm,bcNorm(match.nombre||''))*100);
-      }
-    }
+    var matchScore=match?Math.round(_bcScoreDe(it, match)*100):0;   // 2026-12-23: manual / lista propia = 100 %
     var stockN=match?(match.stock_actual||0):null;
     var viajeN=match?(match.en_viaje||0):0;
     var costoN=match?(match.costo_ind||0):0;
@@ -5270,7 +5514,7 @@ function bcRenderListaCompleta(nombre){
       '<td style="padding:.3rem .4rem;text-align:right;font-weight:700;color:var(--acc);white-space:nowrap">'+
         (it._propio
           ? '<span style="font-size:.58rem;color:var(--tx3)">u$d</span> <input type="number" step="0.01" min="0" class="bc-ppinp" data-ppid="'+it.producto_id+'" value="'+(Number(it.precio_usd)||0)+'" title="Precio propio: se guarda al cambiarlo" style="width:64px;padding:.15rem .3rem;background:var(--sur2);border:1px solid #7b61ff;border-radius:4px;color:var(--acc);font-weight:700;font-size:.72rem;text-align:right">'
-          : 'u$d '+it.precio_usd.toFixed(2)+_bcPrecioBajoTag(nombre,it))+'</td>'+
+          : 'u$d '+(+it.precio_usd||0).toFixed(2)+_bcPrecioBajoTag(nombre,it))+'</td>'+
       '<td style="padding:.3rem .4rem">'+
         (esNuevoMarcado?
           '<div style="font-size:.63rem;color:#a78bfa;font-weight:700;background:rgba(123,97,255,.12);padding:.15rem .4rem;border-radius:4px;display:inline-block">🆕 Producto NUEVO</div>'+
@@ -5329,7 +5573,7 @@ function bcRenderListaCompleta(nombre){
       '</td>'+
       '</td>'+
       '<td style="padding:.2rem;text-align:center;width:28px">'+
-        '<button class="bc-lupa" data-mk="'+bcNorm(it.nombre_norm||it.nombre_proveedor||'')+
+        '<button class="bc-lupa" data-mk="'+mk+
         '" data-mi="'+(match?match.id:'null')+
         '" data-mn="'+(it.nombre_proveedor||'').replace(/"/g,"&quot;")+
         '" title="Buscar y equiparar" style="background:none;border:none;cursor:pointer;font-size:.9rem;opacity:.7;padding:.1rem">🔍</button>'+
@@ -5519,17 +5763,7 @@ function bcRenderRecomendaciones(){
         var match = bcFindInProds(item);
 
         // Calcular score con el match si existe
-        var matchScore = 0;
-        if(match){
-          // 🆕 2026-05-26 (HÍBRIDO C): preferir score cacheado (puede ser por fallback de palabras)
-          var nombreNorm = bcNorm(item.nombre_norm||item.nombre_proveedor||'');
-          if(window._bcFindScoreCache && window._bcFindScoreCache.hasOwnProperty(nombreNorm)){
-            matchScore = window._bcFindScoreCache[nombreNorm];
-          } else {
-            var pFull = (match.empresa||'') + ' ' + (match.nombre||'') + (match.ml? (' '+match.ml+'ml') : '');
-            matchScore = bcSim(bcNorm(pFull), nombreNorm);
-          }
-        }
+        var matchScore = match ? _bcScoreDe(item, match) : 0;   // 2026-12-23: manual / lista propia = 1
 
         var entry = {
           item: item,
@@ -5633,7 +5867,7 @@ function bcRenderRecomendaciones(){
       // 🆕 2026-08: género (del catálogo si está macheado, si no del nombre del proveedor)
       if(fGenR){
         var g = entry.prod ? _bcGenDeProd(entry.prod) : '';
-        if(!g) g = _bcGenDeTexto((entry.item&&entry.item.nombre_proveedor)||'');
+        if(!g) g = _bcGenItem(entry.item||{});
         if(g!==fGenR) return false;
       }
       // 🆕 2026-08: categoría rotación (solo aplica a macheados)
@@ -5839,7 +6073,7 @@ function bcRenderRecomendaciones(){
           html += '<div style="font-size:.6rem;color:var(--tx2);margin-top:.1rem;font-style:italic">'+_esc(e.info)+'</div>';
         }
         // Lupita para reasignar match
-        html += '<button onclick="bcAbrirMatchModal(\''+bcNorm(it.nombre_norm||it.nombre_proveedor||'').replace(/\'/g,"")+'\','+(prod?prod.id:'null')+',\''+(it.nombre_proveedor||'').replace(/\'/g,"\\'")+'\')" '+
+        html += '<button onclick="bcAbrirMatchModal(\''+_bcMK(it).replace(/\'/g,"")+'\','+(prod?prod.id:'null')+',\''+(it.nombre_proveedor||'').replace(/\'/g,"\\'")+'\')" '+
           'title="Reasignar match manualmente" '+
           'style="background:none;border:1px solid var(--bd);border-radius:3px;cursor:pointer;color:var(--tx3);font-size:.55rem;padding:.05rem .25rem;margin-top:.1rem">🔍 Reasignar</button>';
         html += '</td>';
@@ -5879,7 +6113,7 @@ function bcRenderRecomendaciones(){
             }
           }
         }
-        html += '<td style="padding:.35rem .5rem;text-align:right;white-space:nowrap;font-weight:700;color:var(--acc)">u$d '+it.precio_usd.toFixed(2)+_cheapTag+'</td>';
+        html += '<td style="padding:.35rem .5rem;text-align:right;white-space:nowrap;font-weight:700;color:var(--acc)">u$d '+(+it.precio_usd||0).toFixed(2)+_cheapTag+'</td>';
 
         // Costo nuestro
         html += '<td style="padding:.35rem .5rem;text-align:right;white-space:nowrap">';
@@ -5998,13 +6232,7 @@ function bcAccionRapida(tipo){
       item._idx = idx;
       var match = bcFindInProds(item);
       if(!match) return;
-      var nk = bcNorm(item.nombre_norm||item.nombre_proveedor||'');
-      var score;
-      if(window._bcFindScoreCache && window._bcFindScoreCache.hasOwnProperty(nk)){ score = window._bcFindScoreCache[nk]; }
-      else {
-        var pFull = (match.empresa||'') + ' ' + (match.nombre||'') + (match.ml? (' '+match.ml+'ml') : '');
-        score = bcSim(bcNorm(pFull), nk);
-      }
+      var score = _bcScoreDe(item, match);   // 2026-12-23: los macheados a mano cuentan como seguros (antes "Reponer agotados" los salteaba)
       if(score < 0.90) return;
 
       // 🆕 2026-08 (mejora): disponible LIBRE (stock físico − reservado), consistente con recomendaciones.
@@ -6147,9 +6375,11 @@ function _bcAccionPreviewTotal(){
   var qty = parseInt((document.getElementById('bcAccionQty')||{}).value) || 0;
   var totalUSD = 0;
   var totalU = 0;
+  var yaPed=_bcYaPedidoPorProd();
   mo._matched.forEach(function(m){
-    totalU += qty;
-    totalUSD += qty * (m.item.precio_usd||0);
+    var p=_bcAccionPedir(m, qty, yaPed);   // 2026-12-23: la misma cuenta que se aplica (antes mostraba cantidad × todos)
+    totalU += p;
+    totalUSD += p * (m.item.precio_usd||0);
   });
   var el = document.getElementById('bcAccionTotalPreview');
   if(el){
@@ -6157,6 +6387,40 @@ function _bcAccionPreviewTotal(){
   }
 }
 
+// 2026-12-23: producto del catálogo de una línea del pedido, con la regla de la confirmación: lista propia por su producto,
+// después el macheo manual (con la clave del renglón) y por último el automático. null = nuevo o sin equiparar.
+function _bcProdDeLinea(k, it){
+  var pi=_bcProvItDe(k,it);
+  if(pi._propio && pi.producto_id) return _bcProdGet(pi.producto_id);
+  var key=_bcMK(pi)||bcNorm(it.nombre||'');
+  if(bcManualMatches[key]===-1) return null;
+  if(bcManualMatches[key]) return _bcProdGet(bcManualMatches[key]);
+  return bcFindInProds(pi);
+}
+// 2026-12-23: unidades de cada producto que ya están en los pedidos del borrador (cualquier proveedor), con la misma regla de
+// producto que la confirmación. Sirve para no pedir dos veces lo mismo a dos proveedores.
+function _bcYaPedidoPorProd(excluir){
+  var out={};
+  Object.keys(bcPedidos||{}).forEach(function(k){
+    var its=(bcPedidos[k]&&bcPedidos[k].items)||{};
+    Object.keys(its).forEach(function(key){
+      var it=its[key]; if(!it||!(it.qty>0)) return;
+      if(excluir && excluir.prov===k && excluir.key===key) return;
+      var m=_bcProdDeLinea(k,it);
+      if(m && m.id!=null) out[m.id]=(out[m.id]||0)+it.qty;
+    });
+  });
+  return out;
+}
+// cuánto pedir en una acción rápida: objetivo − (disponible + en viaje + lo que ya está pedido en OTRO renglón)
+// (stock_actual YA es lo disponible: antes se le restaba la reserva otra vez y se pedía de más)
+function _bcAccionPedir(m, qty, yaPed){
+  var mt=m.match||{};
+  var enEste=(bcPedidos[m.provKey]&&bcPedidos[m.provKey].items&&bcPedidos[m.provKey].items['l'+m.idx]&&bcPedidos[m.provKey].items['l'+m.idx].qty)||0;
+  var otros=Math.max(0, ((yaPed||{})[mt.id]||0)-enEste);
+  var dispFut=Math.max(0, mt.stock_actual||0)+(mt.en_viaje||0)+otros;
+  return Math.max(0, qty-dispFut);
+}
 // Aplica la acción rápida con la cantidad elegida
 function _bcAplicarAccionRapida(tipo){
   var mo = document.getElementById('moAccionRapida');
@@ -6167,10 +6431,9 @@ function _bcAplicarAccionRapida(tipo){
   // 🛠️ 2026-08 AUDITORÍA: la cantidad es un OBJETIVO — se descuenta lo que ya tenés
   // disponible + en viaje (antes pedía 6u de algo con 12 en viaje). Igual que Sugerir.
   var aplicados = 0, omitidos = 0;
+  var yaPed=_bcYaPedidoPorProd();
   mo._matched.forEach(function(m){
-    var mt = m.match||{};
-    var dispFut = Math.max(0,(mt.stock_actual||0)-(mt.reserva||0)) + (mt.en_viaje||0);
-    var pedir = Math.max(0, qty - dispFut);
+    var pedir = _bcAccionPedir(m, qty, yaPed);
     if(pedir < 1){ omitidos++; return; }
     if(!bcPedidos[m.provKey]) bcPedidos[m.provKey] = {items:{}};
     bcPedidos[m.provKey].items['l'+m.idx] = {
@@ -6312,7 +6575,7 @@ function _bcEjecutarBusqueda(){
       var m=bcFindInProds(r.item);
       if(_fBG){
         var g=m?_bcGenDeProd(m):'';
-        if(!g) g=_bcGenDeTexto(r.item.nombre_proveedor||'');
+        if(!g) g=_bcGenItem(r.item||{});
         if(g!==_fBG) return false;
       }
       if(_fBS){
@@ -6415,7 +6678,7 @@ function _bcEjecutarBusqueda(){
           html += '<div style="font-size:.6rem;color:var(--tx3)">↔ '+_genCatTag(match)+_esc(match.empresa||'')+' '+_esc(_prodMl(match))+'</div>';
         }
         html += '</td>';
-        html += '<td style="padding:.35rem .5rem;text-align:right;color:var(--acc);font-weight:700">u$d '+it.precio_usd.toFixed(2)+'</td>';
+        html += '<td style="padding:.35rem .5rem;text-align:right;color:var(--acc);font-weight:700">u$d '+(+it.precio_usd||0).toFixed(2)+'</td>';
         html += '<td style="padding:.35rem .5rem;text-align:center">';
         if(stkInfo !== null){
           var stkCol = stkInfo===0?'#ef4444':stkInfo<=3?'#fbbf24':'#22c55e';
@@ -6471,6 +6734,7 @@ window._bcFindCache = {};
 window._bcFindScoreCache = {};
 window._bcFindCacheReady = false;
 function _bcResetFindCache(){
+  window._bcDatosVer=(window._bcDatosVer||0)+1;
   window._bcFindCache = {};
   window._bcFindScoreCache = {};
   window._bcFindCacheReady = false;
@@ -6680,6 +6944,9 @@ function _bcClavesDe(item){
   // nombre cortado (catálogo PDF de STAR): la clave principal es el CÓDIGO, porque dos productos distintos
   // (50 ml / 100 ml) pueden compartir el mismo nombre cortado
   if(item._truncado && item.codigo && item.proveedor) add('cod#'+item.proveedor+'#'+item.codigo);
+  // 2026-12-23: con el género de la lista (MEGA lo trae aparte: "CLUB DE NUIT EDP 105ML" sale en la lista FEM y en la MASC),
+  // la equiparación nueva queda por nombre + género; las guardadas solo por nombre se siguen leyendo
+  var _g=_bcGenItem(item); if(_g) add(bcNorm(item.nombre_norm||item.nombre_proveedor||item.nombre||'')+' g'+_g);
   add(item.nombre_norm||item.nombre_proveedor||item.nombre||'');
   add(item.nombre_proveedor||'');
   var marca=String(item.marca||'').trim();
@@ -6711,7 +6978,7 @@ function bcFindInProds(item){
   var nombre=bcNorm(item.nombre_norm||item.nombre_proveedor||'');
   if(!nombre) return null;
   var _nomPlano=nombre, _ig=_bcGenItem(item);
-  if(_ig) nombre=nombre+'\u0001'+_ig;   // "X" FEM y "X" MASC no comparten el resultado guardado
+  nombre=_bcFindKey(item);   // "X" FEM y "X" MASC (y la marca aparte, y el código de los cortados) no comparten el resultado guardado
   // 0. Lista propia (nuestro catálogo): el ítem ES el producto, sin adivinar por nombre
   if(item._propio && item.producto_id){ var _pp=_bcProdGet(item.producto_id); if(_pp) return _pp; }
   // 0/1. Macheo manual (buscado por todas las variantes de clave — ver _bcClavesDe)
@@ -6754,6 +7021,8 @@ function bcFindInProds(item){
   }
   prods.forEach(function(p){
     var score = _bcMatchScore(provRaw, provMarca, p);
+    // 2026-12-23: concentración (EDT ≠ EDP ≠ Parfum), versión (Le Male ≠ Le Male Elixir), tamaño y género opuesto separan productos
+    if(score >= 0.9 && _bcChoca(provRaw, item, p, _bcCatInfo(p))) score=0;
     if(score >= 0.9){
       candidatos.push({prod:p, score:score, pn:''});
       if(score > bestScore) bestScore = score;
@@ -6779,8 +7048,9 @@ function bcFindInProds(item){
       if(_pMarcaN && _cMarcaN && _pMarcaN!==_cMarcaN && _pMarcaN.indexOf(_cMarcaN)<0 && _cMarcaN.indexOf(_pMarcaN)<0 && _bcMarcaConocida(provMarca)) return;
       var _catTxt=_ci.txt;
       var _s=bcSim(provRaw, _catTxt);
-      var _gr=_ig?_bcGenRank(_ig, _bcGenProdM(p)):0; if(_gr===2) _s-=0.08;   // 2026-12-22: el del género opuesto pierde puntos; a igual parecido gana el del mismo género
+      var _gr=_ig?_bcGenRank(_ig, _bcGenProdM(p)):0;
       if(_s<0.70) return;
+      if(_bcChoca(provRaw, item, p, _ci)) return;   // 2026-12-23: concentración / versión / tamaño (acá el catálogo no traía los ml) / género opuesto
       // 🐛 FIX 2026-09-15: palabra distintiva del catálogo que el proveedor no nombra (o al revés) → otro producto
       if(_bcMatchSospechoso(provRaw, p) || _bcMatchSospechoso(_catTxt, {empresa:'',nombre:provRaw})) return;
       var _d=Math.abs(bcWords(_catTxt).length-_pw.length);
