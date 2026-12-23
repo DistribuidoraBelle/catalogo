@@ -1949,15 +1949,16 @@ function checkDots(){
 // Muestra el dot de Avisos si hay avisos pendientes de productos que YA tienen stock (listos para notificar)
 function checkDotAvisos(){
   var d=document.getElementById("dotAvisos"); if(!d)return;
-  apiGet("avisos_stock","select=producto_id&avisado=eq.false&limit=5000").then(function(rows){
+  // 2026-12-23: se prende si hay WhatsApp para enviar (de mis clientes o de clientes sin vendedor) o avisos viejos con stock
+  var pWa=_awaPendientes().then(function(l){ return !!(l && l.length); }).catch(function(){ return false; });
+  var pSt=apiGet("avisos_stock","select=producto_id&avisado=eq.false&limit=5000").then(function(rows){
     rows=Array.isArray(rows)?rows:[];
     var ids={}; rows.forEach(function(r){ if(r.producto_id!=null)ids[r.producto_id]=1; });
     var arr=Object.keys(ids);
-    if(!arr.length){ d.classList.remove("show"); return; }
-    apiGet("productos","select=id,stock_actual&id=in.("+arr.join(",")+")&stock_actual=gt.0&limit=5000").then(function(ps){
-      d.classList.toggle("show", Array.isArray(ps)&&ps.length>0);
-    }).catch(function(){});
-  }).catch(function(){});
+    if(!arr.length) return false;
+    return apiGet("productos","select=id,stock_actual&id=in.("+arr.join(",")+")&stock_actual=gt.0&limit=5000").then(function(ps){ return Array.isArray(ps)&&ps.length>0; });
+  }).catch(function(){ return false; });
+  Promise.all([pWa,pSt]).then(function(r){ d.classList.toggle("show", !!(r[0]||r[1])); });
 }
 
 
@@ -1968,6 +1969,7 @@ var _avisosNotifMapV={};
 function loadAvisosStockV(){
   var cont=document.getElementById("avisosStockBodyV");
   if(!cont)return;
+  try{ _awaCargar(); }catch(e){ console.error('[avisos-wa]',e); }
   cont.innerHTML="<div class='loading'><div class='spin'></div>Cargando avisos...</div>";
   apiGet("avisos_stock","select=*&avisado=eq.false&order=created_at.asc&limit=5000").then(function(rows){
     rows=Array.isArray(rows)?rows:[];
@@ -2006,7 +2008,7 @@ function loadAvisosStockV(){
         "<div style='background:#e8f6ee;border:1px solid #bfe6cf;border-radius:9px;padding:.5rem .9rem'><b style='font-size:1.1rem;color:#2e9c63'>"+listos+"</b> <span style='font-size:.75rem;color:#3a7a55'>con stock (listos para avisar)</span></div>"+
       "</div>"+
       "<div style='font-size:.78rem;color:var(--tx3);margin-bottom:.8rem'>Cuando un producto vuelve a tener stock, eleg\u00ed c\u00f3mo avisar a cada persona: <b>App</b> (le llega la notificaci\u00f3n + push en el cat\u00e1logo), <b>WhatsApp</b> (te abre el chat con el mensaje listo) o <b>Ambos</b>. Tambi\u00e9n pod\u00e9s borrar avisos.</div>"+
-      "<div style='background:#eef6ff;border:1px solid #cfe2f5;border-radius:9px;padding:.55rem .8rem;font-size:.74rem;color:#3a5b78;margin-bottom:.85rem'>&#129302; <b>Autom\u00e1tico:</b> los clientes <b>con cuenta</b> ya reciben el aviso solos en la app apenas vuelve el stock. Ac\u00e1 te quedan sobre todo los que <b>no tienen cuenta</b>, para mandarles <b>WhatsApp</b> a mano.</div>";
+      "<div style='background:#eef6ff;border:1px solid #cfe2f5;border-radius:9px;padding:.55rem .8rem;font-size:.74rem;color:#3a5b78;margin-bottom:.85rem'>&#129302; <b>Autom\u00e1tico:</b> apenas vuelve el stock, los clientes <b>con cuenta</b> reciben el aviso solos en la app y el WhatsApp te queda arriba, en <b>\ud83d\udcf2 WhatsApp para enviar</b>. Esta lista es de lo que <b>todav\u00eda no lleg\u00f3</b>.</div>";
       html+=arr.map(function(g){
         var stock=g.stock;
         var totalReq=g.personas.reduce(function(s,pe){return s+(pe.cantidad>0?pe.cantidad:1);},0);
@@ -2076,6 +2078,89 @@ function loadAvisosStockV(){
 }
 var _avisosNotifMapV={}, _avGruposMapV={};
 var _AV_ORIGENV='vendedor';
+
+// ══ 📲 WHATSAPP PARA ENVIAR (2026-12-23, pedido de Ger) ══
+// Cuando entra un producto que un cliente pidió con "Avisame", la base le deja el aviso en su cuenta y marca el WhatsApp como
+// pendiente (avisos_stock.wa_estado = 'pendiente') para el vendedor del cliente (o para todos si el cliente no tiene vendedor).
+// El vendedor lo manda A MANO desde acá: se le abre el chat con el mensaje listo y queda 'enviado' (o 'omitido' si no lo manda).
+var _awaMap={};
+function _awaE(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function _awaNum(raw){ var n=String(raw||'').replace(/\D/g,''); if(!n) return ''; if(n.indexOf('54')!==0) n='549'+n.replace(/^0/,''); else if(n.indexOf('549')!==0 && n.length===12) n='549'+n.slice(2); return n; }
+// Los pendientes que le tocan a este vendedor, con cliente y producto (null si no se pudo leer)
+function _awaPendientes(){
+  return apiGet("avisos_stock","select=id,producto_id,producto_nombre,whatsapp,cliente_id,cantidad,avisado_at&wa_estado=eq.pendiente&order=avisado_at.desc&limit=500").then(function(rows){
+    if(!Array.isArray(rows)) return null;
+    if(!rows.length) return [];
+    var cids={}, pids={};
+    rows.forEach(function(r){ if(r.cliente_id!=null) cids[r.cliente_id]=1; if(r.producto_id!=null) pids[r.producto_id]=1; });
+    var ck=Object.keys(cids), pk=Object.keys(pids);
+    return Promise.all([
+      ck.length?apiGet("clientes","select=id,nombre,apellido,vendedor_asignado_id&id=in.("+ck.join(",")+")&limit=1000"):Promise.resolve([]),
+      pk.length?apiGet("productos","select=id,nombre,stock_actual,imagen_url,ml&id=in.("+pk.join(",")+")&limit=1000"):Promise.resolve([])
+    ]).then(function(rr){
+      if(!Array.isArray(rr[0])||!Array.isArray(rr[1])) return null;
+      var cli={}, pr={}; rr[0].forEach(function(c){ cli[c.id]=c; }); rr[1].forEach(function(p){ pr[p.id]=p; });
+      return rows.map(function(r){ var c=r.cliente_id!=null?cli[r.cliente_id]:null; return {a:r, c:c||null, p:pr[r.producto_id]||null}; })
+        .filter(function(x){ var v=x.c?x.c.vendedor_asignado_id:null; return v==null || String(v)===String(VENDEDOR_ID); });
+    });
+  });
+}
+function _awaMensaje(x){
+  var nom=x.c?String(x.c.nombre||'').trim().split(/\s+/)[0]:'';
+  var prodN=_prodMl((x.p&&x.p.nombre)||x.a.producto_nombre||'el perfume', (x.p&&x.p.ml)||_mlDe(x.a.producto_id));
+  var cant=x.a.cantidad>0?x.a.cantidad:1, st=x.p?(parseInt(x.p.stock_actual)||0):0;
+  var parte=(st>0&&st<cant)?(" Entraron "+st+" unidad"+(st===1?'':'es')+"."):"";
+  return (nom?("\u00a1Hola "+nom+"! "):"\u00a1Hola! ")+"\ud83d\udc4b Te escribo de Belle: ya lleg\u00f3 "+prodN+", que me hab\u00edas pedido que te avisara."+parte+
+    " \u00bfQuer\u00e9s que te lo reserve? \ud83c\udf38"+(x.a.producto_id?("\n\nLo pod\u00e9s ver ac\u00e1: https://distribuidorabelle.com/?producto="+x.a.producto_id):"");
+}
+function _awaCargar(){
+  var box=document.getElementById('avisosWaV'); if(!box) return;
+  box.innerHTML="<div style='font-size:.75rem;color:var(--tx3);margin-bottom:.6rem'>Buscando WhatsApp para enviar…</div>";
+  _awaPendientes().then(function(l){
+    if(l===null){ box.innerHTML="<div style='background:var(--sur2);border:1px solid var(--bd);border-radius:10px;padding:.6rem .8rem;margin-bottom:.9rem;font-size:.78rem;color:#e2574e'>No se pudieron cargar los WhatsApp para enviar (conexión). <button class='btn btn-g' style='font-size:.7rem;padding:.2rem .55rem;margin-left:.4rem' onclick='_awaCargar()'>Reintentar</button></div>"; return; }
+    _awaMap={};
+    if(!l.length){ box.innerHTML=""; return; }
+    var filas=l.map(function(x){
+      _awaMap[x.a.id]=x;
+      var num=_awaNum(x.a.whatsapp), st=x.p?(parseInt(x.p.stock_actual)||0):0;
+      var nomCli=x.c?((x.c.nombre||'')+(x.c.apellido?' '+x.c.apellido:'')).trim():'';
+      var cuando=x.a.avisado_at?new Date(x.a.avisado_at).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'}):'';
+      var img=x.p&&x.p.imagen_url?"<img src='"+_awaE(x.p.imagen_url)+"' style='width:42px;height:42px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--bd);flex-shrink:0' onerror=\"this.style.display='none'\">":"";
+      return "<div style='display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;padding:.55rem 0;border-top:1px dashed var(--bd)'>"+img+
+        "<div style='flex:1;min-width:150px'><b style='font-size:.84rem'>"+_awaE(nomCli||x.a.whatsapp||'Cliente')+"</b>"+
+          (x.c?"":" <span style='background:#f3efe7;color:#9a8a6a;border-radius:9px;padding:.03rem .4rem;font-size:.6rem;font-weight:700'>sin cuenta</span>")+
+          "<div style='font-size:.74rem;color:var(--tx2)'>"+_awaE(_nomMl((x.p&&x.p.nombre)||x.a.producto_nombre||'', x.a.producto_id))+"</div>"+
+          "<div style='font-size:.66rem;color:var(--tx3)'>"+(cuando?"llegó el "+cuando+" · ":"")+(x.a.whatsapp?_awaE(x.a.whatsapp):'')+
+            (st<=0?" · <span style='color:#e2574e;font-weight:700'>ahora sin stock</span>":"")+"</div></div>"+
+        "<div style='display:flex;gap:.3rem;flex-shrink:0'>"+
+          (num?"<button onclick='_awaEnviar("+x.a.id+")' style='background:#25D366;color:#fff;border:none;border-radius:9px;padding:.45rem .8rem;font-size:.76rem;font-weight:800;cursor:pointer;font-family:inherit'>💬 Enviar WhatsApp</button>":"<span style='font-size:.7rem;color:#e2574e'>sin número</span>")+
+          "<button onclick='_awaOmitir("+x.a.id+")' title='No mandar este WhatsApp' style='background:var(--sur2);color:var(--tx3);border:1px solid var(--bd);border-radius:9px;padding:.45rem .6rem;font-size:.72rem;cursor:pointer;font-family:inherit'>No enviar</button>"+
+        "</div></div>";
+    }).join("");
+    box.innerHTML="<div style='background:linear-gradient(180deg,rgba(37,211,102,.10),rgba(37,211,102,.03));border:1px solid rgba(37,211,102,.45);border-radius:12px;padding:.8rem 1rem;margin-bottom:1rem'>"+
+      "<div style='display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.2rem'>"+
+        "<b style='font-size:.95rem;color:#1f9d55'>📲 WhatsApp para enviar · "+l.length+"</b>"+
+        "<span style='font-size:.7rem;color:var(--tx3)'>Llegó lo que estos clientes esperaban. Ya tienen el aviso en su cuenta: mandales el WhatsApp.</span></div>"+
+      filas+"</div>";
+  }).catch(function(e){ console.error('[avisos-wa]',e); box.innerHTML=""; });
+}
+function _awaMarcar(id, estado){
+  return apiPatch("avisos_stock",{wa_estado:estado, wa_at:new Date().toISOString(), wa_por:(typeof VENDEDOR_NOMBRE!=='undefined'&&VENDEDOR_NOMBRE)||'vendedor'},"id=eq."+id+"&wa_estado=eq.pendiente");
+}
+function _awaEnviar(id){
+  var x=_awaMap[id]; if(!x) return;
+  var num=_awaNum(x.a.whatsapp); if(!num){ toast('Ese cliente no tiene un número válido','twarn'); return; }
+  try{ window.open("https://wa.me/"+num+"?text="+encodeURIComponent(_awaMensaje(x)),'_blank','noopener'); }catch(e){}
+  _awaMarcar(id,'enviado').then(function(){ toast('WhatsApp abierto · quedó como enviado ✓','tok'); setTimeout(function(){ _awaCargar(); try{ checkDotAvisos(); }catch(e){} },600); })
+    .catch(function(){ toast('Se abrió el WhatsApp pero no se pudo marcar como enviado','twarn'); });
+}
+function _awaOmitir(id){
+  var x=_awaMap[id]; if(!x) return;
+  bellConfirm("¿No mandarle el WhatsApp? (el aviso en su cuenta ya le llegó)",function(){
+    _awaMarcar(id,'omitido').then(function(){ toast('Listo, no se manda','ok'); _awaCargar(); try{ checkDotAvisos(); }catch(e){} })
+      .catch(function(){ toast('No se pudo guardar','terr'); });
+  });
+}
 function _avNotifInAppV(d){
   if(d.cliente_id==null) return Promise.resolve(null);
   var titulo="\ud83c\udf38 \u00a1Volvi\u00f3 lo que esperabas!";
@@ -14417,11 +14502,12 @@ function _appNotisBadge(){
     if(b){ b.textContent=n>9?'9+':String(n); b.style.display=n>0?'flex':'none'; }
   }).catch(function(){});
 }
-function _appNotisIcono(t){ return t==='pedido'?'🛒':t==='cobro'?'💵':t==='rendicion'?'💰':t==='gasto'?'🧾':t==='devolucion'?'↩️':t==='reclamo'?'📣':t==='vencimiento'||t==='vencimiento_pedido'?'⏰':t==='saldo_favor'?'💳':t==='financiacion'?'💳':t==='cc_cuota'?'🏦':t==='agenda'?'🗓':'🔔'; }
+function _appNotisIcono(t){ return t==='pedido'?'🛒':t==='cobro'?'💵':t==='rendicion'?'💰':t==='gasto'?'🧾':t==='devolucion'?'↩️':t==='reclamo'?'📣':t==='vencimiento'||t==='vencimiento_pedido'?'⏰':t==='saldo_favor'?'💳':t==='financiacion'?'💳':t==='cc_cuota'?'🏦':t==='agenda'?'🗓':t==='aviso_wa'?'📲':'🔔'; }
 function _appNotisIr(link){
   if(link==='pedidos-web'){ _appVerPedidos(); return; }
   if(link==='dinero'){ _appVerDinero(); return; }
   if(link==='caja' && typeof _appVerCaja==='function'){ _appVerCaja(); return; }
+  if(link==='avisos'){ _appTool('avisos','🔔 Avisos'); return; }
   _appRenderHome();
 }
 function _appAbrirNotis(){
@@ -24104,7 +24190,8 @@ setTimeout(function(){
       </div>
       <div id="avSubV-stock">
         <h2 style="font-family:'Playfair Display',serif;color:var(--acc);font-size:1.2rem;margin-bottom:.25rem">Avisos de stock</h2>
-        <p style="color:var(--tx3);font-size:.78rem;margin-bottom:.9rem">Clientes que pidieron "Avisame cuando vuelva". Cuando el producto vuelve a entrar, notificalos con un toque.</p>
+        <p style="color:var(--tx3);font-size:.78rem;margin-bottom:.9rem">Clientes que pidieron "Avisame cuando vuelva". Cuando el producto vuelve a entrar, al cliente le llega solo el aviso en su cuenta y acá te queda el WhatsApp para mandarle.</p>
+        <div id="avisosWaV"></div>
         <div id="avisosStockBodyV"></div>
       </div>
       <div id="avSubV-notif" style="display:none">

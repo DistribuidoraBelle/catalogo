@@ -1420,8 +1420,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   probó copiar márgenes de parecidos el 23/12 y Ger lo rechazó: se revirtió.) (2) **Los «avisame cuando ingrese» no mandan WhatsApp desde agosto:** el
   disparador `fn_aviso_reingreso_stock` deja la noti en la campanita y marca `avisos_stock.avisado = true` en el acto, y el barrido de
   WhatsApp (`belle-whatsapp/avisar-stock`, cada 10 min) solo mira `avisado = false` → nunca le queda nada (~160 avisos solo por campanita).
-  Arreglo propuesto, sin aplicar: columna aparte para la campanita y que `avisado` lo marque solo el WhatsApp (decide Ger: las plantillas
-  cuestan). (3) Borradores con renglones YA pedidos (quedaron del guardado viejo que pisaba borradores): «Borrador 2» con los 24 de
+  **ARREGLADO como lo pidió Ger (aplicado el 2026-12-23, `docs/sql/2026-12-23-avisos-stock-whatsapp-vendedor.sql`): el WhatsApp lo manda
+  el VENDEDOR A MANO, no el bot.** Cuando el producto vuelve a tener stock, `fn_aviso_reingreso_stock`: campanita al cliente con cuenta
+  (UNA por persona y producto aunque lo haya pedido varias veces), `avisado = true` (también los del bot sin cuenta → el bot ya no manda
+  nada solo) y `avisos_stock.wa_estado = 'pendiente'` si tiene número; al vendedor asignado del cliente (o a los de `caja_vendedores` si no
+  tiene) le llega `notificaciones_staff` tipo `aviso_wa` (link `avisos`) + push. En `ventas.html › Avisos` arriba va **"📲 WhatsApp para
+  enviar"** (`_awaPendientes` / `_awaCargar` / `_awaEnviar` / `_awaOmitir`): abre `wa.me` con el mensaje armado (nombre, producto, link
+  `?producto=<id>`) y marca `wa_estado = 'enviado'` / `'omitido'` + `wa_at` / `wa_por` (con filtro `wa_estado=eq.pendiente`: no se
+  marca dos veces). El punto del menú Avisos y la campanita de la app llevan ahí. Banco: `docs/herramientas/panel-pruebas/avisos-wa.js`. (3) Borradores con renglones YA pedidos (quedaron del guardado viejo que pisaba borradores): «Borrador 2» con los 24 de
   PED-501434 y «Borrador 4» con 3 de PED-839990.
 - **Ayudante de compras · ordenar la lista de un proveedor (2026-12-21, pedido de Ger** al sumar las 3 listas de MEGAELECTRONICOS
   —masc, fem y uni— que salían una detrás de la otra). Selector "Orden" de `bcRenderListaCompleta`: como vino la lista · **Relevancia**
