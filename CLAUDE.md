@@ -1412,6 +1412,17 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
     pedido** (`_bcOptimizarCalc` / `bcOptimizarAbrir` / `bcOptimizarAplicar`: mismo producto ≥3 % más barato en otra lista cargada; mueve
     la cantidad y la saca del caro) · aviso rojo en la Lista si el producto equiparado no es el mismo frasco (`_bcChocaTag`) · el
     WhatsApp del pedido lleva el código · `bcToggleLista` guarda siempre el nombre del renglón de la lista. Banco: `caso2.js`.
+- **Auditoría del día 2026-12-23 (pedido STAR + ingreso parcial + avisos), lo que salió:** todo cuadra (PED-839990 entró por el
+  camino viejo porque la función se instaló 16 min después; "en viaje" = pedidos en los 106 productos; el ingreso parcial general sumó
+  102 u y bajó 102 de viaje; aviso «Llegó mercadería» a los 551 con cuenta sin repetir lo de las 48 hs; chequeo diario limpio).
+  Encontrado: (1) **el producto oculto que crea el Ayudante arrancaba con logística y ganancias en 0 (= precio de COSTO) y siempre en
+  Árabes** → ahora `_bcPresetParecidos(marca, costo)` copia la mediana de productos parecidos y la sección de la marca; el Invictus
+  Elixir (2768) quedó así, oculto, para que Ger lo corrija. (2) **Los «avisame cuando ingrese» no mandan WhatsApp desde agosto:** el
+  disparador `fn_aviso_reingreso_stock` deja la noti en la campanita y marca `avisos_stock.avisado = true` en el acto, y el barrido de
+  WhatsApp (`belle-whatsapp/avisar-stock`, cada 10 min) solo mira `avisado = false` → nunca le queda nada (~160 avisos solo por campanita).
+  Arreglo propuesto, sin aplicar: columna aparte para la campanita y que `avisado` lo marque solo el WhatsApp (decide Ger: las plantillas
+  cuestan). (3) Borradores con renglones YA pedidos (quedaron del guardado viejo que pisaba borradores): «Borrador 2» con los 24 de
+  PED-501434 y «Borrador 4» con 3 de PED-839990.
 - **Ayudante de compras · ordenar la lista de un proveedor (2026-12-21, pedido de Ger** al sumar las 3 listas de MEGAELECTRONICOS
   —masc, fem y uni— que salían una detrás de la otra). Selector "Orden" de `bcRenderListaCompleta`: como vino la lista · **Relevancia**
   (primero lo equiparado que se vende, de categoría alta y con poco stock; después marcas que trabajamos; al final lo desconocido) ·
