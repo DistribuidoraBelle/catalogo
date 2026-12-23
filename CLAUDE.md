@@ -708,6 +708,13 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   En el macheo aproximado el del género opuesto pierde 0,08 y a igual parecido gana el del mismo género. Si en el catálogo SOLO está el
   del otro género, igual machea (se ve con el emoji). La caché del resultado lleva el género en la clave (`_bcFindKey`): "X" FEM y
   "X" MASC no comparten resultado. Verificado: con la base de prueba de siempre (`bceq.js`) ningún renglón cambió de producto.
+  **"Cargar precios propios" ya no borra la lista ni el pedido (2026-12-23, le pasó a Ger con STAR):** `bcPropioCargar` con "Sumar"
+  destildado REEMPLAZABA la lista entera del proveedor por los productos propios y `bcGuardarProveedor` tiraba los renglones del pedido
+  que no estaban en la lista nueva (solo un aviso abajo). Ahora: si el proveedor ya tiene una lista de verdad, los propios se SUMAN
+  (los que ya estaban como propios solo cambian de precio) y la lista y el pedido quedan como estaban; y todo reemplazo que vaya a sacar
+  renglones del pedido pregunta antes (lista hasta 6 y sugiere tildar «Sumar»). `draftLoad` completa el `nombre_norm` que falte.
+  Para rearmar un pedido perdido se crea un borrador NUEVO en `bellcito_drafts` y se lo deja activo (`__active__.extra`): un borrador
+  nuevo evita que la copia vieja del aparato lo pise (`draftInit` = gana el más nuevo).
   **Las dos ventanas de ingreso parcial NO se cierran con un clic afuera** (Ger: "toqué afuera y se me borró todo"); solo con la × o
   Cancelar, y si hay cantidades cargadas preguntan antes. La general además guarda lo cargado en el aparato (`localStorage
   belle_ing_general_borrador`, 7 días): al abrir de nuevo lo recupera y lo avisa; se borra al ingresar o con "Poner todo en 0".

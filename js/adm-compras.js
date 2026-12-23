@@ -525,6 +525,28 @@ function bcPropioCargar(){
   var items=[];
   _bcPropioProds().forEach(function(p){ var r=_bcPropio.precios[p.id]; if(r&&r.precio_usd>0) items.push(_bcPropioItem(p,r)); });
   if(!items.length){ toast('Todavía no hay productos con precio para '+prov,'twarn'); return; }
+  // 2026-12-23 (Ger: "puse cargar algunos precios con productos del sistema y se borró toda la lista de compras"):
+  // si el proveedor YA tiene su lista cargada (la de STAR, por ejemplo), los precios propios se SUMAN a esa lista:
+  // nunca la reemplazan. Antes, sin "Sumar" tildado, la lista entera pasaba a ser solo los productos con precio propio
+  // y del pedido se caían todas las líneas que no estaban ahí.
+  var _exist=bcProveedores[prov]||[];
+  var _hayReal=_exist.some(function(it){ return it && !it._propio && !it._manual; });
+  if(_hayReal){
+    var _yaProp={};
+    _exist.forEach(function(it,i){ if(it && it._propio) _yaProp[it.producto_id]=i; });
+    var add=0, upd=0;
+    items.forEach(function(it){
+      var pid=it.producto_id;
+      if(_yaProp.hasOwnProperty(pid)){ var ex=_exist[_yaProp[pid]]; if(Math.abs((ex.precio_usd||0)-(it.precio_usd||0))>=0.005){ ex.precio_usd=it.precio_usd; _bcMatchSetPrecio(prov, _yaProp[pid], it.precio_usd); upd++; } return; }
+      _exist.push(it); add++;
+    });
+    bcProveedores[prov]=_exist; bcMatchCache=null; _bcResetFindCache();
+    if(typeof draftSave==='function') draftSave();
+    bcRenderProvsList(); try{ bcRenderMain(); }catch(e){}
+    if(typeof bcWarmMatchCache==='function') bcWarmMatchCache();
+    toast('📘 '+prov+': '+add+' sumado'+(add===1?'':'s')+(upd?' · '+upd+' precio'+(upd===1?'':'s')+' actualizado'+(upd===1?'':'s'):'')+'. La lista de '+prov+' y el pedido quedaron como estaban.','tok',6000);
+    return;
+  }
   var _modo=((document.getElementById('bcSumarCheck')||{}).checked)?'sumar':'reemplazar';
   // al reemplazar, conservar lo que se haya agregado a mano para este proveedor
   if(_modo==='reemplazar'){ (bcProveedores[prov]||[]).forEach(function(it){ if(it&&it._manual&&!it._propio) items.push(it); }); }
@@ -953,7 +975,7 @@ function _bcLimpiarLoading(nombre){
 // Clave de código normalizada (para asociar entre listas: "132827-1 " -> "132827-1")
 function _bcCodKey(c){ return String(c==null?'':c).trim().toUpperCase().replace(/\s+/g,''); }
 // modo: 'reemplazar' (default) | 'sumar' (varias listas -> une+actualiza) | 'precios' (solo pisa precios por código, NO agrega nuevos)
-function bcGuardarProveedor(nombre, items, modo){
+function bcGuardarProveedor(nombre, items, modo, _forzado){
   var loadEl=document.getElementById('bcload-'+nombre);
   if(loadEl) loadEl.parentNode.removeChild(loadEl);
   modo = modo || 'reemplazar';
@@ -1022,7 +1044,7 @@ function bcGuardarProveedor(nombre, items, modo){
       var kk=_bcCodKey(it.codigo)||''; if(kk && !(kk in _idxNueva)) _idxNueva[kk]=i;
       var kn='n:'+bcNorm(it.nombre_proveedor||it.nombre_norm||''); if(kn!=='n:' && !(kn in _idxNueva)) _idxNueva[kn]=i;
     });
-    var _nuevoItems={}, _perdidos=0;
+    var _nuevoItems={}, _perdidos=0, _perdNom=[];
     Object.keys(_pedidoViejo).forEach(function(kk){
       var ln=_pedidoViejo[kk]; if(!ln || !ln.qty) return;
       var provItViejo=null;
@@ -1034,10 +1056,18 @@ function bcGuardarProveedor(nombre, items, modo){
         if(ni===undefined){ var kn1='n:'+bcNorm(provItViejo.nombre_proveedor||provItViejo.nombre_norm||''); if(_idxNueva.hasOwnProperty(kn1)) ni=_idxNueva[kn1]; }
       }
       if(ni===undefined && ln.nombre){ var kn2='n:'+bcNorm(ln.nombre); if(_idxNueva.hasOwnProperty(kn2)) ni=_idxNueva[kn2]; }
-      if(ni===undefined){ _perdidos++; return; }
+      if(ni===undefined){ _perdidos++; _perdNom.push((ln.nombre||'?')+' ×'+ln.qty); return; }
       var nit=items[ni];
       _nuevoItems['l'+ni]={nombre:ln.nombre, precio:(nit.precio_usd!=null?nit.precio_usd:ln.precio), qty:ln.qty, key:'l'+ni, codigo:nit.codigo||ln.codigo||''};
     });
+    // 2026-12-23: si al reemplazar la lista se caen líneas del pedido, se pregunta ANTES (antes se perdían con un aviso al pie)
+    if(_perdidos && !_forzado && typeof bellConfirm==='function'){
+      var _ej=_perdNom.slice(0,6).map(function(s){ return '• '+String(s).replace(/[<>&]/g,''); }).join('\n')+(_perdNom.length>6?'\n… y '+(_perdNom.length-6)+' más':'');
+      bellConfirm('⚠️ La lista nueva de '+nombre+' REEMPLAZA a la que estaba, y '+_perdidos+' producto'+(_perdidos===1?'':'s')+' del pedido no '+(_perdidos===1?'está':'están')+' en ella: se '+(_perdidos===1?'quitaría':'quitarían')+' del pedido.\n\n'+_ej+'\n\nSi solo querés agregar o actualizar precios, cancelá y tildá «Sumar» antes de cargar.\n\n¿Reemplazar igual?',
+        function(){ bcGuardarProveedor(nombre, items, modo, true); },
+        function(){ toast('No se cambió nada: la lista y el pedido de '+nombre+' quedaron como estaban','tok',4000); });
+      return;
+    }
     bcProveedores[nombre]=items;
     if(bcPedidos[nombre]) bcPedidos[nombre].items=_nuevoItems;
     else if(Object.keys(_nuevoItems).length) bcPedidos[nombre]={items:_nuevoItems};
