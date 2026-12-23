@@ -1996,7 +1996,7 @@ html[data-theme="light"] #hdVentasContainer>div{background:linear-gradient(180de
 <script src="js/adm-rotacion.js?v=26121203" defer></script>
 <script src="js/adm-precios.js?v=26122101" defer></script>
 <script src="js/adm-ingreso-parcial.js?v=26122204" defer></script>
-<script src="js/adm-compras.js?v=26122302" defer onerror="(function(t){ if(window._admComprasReintento) return; window._admComprasReintento=1; var s=document.createElement('script'); s.src=t.src+'&r=1'; document.head.appendChild(s); })(this)"></script>
+<script src="js/adm-compras.js?v=26122303" defer onerror="(function(t){ if(window._admComprasReintento) return; window._admComprasReintento=1; var s=document.createElement('script'); s.src=t.src+'&r=1'; document.head.appendChild(s); })(this)"></script>
 <script src="js/reportes-pro.js?v=26121201" defer></script>
 </head>
 <body data-v="1775272576">
@@ -5246,12 +5246,12 @@ function comprasParseAnyText(text, provNombre){
     }
     return null;
   }
-  var _seenIdx={}, _enOferta=false;
+  var _seenIdx={}, _enOferta=false, _huboUpd=false, _noLeidos=[];
   var _NO_MARCA=/^(OFERTAS?|NOVEDADES?|PROMOS?|PROMOCION(ES)?|LLEGARON|NUEVOS?( INGRESOS)?|INGRESOS?|LIQUIDACION|SALE|DESCUENTOS?|ULTIMOS?|DISPONIBLES?|STOCK)\b/;
   lines.forEach(function(lineOrig){
     var _of=_bcOfertaDeLinea(lineOrig);
     var _nAntes=items.length;
-    _enOferta=!!_of;
+    _enOferta=!!_of; _huboUpd=false;
     (function(line){
     line=line.trim();
     if(!line||line.length<5) return;
@@ -5286,7 +5286,8 @@ function comprasParseAnyText(text, provNombre){
       var _sk=nom+'|'+(opts.codigo||'');
       if(seen[_sk]){
         var _ex=items[_seenIdx[_sk]];
-        if(_enOferta && _ex && pr>0 && pr<_ex.precio_usd){ _ex.precio_lista=_ex.precio_usd; _ex.precio_usd=pr; _ex.oferta=true; if(opts.stock!=null) _ex.stock_prov=opts.stock; return 'upd'; }
+        if(_enOferta && _ex && pr>0 && pr<_ex.precio_usd){ _ex.precio_lista=_ex.precio_usd; _ex.precio_usd=pr; _ex.oferta=true; if(opts.stock!=null) _ex.stock_prov=opts.stock; _huboUpd=true; return 'upd'; }
+        _huboUpd=true;   // repetido: no es un renglón "no leído"
         return false;
       }
       seen[_sk]=1; _seenIdx[_sk]=items.length;
@@ -5377,7 +5378,13 @@ function comprasParseAnyText(text, provNombre){
     }
     })(_of?_of.linea:lineOrig);
     if(_of&&items.length>_nAntes){ var _itOf=items[items.length-1]; _itOf.oferta=true; if(_of.lista&&_of.lista>_itOf.precio_usd) _itOf.precio_lista=_of.lista; }
+    // 2026-12-23 (mejora): renglones que tienen un precio pero no se entendieron → se cuentan para avisarlo
+    if(items.length===_nAntes && !_huboUpd){
+      var _lt=String(lineOrig||'').trim();
+      if(_lt.length>=5 && /(\$|U\$S|USD)\s*\d|\d+[.,]\d{2}\b/i.test(_lt) && !/lista de pre|emiss|grupo:|loja:|pag:|hora:|whatsapp|telegram|^total[\s:]|^subtotal|p.gina:|^nivel:|^usuario:/i.test(_lt)) _noLeidos.push(_lt.slice(0,160));
+    }
   });
+  window._bcUltNoLeidos=_noLeidos;
   return items;
 }
 
@@ -28828,6 +28835,18 @@ function _bcBorrarDraftEnBase(id, intento){
   });
 }
 
+// 2026-12-23 (mejora): duplicar un borrador para probar otra versión del pedido sin tocar el original
+function draftDuplicar(id){
+  try{ clearTimeout(_draftSnapTimer); _draftSnapshotNow(); }catch(e){}
+  var d=drafts.find(function(x){ return x.id===id; }); if(!d) return;
+  var nid='draft-'+Date.now();
+  var copia={id:nid, label:(d.label||'Borrador')+' (copia)', items:JSON.parse(JSON.stringify(d.items||[])), proveedores:JSON.parse(JSON.stringify(d.proveedores||{})), pedidos:JSON.parse(JSON.stringify(d.pedidos||{})), _sucio:true, _baseTs:0, _ts:Date.now()};
+  copia.nombre=copia.label;
+  drafts.push(copia);
+  draftLoad(nid);
+  try{ clearTimeout(_draftTimer); _draftTimer=setTimeout(draftPersist,800); }catch(e){}
+  toast('⧉ Borrador duplicado: «'+copia.label+'». El original quedó igual.','tok',4500);
+}
 function draftRenderTabs(){
   var container=document.getElementById("draftTabsContainer");
   if(!container) return;
@@ -28840,10 +28859,16 @@ function draftRenderTabs(){
       });
     }
     var label=d.label||d.nombre||'Borrador';
+    if(typeof _admEsc==='function') label=_admEsc(label);
+    // 2026-12-23 (mejora): estado del guardado — punto amarillo = cambios sin subir todavía; verde = guardado en la nube (con la hora)
+    var _hora=d._baseTs?new Date(d._baseTs).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}):'';
+    var _est=d._sucio?"<span title='Cambios sin subir todavía a la nube (se guardan solos en unos segundos)' style='color:var(--yel);font-size:.6rem;margin-left:.3rem'>●</span>"
+                     :(_hora?"<span title='Guardado en la nube a las "+_hora+"' style='color:var(--green);font-size:.6rem;margin-left:.3rem'>☁ "+(isActive?_hora:'')+"</span>":"");
     return "<div style='display:flex;align-items:center;gap:0;background:"+(isActive?"var(--sur2)":"var(--sur)")+";border:1px solid "+(isActive?"var(--acc)":"var(--bd)")+";border-radius:6px;overflow:hidden'>"+
       "<div data-draft-id='"+d.id+"' onclick='draftLoad(this.dataset.draftId)' style='padding:.25rem .6rem;cursor:pointer;font-size:.72rem;color:"+(isActive?"var(--acc)":"var(--tx2)")+";font-weight:"+(isActive?"600":"400")+";white-space:nowrap'>"+
-        label+(itemCount>0?" <span style='background:var(--adim);color:var(--acc);border-radius:10px;padding:0 .3rem;font-size:.6rem'>"+itemCount+"</span>":"")+
+        label+(itemCount>0?" <span style='background:var(--adim);color:var(--acc);border-radius:10px;padding:0 .3rem;font-size:.6rem'>"+itemCount+"</span>":"")+_est+
       "</div>"+
+      "<button data-draft-id='"+d.id+"' onclick='draftDuplicar(this.dataset.draftId)' style='padding:.25rem .35rem;background:transparent;border:none;border-left:1px solid var(--bd);color:var(--tx3);cursor:pointer;font-size:.65rem' title='Duplicar (para probar otra versión del pedido sin tocar esta)'>⧉</button>"+
       "<button data-draft-id='"+d.id+"' onclick='draftRename(this.dataset.draftId)' style='padding:.25rem .35rem;background:transparent;border:none;border-left:1px solid var(--bd);color:var(--tx3);cursor:pointer;font-size:.65rem' title='Renombrar'>&#9998;</button>"+
       (drafts.length>1?"<button data-draft-id='"+d.id+"' onclick='draftDelete(this.dataset.draftId)' style='padding:.25rem .35rem;background:transparent;border:none;border-left:1px solid var(--bd);color:var(--red);cursor:pointer;font-size:.65rem' title='Eliminar'>&#x2715;</button>":"")+
     "</div>";

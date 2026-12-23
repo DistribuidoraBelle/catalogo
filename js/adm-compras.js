@@ -359,7 +359,23 @@ function _bcItemsDeTexto(text, nombre){
   // 2026-12-23: se prueban los dos lectores y gana el que lea más renglones (antes, si el primero leía 1 o 2 por casualidad,
   // la lista entera quedaba reemplazada por esos pocos)
   var otros=(comprasParseAnyText(text,nombre)||[]).map(function(p){ p.nombre_norm=p.nombre_norm||bcNormalizarNombre(p.nombre_proveedor); return p; });
-  return otros.length>items.length*1.2 ? otros : (items.length?items:otros);
+  var usaOtros = otros.length>items.length*1.2 || !items.length;
+  // 2026-12-23 (mejora): renglones con precio que el lector no entendió → aviso con la lista para revisarlos
+  var nl=usaOtros?(window._bcUltNoLeidos||[]):[];
+  window._bcNoLeidosInfo = nl.length ? {prov:nombre, lineas:nl.slice(), leidos:(usaOtros?otros:items).length, ts:Date.now()} : null;
+  if(nl.length) setTimeout(function(){ toast('⚠️ '+nombre+': '+nl.length+' renglón'+(nl.length===1?'':'es')+' con precio no se '+(nl.length===1?'entendió':'entendieron')+'. Tocá «Ver no leídos» arriba, en la fila de proveedores.','twarn',8000); try{ bcRenderProvsList(); }catch(e){} }, 400);
+  return usaOtros ? otros : items;
+}
+function bcVerNoLeidos(){
+  var x=window._bcNoLeidosInfo; if(!x) return;
+  var ex=document.getElementById('_moBcNoLeidos'); if(ex) ex.remove();
+  var mo=document.createElement('div'); mo.id='_moBcNoLeidos'; mo.className='mo open'; mo.style.zIndex='10001';
+  mo.innerHTML="<div class='md' style='max-width:640px;width:96%'><div class='mh'><div class='mtt'>⚠️ "+_admEsc(x.prov)+": "+x.lineas.length+" renglones sin leer</div>"+
+    "<button class='btn btn-g' onclick=\"var _m=document.getElementById('_moBcNoLeidos');if(_m)_m.remove()\">✕</button></div><div class='mb'>"+
+    "<div style='font-size:.72rem;color:var(--tx3);margin-bottom:.5rem'>Se leyeron "+x.leidos+" productos. Estos renglones tienen un precio pero no se entendió el formato: si alguno es un producto, cargalo con «✎ Lista manual» o corregí el renglón en el texto y volvé a cargarlo con «Sumar».</div>"+
+    "<textarea readonly rows='14' style='width:100%;box-sizing:border-box;background:var(--sur2);border:1px solid var(--bd);border-radius:6px;color:var(--tx);font-size:.72rem;font-family:monospace;padding:.5rem'>"+_admEsc(x.lineas.join('\n'))+"</textarea>"+
+    "<div style='display:flex;justify-content:flex-end;gap:.4rem;margin-top:.6rem'><button class='btn btn-g' onclick=\"window._bcNoLeidosInfo=null;var _m=document.getElementById('_moBcNoLeidos');if(_m)_m.remove();bcRenderProvsList()\">Ya los revisé</button></div></div></div>";
+  document.body.appendChild(mo);
 }
 
 function bcToggleManual(){
@@ -554,6 +570,7 @@ function bcPropioCargar(){
   var _exist=bcProveedores[prov]||[];
   var _hayReal=_exist.some(function(it){ return it && !it._propio && !it._manual; });
   if(_hayReal){
+    _bcGuardarDeshacer([prov], 'sumar los precios propios');
     var _yaProp={};
     _exist.forEach(function(it,i){ if(it && it._propio) _yaProp[it.producto_id]=i; });
     var add=0, upd=0, _camb=[];
@@ -1002,6 +1019,7 @@ function bcGuardarProveedor(nombre, items, modo, _forzado){
   var loadEl=document.getElementById('bcload-'+nombre);
   if(loadEl) loadEl.parentNode.removeChild(loadEl);
   modo = modo || 'reemplazar';
+  if(items && items.length) _bcGuardarDeshacer([nombre], modo==='precios'?'cargar precios bajos':modo==='sumar'?'sumar una lista':'reemplazar la lista');
   var existentes = bcProveedores[nombre] || [];
 
   if(modo==='precios'){
@@ -1223,11 +1241,18 @@ function bcRenderProvsList(){
   _bcActualizarSubListas();
   if(!window._bcPanelsInit){ window._bcPanelsInit=1; try{_bcRestorePanels();}catch(e){} }
   var keys=Object.keys(bcProveedores);
+  var _dz=window._bcDeshacer, _dzH='';
+  if(_dz && (typeof activeDraftId==='undefined' || _dz.draft===activeDraftId) && Date.now()-_dz.ts<6*3600e3){
+    var _min=Math.max(1,Math.round((Date.now()-_dz.ts)/60000));
+ _dzH='<button onclick="bcDeshacerCarga()" title="Volver la lista y el pedido a como estaban" style="display:inline-flex;align-items:center;gap:.3rem;background:var(--sur2);border:1px dashed var(--yel);border-radius:20px;padding:.2rem .65rem;font-size:.68rem;color:var(--yel);cursor:pointer">↩ Deshacer «'+_admEsc(_dz.que)+'» <span style="color:var(--tx3)">(hace '+(_min<60?_min+' min':Math.round(_min/60)+' h')+')</span></button>';
+  }
+  var _nl=window._bcNoLeidosInfo;
+  if(_nl && _nl.lineas && _nl.lineas.length) _dzH+='<button onclick="bcVerNoLeidos()" style="display:inline-flex;align-items:center;gap:.3rem;background:var(--sur2);border:1px dashed var(--red);border-radius:20px;padding:.2rem .65rem;font-size:.68rem;color:var(--red);cursor:pointer">⚠️ Ver no leídos ('+_nl.lineas.length+' de '+_admEsc(_nl.prov)+')</button>';
   if(!keys.length){
-    el.innerHTML='<span style="font-size:.72rem;color:var(--tx3);font-style:italic">Ninguno todavia...</span>';
+    el.innerHTML='<span style="font-size:.72rem;color:var(--tx3);font-style:italic">Ninguno todavia...</span>'+(_dzH?' '+_dzH:'');
     return;
   }
-  el.innerHTML=keys.map(function(k){
+  el.innerHTML=_dzH+keys.map(function(k){
     var idx=keys.indexOf(k);
     return '<span style="display:inline-flex;align-items:center;gap:.35rem;background:var(--adim);border:1px solid var(--acc);border-radius:20px;padding:.2rem .6rem;font-size:.72rem">'+
       '<span style="color:var(--acc);font-weight:700">'+k+'</span>'+
@@ -1251,11 +1276,40 @@ function bcRenderProvsList(){
   };
 }
 
+// 2026-12-23 (mejora): "↩ Deshacer" la última carga / borrado de lista. Antes de cambiar una lista se guarda cómo estaban la lista
+// y el pedido de ese proveedor; un botón en la fila de proveedores los vuelve atrás (por si se cargó algo que no era).
+function _bcGuardarDeshacer(provs, que){
+  try{
+    var snap={ts:Date.now(), que:que, draft:(typeof activeDraftId!=='undefined'?activeDraftId:''), provs:{}};
+    provs.forEach(function(k){ snap.provs[k]={lista:bcProveedores[k]?JSON.parse(JSON.stringify(bcProveedores[k])):null, pedido:bcPedidos[k]?JSON.parse(JSON.stringify(bcPedidos[k])):null}; });
+    window._bcDeshacer=snap;
+  }catch(e){ console.warn('[bc] deshacer:',e); }
+}
+function bcDeshacerCarga(){
+  var d=window._bcDeshacer;
+  if(!d || (typeof activeDraftId!=='undefined' && d.draft!==activeDraftId)){ toast('No hay nada para deshacer en este borrador','twarn'); return; }
+  var ks=Object.keys(d.provs);
+  bellConfirm('¿Volver '+ks.join(', ')+' a como estaba antes de «'+d.que+'»?\n\nSe recupera la lista y el pedido de ese momento.', function(){
+    window._bcListaVer=window._bcListaVer||{};
+    ks.forEach(function(k){
+      var x=d.provs[k];
+      if(x.lista) bcProveedores[k]=x.lista; else delete bcProveedores[k];
+      if(x.pedido) bcPedidos[k]=x.pedido; else delete bcPedidos[k];
+      window._bcListaVer[k]=(window._bcListaVer[k]||0)+1;
+    });
+    window._bcDeshacer=null;
+    bcMatchCache=null; _bcResetFindCache();
+    draftSave(); bcRenderProvsList(); try{ bcRenderMain(); }catch(e){} try{ bcRenderPedidos(); }catch(e){} try{ bcRenderFloating(); }catch(e){}
+    if(typeof bcWarmMatchCache==='function') bcWarmMatchCache();
+    toast('↩ Listo: '+ks.join(', ')+' quedó como antes de «'+d.que+'»','tok',5000);
+  });
+}
 function bcEliminarProv(nombre){
   // 2026-12-23: decir qué se pierde del pedido (antes se borraba sin avisar)
   var _its=Object.values((bcPedidos[nombre]&&bcPedidos[nombre].items)||{}).filter(function(i){ return i&&i.qty>0; });
   var _u=_its.reduce(function(a,i){ return a+i.qty; },0), _t=_its.reduce(function(a,i){ return a+(+i.precio||0)*i.qty; },0);
-  bellConfirm('¿Eliminar la lista de "'+nombre+'"?'+(_its.length?'\n\n⚠️ También se borra su PEDIDO armado: '+_its.length+' producto'+(_its.length===1?'':'s')+', '+_u+' u., u$d '+_t.toFixed(2)+'.':''), function(){
+  bellConfirm('¿Eliminar la lista de "'+nombre+'"?'+(_its.length?'\n\n⚠️ También se borra su PEDIDO armado: '+_its.length+' producto'+(_its.length===1?'':'s')+', '+_u+' u., u$d '+_t.toFixed(2)+'.':'')+'\n\n(Se puede deshacer con «↩ Deshacer».)', function(){
+  _bcGuardarDeshacer([nombre], 'eliminar la lista de '+nombre);
   window._bcListaVer=window._bcListaVer||{}; window._bcListaVer[nombre]=(window._bcListaVer[nombre]||0)+1;
   delete bcProveedores[nombre];
   delete bcPedidos[nombre];
@@ -1269,7 +1323,8 @@ function bcEliminarProv(nombre){
 }
 
 function bcLimpiarTodo(){
-  bellConfirm('Limpiar TODAS las listas cargadas? Se perderan los pedidos armados.', function(){
+  bellConfirm('Limpiar TODAS las listas cargadas? Se perderan los pedidos armados.\n\n(Se puede deshacer con «↩ Deshacer».)', function(){
+  _bcGuardarDeshacer(Object.keys(bcProveedores).concat(Object.keys(bcPedidos).filter(function(k){ return !bcProveedores[k]; })), 'limpiar todas las listas');
   bcProveedores={};bcPedidos={};bcMatchCache=null;
   bcRenderProvsList();
   var mv=document.getElementById('bcMainView');
@@ -3169,7 +3224,9 @@ function bcToggleLista(k, idx, val, nombre, precio){
     delete bcPedidos[k].items['l'+idx];
   } else {
     var provIt=(bcProveedores[k]||[])[idx]||{};
-    bcPedidos[k].items['l'+idx]={nombre:nombre,precio:precio,qty:qty,key:'l'+idx,codigo:provIt.codigo||''};
+    // 2026-12-23: el nombre de la línea es siempre el del renglón de la lista (así la línea siempre encuentra su renglón)
+    if(provIt.nombre_proveedor) nombre=bcTitleCase(provIt.nombre_proveedor);
+    bcPedidos[k].items['l'+idx]={nombre:nombre,precio:(+precio||0),qty:qty,key:'l'+idx,codigo:provIt.codigo||''};
     // 🆕 2026-08: si un borrador viejo tenía este MISMO producto con clave de Comparativa
     // ('c…'), sacarlo — es la misma línea física, no debe contarse dos veces en el pedido.
     var _nrm=bcNorm(provIt.nombre_proveedor||provIt.nombre_norm||nombre||'');
@@ -3313,6 +3370,57 @@ function _bcDupResolver(accion){
 }
 
 // ── PEDIDOS ──────────────────────────────────────────────────────
+// 2026-12-23 (mejora): líneas del pedido que otro proveedor cargado tiene al menos 3 % más barato (mismo producto del catálogo)
+function _bcOptimizarCalc(){
+  var idx=_bcGetProvIdxCached()||{}, out=[];
+  Object.keys(bcPedidos||{}).forEach(function(k){
+    var its=(bcPedidos[k]&&bcPedidos[k].items)||{};
+    Object.keys(its).forEach(function(key){
+      var ln=its[key]; if(!ln||!(ln.qty>0)||!(+ln.precio>0)) return;
+      var m=_bcProdDeLinea(k, ln); if(!m||m.id==null) return;
+      var ops=(idx[m.id]||[]).filter(function(o){ return o.prov!==k && o.precio>0; }).sort(function(a,b){ return a.precio-b.precio; });
+      var b=ops[0]; if(!b || b.precio > ln.precio*0.97) return;
+      out.push({prov:k, key:key, ln:ln, prod:m, best:b, ahorro:(ln.precio-b.precio)*ln.qty});
+    });
+  });
+  return out.sort(function(a,b){ return b.ahorro-a.ahorro; });
+}
+function bcOptimizarAbrir(){
+  var op=_bcOptimizarCalc(); window._bcOptLista=op;
+  if(!op.length){ toast('No hay nada más barato en otras listas','tok'); return; }
+  var ex=document.getElementById('_moBcOpt'); if(ex) ex.remove();
+  var filas=op.map(function(x,i){
+    return '<label style="display:grid;grid-template-columns:auto 1fr auto;gap:.5rem;align-items:center;padding:.4rem .2rem;border-bottom:1px solid var(--bd);font-size:.74rem;cursor:pointer">'+
+      '<input type="checkbox" data-opt="'+i+'" checked>'+
+      '<span><b>'+_admEsc((x.prod.empresa||'')+' '+(typeof _prodMl==='function'?_prodMl(x.prod):(x.prod.nombre||'')))+'</b> '+(typeof _genCatTag==='function'?_genCatTag(x.prod):'')+
+        '<br><span style="color:var(--tx3);font-size:.66rem">'+_admEsc(x.prov)+' u$d '+(+x.ln.precio).toFixed(2)+' → <b style="color:var(--green)">'+_admEsc(x.best.prov)+' u$d '+x.best.precio.toFixed(2)+'</b> · '+x.ln.qty+' u · '+_admEsc(x.best.nombreProv||'')+'</span></span>'+
+      '<span style="color:var(--green);font-weight:700;white-space:nowrap">−u$d '+x.ahorro.toFixed(2)+'</span></label>';
+  }).join('');
+  var mo=document.createElement('div'); mo.id='_moBcOpt'; mo.className='mo open'; mo.style.zIndex='10001';
+  mo.innerHTML="<div class='md' style='max-width:640px;width:96%'><div class='mh'><div class='mtt'>💡 Optimizar el pedido</div><button class='btn btn-g' onclick=\"var _m=document.getElementById('_moBcOpt');if(_m)_m.remove()\">✕</button></div>"+
+    "<div class='mb'><div style='font-size:.72rem;color:var(--tx3);margin-bottom:.4rem'>Mismo producto de tu catálogo, más barato en otra lista cargada. Revisá que sea el mismo frasco (ml y concentración) antes de mover. Se mueve la cantidad y se saca del proveedor caro.</div>"+
+    "<div style='max-height:55vh;overflow:auto'>"+filas+"</div>"+
+    "<div style='display:flex;justify-content:flex-end;gap:.4rem;margin-top:.6rem'><button class='btn btn-g' onclick=\"var _m=document.getElementById('_moBcOpt');if(_m)_m.remove()\">Cancelar</button><button class='btn btn-green' onclick='bcOptimizarAplicar()'>Mover los marcados</button></div></div></div>";
+  document.body.appendChild(mo);
+}
+function bcOptimizarAplicar(){
+  var op=window._bcOptLista||[], marc=[];
+  document.querySelectorAll('#_moBcOpt input[data-opt]').forEach(function(c){ if(c.checked) marc.push(op[+c.dataset.opt]); });
+  var _m=document.getElementById('_moBcOpt'); if(_m) _m.remove();
+  if(!marc.length) return;
+  var mov=0, ah=0;
+  var r=_bcCargarTanda(function(cargar){
+    marc.forEach(function(x){
+      var ln=bcPedidos[x.prov]&&bcPedidos[x.prov].items&&bcPedidos[x.prov].items[x.key]; if(!ln) return;
+      var dest=_bcItDeOp(x.best); if(!dest) return;
+      var lnD=bcPedidos[x.best.prov]&&bcPedidos[x.best.prov].items&&bcPedidos[x.best.prov].items['l'+dest.idx];
+      var q=(lnD?lnD.qty:0)+ln.qty;
+      if(cargar(x.best, q, x.best.precio)==='ok'){ delete bcPedidos[x.prov].items[x.key]; mov++; ah+=x.ahorro; }
+    });
+  });
+  draftSave(); try{ bcRenderPedidos(); }catch(e){} try{ bcRenderFloating(); }catch(e){}
+  toast('✅ '+mov+' producto'+(mov===1?'':'s')+' movido'+(mov===1?'':'s')+' al más barato · ahorro u$d '+ah.toFixed(2)+(r.nf?' · '+r.nf+' no se pudieron (la lista cambió)':''),'tok',6000);
+}
 function bcRenderPedidos(){
   var wrap=document.getElementById('bcPedidosWrap');
   if(!wrap) return;
@@ -3397,6 +3505,16 @@ function bcRenderPedidos(){
       html += '</div>';
     }
     html += '</div>';
+    // 2026-12-23 (mejora): "Optimizar pedido" — productos del pedido que otro proveedor cargado tiene más barato
+    try{
+      var _op=_bcOptimizarCalc();
+      if(_op.length){
+        var _ah=_op.reduce(function(a,x){ return a+x.ahorro; },0);
+        html += '<div style="margin-top:.45rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.35);border-radius:8px;padding:.45rem .6rem">'+
+          '<span style="font-size:.74rem;color:var(--tx)">💡 Podés ahorrar <b style="color:var(--green)">u$d '+_ah.toFixed(2)+'</b> pasando <b>'+_op.length+'</b> producto'+(_op.length===1?'':'s')+' al proveedor más barato</span>'+
+          '<button class="btn btn-g" onclick="bcOptimizarAbrir()" style="font-size:.7rem;margin-left:auto">Ver y mover</button></div>';
+      }
+    }catch(e){ console.warn('[bc] optimizar:',e); }
 
     // Distribución por proveedor (barras visuales)
     if(provDistrib.length > 1){
@@ -4658,6 +4776,18 @@ function _bcVersionChoca(provTxt, catTxt){
   for(var w2 in b){ if(!a[w2] && !hay(w2, pw)) return true; }
   return false;
 }
+// 2026-12-23 (mejora): aviso rojo en la Lista cuando el producto equiparado (a mano, por ejemplo) no es el mismo frasco
+function _bcChocaTag(it, p){
+  try{
+    if(!it||!p) return '';
+    var raw=(it.marca?it.marca+' ':'')+(it.nombre_norm||it.nombre_proveedor||'');
+    var r=_bcChoca(raw, it, p, _bcCatInfo(p)); if(!r) return '';
+    var T={conc:'otra concentración', version:'otra versión', ml:'otro tamaño', genero:'otro género'};
+    var cn={T:'EDT',C:'EDC',D:'EDP',P:'Parfum'};
+    var det=r==='conc'?(' ('+(cn[_bcConcItem(raw)]||'?')+' ≠ '+(cn[_bcConcProd(p)]||'?')+')'):r==='ml'?(' ('+(_bcExtraerVolumen(raw)||'?')+' ≠ '+((_bcCatInfo(p).vol)||'?')+' ml)'):'';
+    return ' <span title="Revisá la equiparación: el renglón del proveedor y el producto no parecen el mismo frasco" style="background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.4);border-radius:8px;padding:0 .3rem;font-size:.56rem;font-weight:700;white-space:nowrap">⚠️ '+T[r]+det+'</span>';
+  }catch(e){ return ''; }
+}
 // ¿choca el producto con el renglón? (concentración, versión, tamaño fuera de tolerancia, género opuesto)
 function _bcChoca(provRaw, item, p, ci){
   var cp=_bcConcProd(p), cv=_bcConcItem(provRaw);
@@ -5325,6 +5455,7 @@ function bcRenderListaCompleta(nombre){
   // 2026-12-23: la búsqueda va por PALABRAS (en cualquier orden) sobre nombre + marca + código + el producto equiparado
   // (antes buscaba la frase entera solo en el nombre: "lattafa" no encontraba nada en las listas con la marca aparte)
   var _qw=search?norm(search).split(/\s+/).filter(Boolean):[];
+  items.forEach(function(_x,_i){ if(_x) _x._idx=_i; });
   var filtered=items.filter(function(it){
     if(_qw.length){
       var _m=bcFindInProds(it);
@@ -5379,6 +5510,12 @@ function bcRenderListaCompleta(nombre){
   var fOfL=window._bcListaOfF||'';
   function _itOfOk(it,v){ return !v || !!(it&&(it.oferta||it._precioBajo)); }
   filtered=filtered.filter(function(it){ return _itStockOk(it,fStockL) && (!fGenL || _itGen(it)===fGenL) && _itCatOk(it,fCatL) && _itOfOk(it,fOfL); });
+  // 2026-12-23 (mejora): "Solo lo que pedí" — revisar el pedido de este proveedor sin salir de la lista (con subtotal)
+  var fPedL=window._bcListaPedF||'';
+  var _enPed=function(it){ var l=ped.items&&ped.items['l'+it._idx]; return !!(l&&l.qty>0); };
+  var _pedLin=Object.values(ped.items||{}).filter(function(l){ return l&&l.qty>0; });
+  var _pedU=_pedLin.reduce(function(a,l){ return a+l.qty; },0), _pedT=_pedLin.reduce(function(a,l){ return a+(+l.precio||0)*l.qty; },0);
+  if(fPedL) filtered=filtered.filter(_enPed);
   // chips con contadores cruzados (cada grupo cuenta con el otro aplicado)
   var _nEsc=nombre.replace(/'/g,"\\'");
   function _lchip(varName,val,label,count,color){
@@ -5410,7 +5547,10 @@ function bcRenderListaCompleta(nombre){
     _lchip('_bcListaCatF','N','N',_ctCnt('N'),'#f43f5e')+
     '<span style="font-size:.6rem;color:var(--tx3);margin-left:.5rem">Ofertas:</span>'+
     _lchip('_bcListaOfF','','Todas',_ofCnt(''))+
-    _lchip('_bcListaOfF','si','🔥 Solo ofertas',_ofCnt('si'),'#f97316');
+    _lchip('_bcListaOfF','si','🔥 Solo ofertas',_ofCnt('si'),'#f97316')+
+    '<span style="font-size:.6rem;color:var(--tx3);margin-left:.5rem">Pedido:</span>'+
+    _lchip('_bcListaPedF','','Todo',_preFG.length)+
+    _lchip('_bcListaPedF','si','🛒 Solo lo que pedí · '+_pedU+' u · u$d '+_pedT.toFixed(2)+' ·',_pedLin.length,'#22c55e');
   // MEJORA 2026-06: duplicados dentro de la lista (mismo nombre normalizado repetido)
   var _nameCount={};
   items.forEach(function(it){ var _n=bcNorm(it.nombre_proveedor||''); if(_n) _nameCount[_n]=(_nameCount[_n]||0)+1; });
@@ -5531,7 +5671,7 @@ function bcRenderListaCompleta(nombre){
             var scoreTip = matchScore>=80 ? 'Match alto' :
                            matchScore>=75 ? 'Match borderline, revisá' :
                            'Match estimado por palabras — REVISÁ';
-            return '<div style="font-size:.65rem;color:var(--tx);font-weight:500">'+_genCatTag(match)+_prodMl(match)+'</div>'+
+            return '<div style="font-size:.65rem;color:var(--tx);font-weight:500">'+_genCatTag(match)+_prodMl(match)+_bcChocaTag(it, match)+'</div>'+
               '<div style="font-size:.55rem;color:'+scoreCol+';font-weight:600;margin-top:.1rem" title="'+scoreTip+'">'+scoreLbl+' '+matchScore+'% match</div>'+
               '<div style="margin-top:.25rem;display:flex;gap:.25rem;flex-wrap:wrap">'+
                 '<button class="bc-lupa" data-mk="'+mk+'" data-mi="'+match.id+'" data-mn="'+(it.nombre_proveedor||'').replace(/"/g,"&quot;")+'" style="background:none;border:1px solid var(--acc);border-radius:4px;color:var(--acc);font-size:.58rem;cursor:pointer;padding:.12rem .4rem">✏️ cambiar</button>'+
@@ -5633,7 +5773,7 @@ function bcRenderListaCompleta(nombre){
       '<button onclick="bcSugerirCantidades(\''+nombre.replace(/\'/g,"\\'")+'\')" class="btn" '+
         'style="font-size:.7rem;border:1px solid #fbbf24;background:transparent;color:#fbbf24" '+
         'title="Sugerir cantidades basado en stock y ventas">💡 Sugerir</button>'+
-      '<button id="bcListaClear" class="btn btn-g" style="font-size:.7rem;display:'+((search||brandF||soloNuestras||fStockL||fGenL||fCatL)?'':'none')+'">&#10006; Limpiar</button>'+
+      '<button id="bcListaClear" class="btn btn-g" style="font-size:.7rem;display:'+((search||brandF||soloNuestras||fStockL||fGenL||fCatL||fOfL||fPedL)?'':'none')+'">&#10006; Limpiar</button>'+
       '<span id="bcListaCounter" style="font-size:.7rem;color:var(--tx3)">✅ '+_matchedAll+'/'+items.length+' equip.</span>'+
     '</div>'+
     '<div id="bcListaChips" style="display:flex;gap:.3rem;flex-wrap:wrap;align-items:center;margin-bottom:.5rem">'+chipsHtml+'</div>'+
@@ -5676,7 +5816,7 @@ function bcRenderListaCompleta(nombre){
   var nuestrasBtn=document.getElementById('bcFiltroNuestrasBtn');
   if(nuestrasBtn) nuestrasBtn.onclick=function(){ bcFiltroNuestras[nombre]=!bcFiltroNuestras[nombre]; bcRenderListaCompleta(nombre); };
   var clearBtn2=document.getElementById('bcListaClear');
-  if(clearBtn2) clearBtn2.onclick=function(){ bcSearchLista[nombre]=''; bcBrandLista[nombre]=''; bcFiltroNuestras[nombre]=false; window._bcListaStockF=''; window._bcListaGenF=''; window._bcListaCatF=''; window._bcListaOfF=''; bcRenderListaCompleta(nombre); };
+  if(clearBtn2) clearBtn2.onclick=function(){ bcSearchLista[nombre]=''; bcBrandLista[nombre]=''; bcFiltroNuestras[nombre]=false; window._bcListaStockF=''; window._bcListaGenF=''; window._bcListaCatF=''; window._bcListaOfF=''; window._bcListaPedF=''; bcRenderListaCompleta(nombre); };
   var tbody2=document.getElementById('bcListaTbody');
   if(tbody2) _bcBindListaQty(tbody2, nombre);
   if(tbody2) tbody2.addEventListener('change',function(e){

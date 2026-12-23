@@ -1403,6 +1403,14 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   - "Editar matches" de un pedido (`cpGuardarMatchesExistente`) mueve lo que el renglón TIENE en viaje (`_ppEnViajeDe`), no lo pedido.
   - Banco: `scratchpad/audbc/caso.js` (confirmar nuevo / reintento con el mismo identificador / camino viejo, repetido, borradores sin
     cambios y con conflicto, macheos clave por clave) + `parse.js` (lector de texto) + `real.js`. `pags.js`: solo cambia el Ayudante.
+  - **Mejoras del mismo día:** **↩ Deshacer** la última carga / borrado de lista (`_bcGuardarDeshacer` antes de `bcGuardarProveedor`,
+    precios propios, eliminar y limpiar; `bcDeshacerCarga`; botón en la fila de proveedores, por borrador, 6 h) · **renglones no
+    leídos** del texto (`comprasParseAnyText` deja `window._bcUltNoLeidos`; chip «⚠️ Ver no leídos» → `bcVerNoLeidos`) · estado del
+    guardado en cada pestaña de borrador (● amarillo = sin subir, ☁ verde + hora = en la nube) y **⧉ Duplicar borrador**
+    (`draftDuplicar`) · filtro **«🛒 Solo lo que pedí»** con unidades y subtotal en la Lista (`_bcListaPedF`) · **💡 Optimizar el
+    pedido** (`_bcOptimizarCalc` / `bcOptimizarAbrir` / `bcOptimizarAplicar`: mismo producto ≥3 % más barato en otra lista cargada; mueve
+    la cantidad y la saca del caro) · aviso rojo en la Lista si el producto equiparado no es el mismo frasco (`_bcChocaTag`) · el
+    WhatsApp del pedido lleva el código · `bcToggleLista` guarda siempre el nombre del renglón de la lista. Banco: `caso2.js`.
 - **Ayudante de compras · ordenar la lista de un proveedor (2026-12-21, pedido de Ger** al sumar las 3 listas de MEGAELECTRONICOS
   —masc, fem y uni— que salían una detrás de la otra). Selector "Orden" de `bcRenderListaCompleta`: como vino la lista · **Relevancia**
   (primero lo equiparado que se vende, de categoría alta y con poco stock; después marcas que trabajamos; al final lo desconocido) ·
