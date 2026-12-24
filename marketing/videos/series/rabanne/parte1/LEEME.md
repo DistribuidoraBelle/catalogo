@@ -55,3 +55,8 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
   desenfoque parejo. El final del clip va en cámara lenta interpolada (minterpolate) + un acercamiento suave hacia los estantes.
   Sin golpe de luz ni otra escena. (La bóveda 3D aparte de la v4, `escena.html`/`shot.js`, quedó sin usar.)
 - Fuera las dos notas grandes desenfocadas de adelante (pedido de Ger).
+
+## v6 (2026-12-24) — FINAL de la intro: SIN frascos en la bóveda
+- Ger: "está horrible todo, vamos sin eso… que se abra la bóveda y empiecen los perfumes". La intro es solo el clip de Kling de la puerta
+  (0,3–3,8 s normal + el final en cámara lenta interpolada para llenar la voz) y después los perfumes. `boveda3d/` queda como intento
+  descartado (bóveda 3D aparte y frascos 3D seguidos en la toma: los dos rechazados). **No volver a meter los frascos en la bóveda.**
