@@ -60,3 +60,9 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
 - Ger: "está horrible todo, vamos sin eso… que se abra la bóveda y empiecen los perfumes". La intro es solo el clip de Kling de la puerta
   (0,3–3,8 s normal + el final en cámara lenta interpolada para llenar la voz) y después los perfumes. `boveda3d/` queda como intento
   descartado (bóveda 3D aparte y frascos 3D seguidos en la toma: los dos rechazados). **No volver a meter los frascos en la bóveda.**
+
+## v7 (2026-12-24) — cierre con la B de oro (Ger: "el lingote es horrible; la B grande estilo Rabanne y la web abajo, el fondo igual")
+- Fondo: el mismo de la placa del lingote con el lingote BORRADO (`bg2/fondoFin.png`, edición gpt-image-2.5 de `bg2/lingote.png`, 433 créditos)
+  + una sombra suave al centro. La B: `bgold.png` = la B del logo (`marketing/marca/logoB_white.png`) pasada a oro pulido por código
+  (relieve por mapa de altura, bandas de metal, brillo especular) con filete oscuro y sombra; un brillo la recorre (`#fsw` con máscara de la
+  misma B), destellos, "LOS ENCONTRÁS EN" arriba y la web en una píldora negra con borde dorado y letras de oro. Escena `F` de `index.html`.
