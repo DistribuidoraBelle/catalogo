@@ -29,3 +29,19 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
 - **Cierre aparte, la B estilo Rabanne**: lingote de oro grande (`bg2/lingote.png`, IA) con "LOS ENCONTRÁS EN / B. / BELLE /
   distribuidora belle.com / FINE GOLD · 999.9" GRABADO por código (máscara `lingote-mascara.html` → hundido + borde de luz y sombra), con
   brillo que lo recorre y destellos. Sin la B chiquita de abajo en esa placa.
+
+## v4 (2026-12-24, pedidos de Ger)
+- **Fuera la escena aparte con los frascos pegados** ("una foto 2D plana pegada, horrible"). Tampoco sirvió componer las fotos en la imagen de
+  la bóveda ni pasarlas por IA para armonizar: siguen siendo planas. Kling O3 con las fotos de referencia lo BLOQUEA la moderación (las
+  etiquetas dicen la marca) y puede cobrar igual (~4.070 créditos).
+- **Ahora la bóveda es 3D por código** (`boveda3d/`): `escena.html` (three.js 0.170) = la imagen de la bóveda con sus 7 lugares vacíos
+  (`bg2/sala7.png`, IA) montada sobre una malla con su profundidad (Depth-Anything-V2-Small; se cortan los triángulos estirados y atrás va
+  un plano lejano de relleno) + los 7 frascos como OBJETOS 3D: la silueta real de cada foto (`shapes.json`, contorno del recorte) extruida
+  con biselado, la foto de Fragrantica de frente y cantos de metal (color tomado del borde de la foto) que reflejan la bóveda, sombra de
+  contacto y luz de arriba. La cámara entra despacio (parallax real). `shot.js` saca los cuadros con Chromium + SwiftShader, servido por
+  http (los módulos no cargan desde file://). Imágenes y profundidad NO van al repo (regla de media).
+- **Una sola toma**: Kling de la puerta → en los últimos 0,7 s la cámara se mete en la abertura con un golpe de luz dorada que llena el
+  cuadro → sigue el empuje dentro de la bóveda 3D con los 7 (sin corte a otra imagen).
+- **Notas prolijas**: solo recortes limpios (`CLEAN` en `index.html`; fuera la manzana partida, pétalos con borde borroso, avellana cortada,
+  azafrán con flor, etc.), tres alturas ESPEJADAS a cada lado del frasco (`SLOTS`), cada nota entra deslizándose cuando Dante la nombra y queda
+  flotando; adelante solo dos piezas grandes desenfocadas en las esquinas. Más tiempo al final de cada perfume (+0,85 s).
