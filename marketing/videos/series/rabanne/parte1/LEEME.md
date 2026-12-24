@@ -10,3 +10,12 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
 - **Armado:** `index.html` (render(t) a 30 fps, sin acelerar) → `node rend.js index.html 222 2328 fr` + `… 0 222 ov solo` (subtítulos sobre
   la puerta: 2,4 s de cuadro quieto + 5 s de Kling). Se acelera todo ×1,15 al final (`setpts`, voces con `atempo`), voces `loudnorm -15`,
   música `loudnorm -20` × 0,85 con sidechain suave.
+
+## v2 (2026-12-24, pedido de Ger: "tarda en arrancar, es lento, Dante con más entusiasmo, música más alegre")
+- Sin el cuadro quieto de la puerta: el video arranca con la puerta ya moviéndose (Kling desde 0,6 s, 4,4 s) y la voz a los 0,1 s.
+  El "…la familia 1 Million" sigue sonando cuando ya se ve el primer perfume (la voz del 1 Million arranca recién cuando termina el intro).
+- Huecos más cortos (0,2 s antes y 0,3 s después de cada perfume) y todo ×1,2 → 65 s.
+- **Dante con más entusiasmo: stability 0,30 · style 0,70 · speed 1,06** (antes 0,42 / 0,45 / 1,0).
+- **Música más alegre** (sigue delicada): "Bright, uplifting and playful luxury fragrance advertisement music, delicate sparkling celesta and
+  piano melody, light bouncy pizzicato strings, soft shaker and finger snaps, joyful and glamorous, elegant and happy, golden mood,
+  108 bpm, major key, no vocals". La de 80 bpm le pareció "caída / triste".
