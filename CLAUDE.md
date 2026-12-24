@@ -920,7 +920,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (4) `#hbJuntoJs` muestra el inicio con 200 ms de quietud (antes 300). Medido: inicio completo 2,9 → 2,2 s (normal) y 4,9 → 3,1–3,5 s
   (celular 4× más lento + 4G); pestaña Árabes con productos 2,6 → 1,8 s; después de mostrarse no se mueve nada. Banco: `scratchpad/aud/aud.js
   <carpeta> <cpu> <3g|4g|wifi> [pre]` (con `W=1` lista cada pedido). **Ojo:** `_chequearVersion` (catalogo-2) recarga sola la página si
-  hubo una publicación nueva y el carrito está vacío: con muchas publicaciones seguidas la página "se recarga sola".
+  hubo una publicación nueva y el carrito está vacío: con muchas publicaciones seguidas la página "se recarga sola". **Arreglado el 2026-12-24 (Ger: "salís y volvés y te lleva al inicio, y arriba aparece ?v=…"):** antes de recargar se guarda pestaña, búsqueda y altura en `sessionStorage belle_volver` y al cargar `_volverDondeEstaba` (en `catalogo-2.js`) saca el `?v=` de la dirección y deja al cliente donde estaba (5 min de validez); tampoco recarga si hay una ventana del catálogo abierta (`_catModalStack`).
 - **Panel admin · auditoría y tanda 1 (2026-12-10, pedido de Ger: "auditá todo belle.html").** Auditoría: 4 MB, 42 pantallas, ~2.300
   funciones; al entrar dispara ~61 consultas (ventas 9 veces, pedidos 7 —una trae los 2.068 pedidos con todo, ~1,6 MB—, productos 6 con
   columnas distintas), porque conviven el dashboard viejo y el "V2". Tanda 1 hecha (solo código, sin cambiar cómo funciona nada):

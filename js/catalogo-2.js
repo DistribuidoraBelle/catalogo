@@ -190,6 +190,12 @@ function initRealtime() {
     return '';
   }
   function _recargar(){
+    // 2026-12-24 (Ger: "salís y volvés y te lleva al inicio, y arriba aparece ?v=…"): antes de recargar se guarda dónde
+    // estaba el cliente (pestaña, búsqueda y altura) y al volver se lo deja ahí mismo (ver _volverDondeEstaba).
+    try{
+      var _q=(document.getElementById('srch')||{}).value||'';
+      sessionStorage.setItem('belle_volver', JSON.stringify({ tab:(typeof curTab!=='undefined'?curTab:'inicio'), q:_q, y:Math.round(window.scrollY||0), t:Date.now() }));
+    }catch(e){}
     var ps=[];
     try{ if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations) ps.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(x){ return x.update(); })); })); }catch(e){}
     try{ if(window.caches&&caches.keys) ps.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); })); }catch(e){}
@@ -215,7 +221,7 @@ function initRealtime() {
       if(tag===_etagMio) return;
       _avisado=true;
       var carritoVacio=true; try{ carritoVacio=!Object.keys(window.cart||{}).length; }catch(e){}
-      var modalAbierto=!!document.querySelector('.modal.open,.modal-overlay.open,#cobModal.open,.drawer.open');
+      var modalAbierto=!!document.querySelector('.modal.open,.modal-overlay.open,#cobModal.open,.drawer.open') || !!(window._catModalStack && window._catModalStack.length);
       if(carritoVacio && !modalAbierto && document.visibilityState==='visible'){ _recargar(); return; }
       if(document.getElementById('belleVerBar')) return;
       var bar=document.createElement('div'); bar.id='belleVerBar';
@@ -225,6 +231,40 @@ function initRealtime() {
       document.body.appendChild(bar);
     }).catch(function(){});
   }
+  // Al volver de una actualización: sacar el ?v= de la dirección (solo servía para traer la versión nueva) y dejar al
+  // cliente en la pestaña, la búsqueda y la altura donde estaba.
+  (function _volverDondeEstaba(){
+    try{
+      if(/[?&]v=\d+/.test(location.search)){
+        var _s=location.search.replace(/[?&]v=\d+/g,''); if(_s.charAt(0)==='&')_s='?'+_s.slice(1); if(_s==='?')_s='';
+        history.replaceState(history.state, '', location.pathname+_s+location.hash);
+      }
+    }catch(e){}
+    var st=null; try{ st=JSON.parse(sessionStorage.getItem('belle_volver')||'null'); sessionStorage.removeItem('belle_volver'); }catch(e){}
+    if(!st || !st.t || Date.now()-st.t>5*60*1000) return;
+    var tab=String(st.tab||'inicio'), q=String(st.q||''), y=+st.y||0, n=0, puesto=false;
+    function btnDe(slug){ var b=null; document.querySelectorAll('.tab').forEach(function(x){ var oc=x.getAttribute('onclick')||''; if(oc.indexOf("switchTab('"+slug+"'")>=0||oc.indexOf('switchTab("'+slug+'"')>=0) b=x; }); return b; }
+    (function paso(){
+      n++;
+      var listo=(typeof allProds!=='undefined' && allProds && allProds.length);
+      if(!puesto){
+        if(!listo){ if(n<60) setTimeout(paso,200); return; }
+        if(tab!=='inicio'){
+          var b=btnDe(tab);
+          if(!b){ if(n<60) setTimeout(paso,200); return; }
+          try{ switchTab(tab,b); }catch(e){}
+        }
+        if(q){ var inp=document.getElementById('srch'); if(inp){ inp.value=q; try{ applyFilters(); }catch(e){} } }
+        puesto=true; n=0;
+      }
+      // la altura: esperar a que la lista esté dibujada (sin tarjetas de muestra) y alcance
+      if(!y) return;
+      var alto=document.documentElement.scrollHeight-window.innerHeight;
+      var esq=!!document.querySelector('.lv-esq');
+      if((esq || alto<y) && n<30){ setTimeout(paso,200); return; }
+      try{ window.scrollTo(0, Math.min(y, alto)); }catch(e){}
+    })();
+  })();
   window.addEventListener('load',function(){ setTimeout(_chequearVersion,3000); });
   setInterval(_chequearVersion, 3*60*1000);
   document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') setTimeout(_chequearVersion,1500); });
