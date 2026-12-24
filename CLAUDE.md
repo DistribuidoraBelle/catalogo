@@ -718,6 +718,16 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   **Las dos ventanas de ingreso parcial NO se cierran con un clic afuera** (Ger: "toqué afuera y se me borró todo"); solo con la × o
   Cancelar, y si hay cantidades cargadas preguntan antes. La general además guarda lo cargado en el aparato (`localStorage
   belle_ing_general_borrador`, 7 días): al abrir de nuevo lo recupera y lo avisa; se borra al ingresar o con "Poner todo en 0".
+- **Tarjeta animada de Navidad para clientes (2026-12-24, pedido de Ger).** Página aparte **`tarjeta/navidad/`** (cielo de noche,
+  trineo chiquito cruzando, "¡Feliz Navidad!", mensaje "Gracias por elegirnos este año…", firma "De parte de todo el equipo de Belle",
+  Papá Noel y cascanueces CHICOS a los costados, B de Belle abajo; dibujos de `navidad/arte.js` + `papaGrande()` propio). **Ger: el
+  texto es lo principal, los muñequitos al costado, todo en un solo bloque armónico, y tiene que leerse en chico.** Llega como
+  notificación con `link_pagina = 'tarjeta'` y `link_url = 'tarjeta/navidad/'`: la campanita (`js/catalogo-2.js › _catTarjetaMini`)
+  la muestra ANIMADA y achicada adentro de la notificación (iframe escalado), y al tocarla se abre en grande encima del catálogo
+  (`_catTarjetaAbrir` / `_catTarjetaCerrar`, ventana `#catTjModal`, anotada en la pila del atrás). **NO abrir un link nuevo** (Ger:
+  "horrible así"). El aviso al celular abre `index.html?tarjeta=navidad` (`catalogo-1.js` lo detecta y abre la ventana) y lleva de
+  imagen `tarjeta/navidad/aviso.jpg` (apaisada, armada con `aviso.html` + captura). Dentro de un iframe la tarjeta saca su link
+  "Ir al catálogo". Para otra tarjeta: `tarjeta/<nombre>/` (solo letras, números y guiones).
 - **Tarjeta para compartir de PACKAGING / regalería (2026-12-17, pedido de Ger; aprobó la muestra en imagen).** `card.html?id=<producto>`
   con `tipo = 'regaleria'` ya no usa la tarjeta de perfume (salía "UNISEX", "10 o más / 3 o más / lista" y "Decant 5ml"): `cargarRegaleria(p)`
   trae los hermanos del grupo (`grupo_id`, activos, no ocultos, con stock) y `renderCardRegaleria(p, lista)` arma: fotos de TODOS los colores

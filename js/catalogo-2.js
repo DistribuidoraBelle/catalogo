@@ -3336,11 +3336,51 @@ function _catCerrarNotifDrop(e){
   dd.style.display="none";
 }
 document.addEventListener("click", _catCerrarNotifDrop, true);
+// ══ Tarjetas animadas en las notificaciones (2026-12-24, pedido de Ger) ══
+// La tarjeta es una página aparte (tarjeta/<nombre>/). En la campanita se muestra achicada (iframe escalado, sin tocar adentro)
+// y al tocarla se abre en grande en una ventana encima del catálogo (no se va a otra página). Anotada en la pila del atrás.
+function _catTarjetaUrl(u){
+  // solo tarjetas del propio sitio: tarjeta/<nombre>/
+  var m=String(u||'').match(/(?:^|\/)tarjeta\/([a-z0-9-]+)\/?(?:[?#].*)?$/i);
+  return m ? ('tarjeta/'+m[1].toLowerCase()+'/') : '';
+}
+function _catTarjetaMini(id, url){
+  var u=_catTarjetaUrl(url); if(!u) return "";
+  var W=230, k=W/390, H=Math.round(844*k);
+  return "<div onclick=\"event.stopPropagation();_catNotifClick("+id+",'tarjeta',null,'"+encodeURIComponent(u)+"')\" role='button' aria-label='Abrir la tarjeta' "+
+    "style='position:relative;width:"+W+"px;height:"+H+"px;margin:.6rem auto .1rem;border-radius:16px;overflow:hidden;cursor:pointer;background:#0b1838;"+
+    "box-shadow:0 0 0 3px #fffdf7,0 0 0 5px #d81e2c,0 8px 20px rgba(0,0,0,.22)'>"+
+    "<iframe src='"+u+"?mini=1' loading='lazy' tabindex='-1' title='Tarjeta' scrolling='no' style='width:390px;height:844px;border:0;transform:scale("+k.toFixed(4)+");transform-origin:0 0;pointer-events:none;display:block'></iframe>"+
+    "<div style='position:absolute;inset:0'></div>"+
+  "</div>"+
+  "<div style='text-align:center;font-size:.7rem;font-weight:800;color:#a9763f;margin-top:.45rem'>Tocá la tarjeta para verla en grande</div>";
+}
+function _catTarjetaCerrar(){
+  var m=document.getElementById('catTjModal'); if(!m) return;
+  m.remove();
+  try{ document.body.style.overflow=window._catTjOv||''; }catch(e){}
+  try{ if(typeof _catModalBackDesregistrar==='function') _catModalBackDesregistrar('catTjModal'); }catch(e){}
+}
+function _catTarjetaAbrir(url){
+  var u=_catTarjetaUrl(url); if(!u) return;
+  _catTarjetaCerrar();
+  var m=document.createElement('div'); m.id='catTjModal';
+  m.style.cssText='position:fixed;inset:0;z-index:100050;background:rgba(4,8,22,.88);display:flex;align-items:center;justify-content:center;padding:0;animation:catTjIn .25s ease';
+  m.innerHTML="<style>@keyframes catTjIn{from{opacity:0}to{opacity:1}} #catTjModal iframe{width:min(100vw,440px);height:min(100svh,880px);border:0;display:block;background:#0b1838} @media (min-width:520px){#catTjModal iframe{height:min(calc(100svh - 40px),880px);border-radius:24px;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 6px #fffdf7,0 0 0 12px #d81e2c}}</style>"+
+    "<iframe src='"+u+"?en=modal' title='Tarjeta de Belle' allow='autoplay'></iframe>"+
+    "<button type='button' aria-label='Cerrar' onclick='_catTarjetaCerrar()' style='position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:42px;height:42px;border-radius:50%;border:0;background:#fffdf7;color:#1d1a3a;font-size:1.3rem;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;line-height:1'>\u2715</button>";
+  m.addEventListener('click', function(e){ if(e.target===m) _catTarjetaCerrar(); });
+  window._catTjOv=document.body.style.overflow; document.body.style.overflow='hidden';
+  document.body.appendChild(m);
+  try{ if(typeof _catModalBackRegistrar==='function') _catModalBackRegistrar('catTjModal', _catTarjetaCerrar); }catch(e){}
+}
+
 function _catNotifClick(id, pagina, linkId, linkUrlEnc){
   try{ _catNotifMarkOne(id); }catch(e){}
   try{ apiPatch("notificaciones_cliente",{clickeada:true,clickeada_at:new Date().toISOString()},"id=eq."+id).catch(function(){}); }catch(e){}
   var ddc=document.getElementById("catNotifDrop"); if(ddc)ddc.style.display="none";
   var url = linkUrlEnc ? decodeURIComponent(linkUrlEnc) : "";
+  if(pagina==='tarjeta' && url){ _catTarjetaAbrir(url); return; }
   // ── destinos que NO requieren cerrar el drawer ──
   if(pagina==='url' && url){ try{window.open(url,'_blank','noopener');}catch(e){} return; }
   if(pagina==='whatsapp'){ var wa = url ? url : "https://wa.me/5493515121193"; try{window.open(wa,'_blank','noopener');}catch(e){} return; }
@@ -3610,7 +3650,7 @@ function _catRenderNotifList(box, inPanel, bellMode){
     var ico = n.icono ? n.icono : (n.parcial ? "\u26a0\ufe0f" : "\ud83c\udf38");
     var col = n.parcial ? "#b8860b" : "#3fae74";
     var lp = n.link_pagina||"";
-    var hasLink = (lp==='producto' && n.link_id) || lp==='ofertas' || lp==='combos' || lp==='whatsapp' || (lp.indexOf('panel:')===0) || ((lp==='url'||lp==='marca'||lp==='familia'||lp==='busqueda') && n.link_url);
+    var hasLink = (lp==='producto' && n.link_id) || lp==='ofertas' || lp==='combos' || lp==='whatsapp' || (lp.indexOf('panel:')===0) || ((lp==='url'||lp==='marca'||lp==='familia'||lp==='busqueda'||lp==='tarjeta') && n.link_url);
     var prods=n.productos; if(typeof prods==='string'){try{prods=JSON.parse(prods);}catch(e){prods=null;}} if(!Array.isArray(prods))prods=null;
     var hasProds=!!(prods && prods.length);
     var acc="";
@@ -3620,7 +3660,9 @@ function _catRenderNotifList(box, inPanel, bellMode){
     var wrapClick="";
     if(hasProds && !rich){ wrapClick=" onclick=\"_catAbrirAvisos()\" style='cursor:pointer'"; }
     else if(hasLink && !hasProds){ wrapClick=" onclick=\""+linkCall+"\" style='cursor:pointer'"; }
-    var imgHtml=(n.imagen_url && !window._catImgMal[n.imagen_url])?("<img src='"+_catEsc(n.imagen_url)+"' loading='lazy' style='width:100%;max-height:160px;object-fit:cover;border-radius:9px;margin-top:.5rem;display:block' onerror=\"_catImgErr(this)\">"):"";
+    // 2026-12-24: tarjeta animada (link_pagina 'tarjeta'): se ve chiquita adentro de la notificación y al tocarla se abre en grande ahí mismo
+    var tjHtml=(lp==='tarjeta' && n.link_url)?_catTarjetaMini(n.id, n.link_url):"";
+    var imgHtml=tjHtml ? tjHtml : (n.imagen_url && !window._catImgMal[n.imagen_url])?("<img src='"+_catEsc(n.imagen_url)+"' loading='lazy' style='width:100%;max-height:160px;object-fit:cover;border-radius:9px;margin-top:.5rem;display:block' onerror=\"_catImgErr(this)\">"):"";
     var prodHtml="";
     if(hasProds && rich){
       prodHtml="<div style='margin-top:.5rem;display:flex;flex-direction:column;gap:.4rem'>";

@@ -889,6 +889,9 @@ function loadProds(){
       // 🎯 ?producto=<id> — viene desde card.html ("Ir al producto"): lleva a la tarjeta del producto para comprarlo.
       var _prodDeep=parseInt(urlParams.get('producto')||'0');
       if(_prodDeep && typeof _catIrAProducto==='function'){ setTimeout(function(){ _catIrAProducto(_prodDeep); }, 300); }
+      // 🎄 ?tarjeta=<nombre> — viene del aviso al celular: abre la tarjeta animada encima del catálogo (2026-12-24)
+      var _tjDeep=(urlParams.get('tarjeta')||'').toLowerCase();
+      if(/^[a-z0-9-]+$/.test(_tjDeep)){ setTimeout(function(){ if(typeof _catTarjetaAbrir==='function') _catTarjetaAbrir('tarjeta/'+_tjDeep+'/'); }, 600); }
     } catch(e){console.warn('[catalogo] error abriendo ficha preview:',e);}
     // Cargar pestañas y paneles juntos para que imagen_destacados esté disponible
     // 🐛 FIX 2026-05-21: ANTES había un setTimeout(3000) que retrasaba la carga de fichas
