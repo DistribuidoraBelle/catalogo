@@ -13,3 +13,11 @@ integrada; se abre y aparecen los perfumes como lingotes.
 - Voz Dante en dos tomas (0,3 s y 6,0 s), tiempos con Scribe; sonido de la puerta = el audio que trae Kling; música del intento anterior.
 - Render: `node rend.js esc2.html 150 405 fr` (escena) y `node rend.js esc2.html 0 150 ov solo` (subtítulos sobre el video de la puerta);
   Kling 24 fps → 30 con `minterpolate`.
+
+## Ajustes de Ger (2026-12-24) — versión aprobada para seguir
+- Video 15 % más rápido (`setpts=PTS/1.15`, voces con `atempo=1.15`): 11,7 s.
+- Voz adelante (`loudnorm I=-15` por toma); música desde el primer cuadro (fade-in 0,25 s), `loudnorm I=-20` × 0,85 y
+  sidechain suave (threshold 0,06, ratio 2). Con volumen 0,16 + ratio 3 la música "no se distinguía".
+- **Música elegida: la de celesta** (ElevenLabs music_v1, 14 s): "Sophisticated luxury fragrance advertisement, soft ambient pads,
+  delicate celesta and piano arpeggios, light pizzicato strings, airy and glamorous, golden and elegant, slow 80 bpm, subtle soft
+  pulse, no vocals". La electro-pop de antes: "horrible". Para la serie: música delicada, de perfumería.
