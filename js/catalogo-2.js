@@ -3352,8 +3352,7 @@ function _catTarjetaMini(id, url){
     "box-shadow:0 0 0 3px #fffdf7,0 0 0 5px #d81e2c,0 8px 20px rgba(0,0,0,.22)'>"+
     "<iframe src='"+u+"?mini=1' loading='lazy' tabindex='-1' title='Tarjeta' scrolling='no' style='width:390px;height:844px;border:0;transform:scale("+k.toFixed(4)+");transform-origin:0 0;pointer-events:none;display:block'></iframe>"+
     "<div style='position:absolute;inset:0'></div>"+
-  "</div>"+
-  "<div style='text-align:center;font-size:.7rem;font-weight:800;color:#a9763f;margin-top:.45rem'>Tocá la tarjeta para verla en grande</div>";
+  "</div>";
 }
 function _catTarjetaCerrar(){
   var m=document.getElementById('catTjModal'); if(!m) return;
@@ -3697,6 +3696,13 @@ function _catRenderNotifList(box, inPanel, bellMode){
     var ctaHtml="";
     if(hasLink && !hasProds && n.cta_texto){
       ctaHtml="<div style='margin-top:.55rem'><button onclick=\""+linkCall+"\" style='background:var(--accent,#c4965a);color:#fff;border:none;padding:.4rem .9rem;border-radius:8px;font-size:.74rem;font-weight:700;cursor:pointer;font-family:inherit'>"+_catEsc(n.cta_texto)+"</button></div>";
+    }
+    if(tjHtml){
+      // la notificación es SOLO la tarjeta (sin título ni texto): Ger, 2026-12-24
+      h+="<div style='position:relative;padding:.55rem .7rem .7rem;border-bottom:1px solid #f0e7d6;background:#fff'>"+tjHtml+
+          (acc?("<div style='position:absolute;top:.5rem;right:.5rem;display:flex;flex-direction:column;gap:.3rem'>"+acc+"</div>"):"")+
+        "</div>";
+      return;
     }
     h+="<div style='display:flex;gap:.55rem;padding:.7rem .7rem .7rem "+(nueva?".6rem":".85rem")+";border-bottom:1px solid #f0e7d6;background:#fff;"+(nueva?"border-left:3px solid #c4965a;":"")+"'>"+
         "<div style='font-size:1.05rem;flex-shrink:0;color:"+col+";line-height:1.4'>"+ico+"</div>"+

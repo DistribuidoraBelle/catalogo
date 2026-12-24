@@ -723,7 +723,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   Papá Noel y cascanueces CHICOS a los costados, B de Belle abajo; dibujos de `navidad/arte.js` + `papaGrande()` propio). **Ger: el
   texto es lo principal, los muñequitos al costado, todo en un solo bloque armónico, y tiene que leerse en chico.** Llega como
   notificación con `link_pagina = 'tarjeta'` y `link_url = 'tarjeta/navidad/'`: la campanita (`js/catalogo-2.js › _catTarjetaMini`)
-  la muestra ANIMADA y achicada adentro de la notificación (iframe escalado), y al tocarla se abre en grande encima del catálogo
+  la muestra ANIMADA y achicada adentro de la notificación (iframe escalado; **la notificación es SOLO la tarjeta**: sin título, texto ni cartelito —Ger—; el título y el texto se usan solo en el aviso al celular), y al tocarla se abre en grande encima del catálogo
   (`_catTarjetaAbrir` / `_catTarjetaCerrar`, ventana `#catTjModal`, anotada en la pila del atrás). **NO abrir un link nuevo** (Ger:
   "horrible así"). El aviso al celular abre `index.html?tarjeta=navidad` (`catalogo-1.js` lo detecta y abre la ventana) y lleva de
   imagen `tarjeta/navidad/aviso.jpg` (apaisada, armada con `aviso.html` + captura). Dentro de un iframe la tarjeta saca su link
