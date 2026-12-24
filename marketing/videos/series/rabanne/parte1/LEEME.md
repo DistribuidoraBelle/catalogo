@@ -19,3 +19,13 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
 - **Música más alegre** (sigue delicada): "Bright, uplifting and playful luxury fragrance advertisement music, delicate sparkling celesta and
   piano melody, light bouncy pizzicato strings, soft shaker and finger snaps, joyful and glamorous, elegant and happy, golden mood,
   108 bpm, major key, no vocals". La de 80 bpm le pareció "caída / triste".
+
+## v3 (2026-12-24, pedidos de Ger)
+- **Notas EN MOVIMIENTO, no pintadas en el fondo** ("son una foto, quiero que pasen por delante como antes"): fondos nuevos `bg2/<id>.png`
+  SIN notas flotando (solo detalles en el piso: corona, licor, rosa); las notas son recortes reales de `marketing/notas-recortes/` animados
+  en `piezas()`: 9 salen del frasco y flotan atrás (explosión + deriva + giro) y 4 grandes y desenfocadas cruzan por delante de la cámara.
+- **Al abrirse la bóveda se ven los 7 juntos**: escena `G` con `bg2/grupo.png` (7 pilas de lingotes en curva, puertas adentro) + los 7
+  frascos reales parados encima (sombra + reflejo), con acercamiento lento y un destello que los recorre; recién después se nombran uno por uno.
+- **Cierre aparte, la B estilo Rabanne**: lingote de oro grande (`bg2/lingote.png`, IA) con "LOS ENCONTRÁS EN / B. / BELLE /
+  distribuidora belle.com / FINE GOLD · 999.9" GRABADO por código (máscara `lingote-mascara.html` → hundido + borde de luz y sombra), con
+  brillo que lo recorre y destellos. Sin la B chiquita de abajo en esa placa.
