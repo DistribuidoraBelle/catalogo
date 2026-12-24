@@ -45,3 +45,13 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
 - **Notas prolijas**: solo recortes limpios (`CLEAN` en `index.html`; fuera la manzana partida, pétalos con borde borroso, avellana cortada,
   azafrán con flor, etc.), tres alturas ESPEJADAS a cada lado del frasco (`SLOTS`), cada nota entra deslizándose cuando Dante la nombra y queda
   flotando; adelante solo dos piezas grandes desenfocadas en las esquinas. Más tiempo al final de cada perfume (+0,85 s).
+
+## v5 (2026-12-24) — Ger rechazó la v4: "que se ahoga la luz y entra a la bóveda en otra toma"
+- **Una sola toma de verdad**: los 7 frascos 3D van ADENTRO del clip de Kling, en los estantes de lingotes que se ven al abrirse la
+  puerta (arriba del mueble el 1 Million; estante 1: Intense · Lucky · Elixir; estante 2: Royal · Million Gold · Gold Elixir), girados
+  hacia el centro para que se vea el canto. Seguimiento del interior con SIFT + RANSAC cuadro a cuadro (solo la zona de los estantes),
+  suavizado; máscara de la puerta = donde el cuadro no coincide con el interior del último cuadro (así la puerta los tapa al pasar).
+  `capa.html`/`capa.js` dibujan la capa de frascos (three.js, sin fondo) y `componer.py` arma: sombra de contacto, color del ambiente,
+  desenfoque parejo. El final del clip va en cámara lenta interpolada (minterpolate) + un acercamiento suave hacia los estantes.
+  Sin golpe de luz ni otra escena. (La bóveda 3D aparte de la v4, `escena.html`/`shot.js`, quedó sin usar.)
+- Fuera las dos notas grandes desenfocadas de adelante (pedido de Ger).
