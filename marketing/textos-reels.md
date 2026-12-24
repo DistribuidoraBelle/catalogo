@@ -1017,3 +1017,10 @@ Los encontrás en 👉 distribuidorabelle.com
 
 #perfumes #perfume #perfumesarabes #rayhaan #perfumesargentina
 ```
+
+## 49. Serie Rabanne · Parte 1 · El oro (la familia 1 Million)
+Paco Rabanne vestía a las modelos con metal… y sus perfumes son lingotes de oro. 🪙✨
+Abrimos la bóveda: 1 Million, Intense, Lucky, Elixir, Royal, Million Gold y Gold Elixir.
+¿Con cuál te quedás? Comentá el número 👇
+Los encontrás en distribuidorabelle.com
+#pacorabanne #1million #perfumes #perfumesoriginales #distribuidorabelle
