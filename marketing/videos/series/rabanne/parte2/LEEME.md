@@ -51,3 +51,5 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
 - Voz de la intro regrabada: "Rabán, parte dos… ¡Ínvictus! La familia de los ganadores."
 - Cierre: "los encontrás en" en la manuscrita + web en metal hecho por IA (cromo P2 / oro P1). **A Ger NO le gustó la letra de la
   web** (pendiente). La B 3D sigue igual. Parte 1 con música disco funk.
+- v5: la web pasó a la **letra del logo de Belle (Cormorant Garamond 700)** en el mismo metal que la B (cromo / oro), hecha con la
+  IA tomando de base el texto en esa letra y de material la B (675 créditos c/u). La versión deportiva gruesa de la web se descartó.
