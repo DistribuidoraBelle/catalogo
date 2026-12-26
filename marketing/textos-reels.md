@@ -1026,3 +1026,11 @@ Abrimos la bóveda y te mostramos la familia 1 Million completa: 1 Million, Inte
 Seguinos para ver las próximas partes de la serie 🔔
 #pacorabanne #rabanne #1million #onemillion #millionGold #perfumes #perfumeshombre #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
 (Portada: `marketing/videos/series/rabanne/parte1/portada.html`.)
+
+## 50. Serie Rabanne · Parte 2 · Invictus (la familia de los ganadores)
+El perfume con forma de trofeo 🏆 Salimos a la cancha con la familia Invictus completa: Invictus, Intense, Legend, Victory, Platinum, Victory Elixir, Parfum, Aqua, Victory Absolu y el nuevo Elixir. Cada uno con sus notas, para que elijas tu campeón.
+¿Con cuál te quedás? Comentá el número 👇
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver las próximas partes de la serie 🔔
+#pacorabanne #rabanne #invictus #invictusvictory #invictuselixir #invictusplatinum #perfumes #perfumeshombre #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
+(Portada: armada en Python con las piezas de la intro, ver `marketing/videos/series/rabanne/parte2/LEEME.md`.)
