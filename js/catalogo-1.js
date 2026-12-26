@@ -7518,42 +7518,36 @@ function rmCart(id){
     updateCartCount();
     renderDrawer();
     applyFilters();
-    _catToast('Restaurado','tok');
-  });
+    _catToastDeshacer('', null, {titulo:'Volvió al pedido', nombre:itemBackup.nombre, icono:'✓', ms:2200});
+  }, {nombre:itemBackup.nombre});
 }
 
 // Toast con botón "Deshacer" — para eliminaciones que el cliente puede revertir.
 // Estilo coherente con el catálogo (acento dorado, mismas tipografías).
-function _catToastDeshacer(mensaje, onUndo){
-  var prev = document.getElementById('_catToastUndo');
-  if(prev) prev.remove();
-  var t = document.createElement('div');
-  t.id = '_catToastUndo';
-  t.style.cssText = 'position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:var(--bg-card,#fff);color:var(--tx-main,#1a1a1a);border:1px solid var(--border,#e8e3db);border-left:4px solid var(--accent,#c4965a);padding:.7rem 1rem;border-radius:9px;font-size:.82rem;z-index:99999;box-shadow:0 6px 20px rgba(0,0,0,.18);max-width:90%;display:flex;align-items:center;gap:.7rem;animation:_catMoSlideIn .25s ease-out;font-family:inherit';
-  t.innerHTML =
-    "<span style='line-height:1.3'>"+_catEsc(mensaje)+"</span>"+
-    "<button id='_catToastUndoBtn' style='background:transparent;color:var(--accent,#c4965a);border:none;font-weight:700;font-size:.82rem;cursor:pointer;padding:.2rem .4rem;text-decoration:underline;font-family:inherit;flex-shrink:0'>Deshacer</button>";
+function _catToastDeshacer(mensaje, onUndo, op){
+  // 2026-12-26 (Ger: "hacelo más delicado"): mismo cartelito chico que "Agregado al pedido" (crema, borde de tinta), arriba de
+  // la barra del pedido o del menú de abajo; con el cajón del pedido abierto, centrado abajo del cajón.
+  op=op||{};
+  var prev=document.getElementById('catUndo'); if(prev){ clearTimeout(prev._t); prev.remove(); }
+  var t=document.createElement('div'); t.id='catUndo'; t.className='mca-box'; t.setAttribute('role','status');
+  var nom=String(op.nombre||'').replace(/\s*\|\s*(EDP|EDT|EDC|EDP INTENSE|EXTRAIT[^|]*|PARFUM[^|]*|EAU DE [^|]*|\d+\s*ML)\s*$/i,'').replace(/\s*\|\s*/g,' · ');
+  t.innerHTML='<span class="mca-ic mca-ic-x" aria-hidden="true">'+(op.icono||'−')+'</span><span class="mca-tx"><span class="mca-k">'+_catEsc(op.titulo||'Eliminado del pedido')+'</span>'+
+    '<span class="mca-n">'+_catEsc(nom||String(mensaje||'').replace(/^Eliminado:\s*/,''))+'</span></span>'+
+    (typeof onUndo==='function'?'<button type="button" class="mca-btn">Deshacer</button>':'');
   document.body.appendChild(t);
-  var timeoutId = null;
-  function quitar(){
-    t.style.transition = 'opacity .3s, transform .3s';
-    t.style.opacity = '0';
-    t.style.transform = 'translateX(-50%) translateY(8px)';
-    setTimeout(function(){if(t&&t.parentNode)t.remove();},310);
-  }
-  setTimeout(function(){
-    var btn = document.getElementById('_catToastUndoBtn');
-    if(btn){
-      btn.onclick = function(){
-        if(timeoutId) clearTimeout(timeoutId);
-        quitar();
-        if(typeof onUndo === 'function') onUndo();
-      };
-      btn.onmouseover = function(){this.style.color='#a07842';};
-      btn.onmouseout = function(){this.style.color='var(--accent,#c4965a)';};
-    }
-  }, 30);
-  timeoutId = setTimeout(quitar, 5000); // 5s para deshacer
+  // dónde va
+  var vis=function(e){ if(!e) return null; var cs=getComputedStyle(e); if(cs.display==='none'||cs.visibility==='hidden') return null; var r=e.getBoundingClientRect(); return (r.width&&r.height)?r:null; };
+  var dw=document.getElementById('drawer'), rd=(dw&&dw.classList.contains('open'))?vis(dw):null;
+  var ref=rd?null:(vis(document.getElementById('miniCart'))||vis(document.getElementById('bmBottom')));
+  if(rd){ var pie=dw.querySelector('.df'), pt=pie?pie.getBoundingClientRect().top:rd.bottom-200;   // justo arriba de "Total estimado"
+    t.style.left=Math.round(rd.left+rd.width/2)+'px'; t.style.bottom=Math.round(window.innerHeight-pt+10)+'px'; t.classList.add('sin-flecha'); }
+  else if(ref && ref.top>60){ t.style.left=Math.round(ref.left+ref.width/2)+'px'; t.style.bottom=Math.round(window.innerHeight-ref.top+12)+'px'; }
+  else { t.style.left='50%'; t.style.bottom='24px'; t.classList.add('sin-flecha'); }
+  void t.offsetWidth; t.classList.add('show');
+  var quitar=function(){ t.classList.remove('show'); setTimeout(function(){ if(t.parentNode) t.remove(); },320); };
+  var b=t.querySelector('.mca-btn');
+  if(b) b.onclick=function(e){ e.stopPropagation(); clearTimeout(t._t); quitar(); onUndo(); };
+  t._t=setTimeout(quitar, op.ms||5000);   // 5 s para deshacer
 }
 
 

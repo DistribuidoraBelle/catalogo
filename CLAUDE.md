@@ -930,6 +930,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   crema con borde de tinta y la bolita dorada de la barra, que sale de ARRIBA de la barra con una flechita (`#mcAviso`, estilos `#mcAvisoCss`
   en `index.html`, modo oscuro con `html[data-theme=dark]`): "Agregado al pedido", nombre (sin la concentración) y "2 × $53.000"; dura
   2,6 s, la barra late (`mc-pulso`) y tocarlo abre el pedido. `addCart` deja el nombre en `window._mcUlt`. Sin barra, sigue el cartel de siempre.
+  (3) **"Eliminado" con Deshacer, mismo cartelito chico** (`_catToastDeshacer(msg, onUndo, {nombre, titulo, icono, ms})`, `#catUndo`):
+  arriba de la barra del pedido o del menú de abajo; con el cajón del pedido abierto, justo arriba de "Total estimado" (`.df`). Al
+  deshacer avisa "Volvió al pedido". OJO: en `index.html` hay una regla del tema que pinta de negro a CUALQUIER `div` fijo abajo al centro
+  con estilos en línea (`body > div[style*="bottom:1.5rem"][style*="left:50%"]`): los carteles nuevos van con clase / id y estilos en
+  `<style>`, no en línea. (4) **Mientras se busca no se arma la tira de marcas de la pestaña** (`#mcWrapTab`, `_mcRender` en
+  `index.html`): al borrar la búsqueda vuelve (el envoltorio de `applyFilters` la rehace cuando cambia el estado).
 - **Panel admin · auditoría y tanda 1 (2026-12-10, pedido de Ger: "auditá todo belle.html").** Auditoría: 4 MB, 42 pantallas, ~2.300
   funciones; al entrar dispara ~61 consultas (ventas 9 veces, pedidos 7 —una trae los 2.068 pedidos con todo, ~1,6 MB—, productos 6 con
   columnas distintas), porque conviven el dashboard viejo y el "V2". Tanda 1 hecha (solo código, sin cambiar cómo funciona nada):
