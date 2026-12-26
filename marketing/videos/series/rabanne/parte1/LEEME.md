@@ -71,3 +71,6 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
 - Video 10 % más rápido (todo ×1,32) y pruebas de música: lujo moderno / disco funk / orquestal, y **arreglo propio del Bolero de Ravel**
   (obra de dominio público; la grabación generada es nuestra). Regla de Ger: música conocida solo si la OBRA es de dominio público y la
   GRABACIÓN es propia (nada de grabaciones de sellos ni temas de artistas de los 50 en adelante).
+
+## v8 (2026-12-26)
+- Música disco funk; notas ~35 % más grandes y más abiertas (mismos SLOTS que la Parte 2); cierre con "los encontrás en" en manuscrita + web en la letra del logo, en oro.
