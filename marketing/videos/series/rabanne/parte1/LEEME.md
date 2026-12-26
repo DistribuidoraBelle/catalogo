@@ -74,3 +74,4 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
 
 ## v8 (2026-12-26)
 - Música disco funk; notas ~35 % más grandes y más abiertas (mismos SLOTS que la Parte 2); cierre con "los encontrás en" en manuscrita + web en la letra del logo, en oro.
+- Final: se cortan los últimos 1,3 s (el fundido a negro se veía feo, pedido de Ger); el audio termina con un fundido de 0,35 s.

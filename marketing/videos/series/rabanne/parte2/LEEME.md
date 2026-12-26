@@ -55,3 +55,4 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
   IA tomando de base el texto en esa letra y de material la B (675 créditos c/u). La versión deportiva gruesa de la web se descartó.
 - v6: sin el zoom del frasco al final de la intro: el estadio se va a luz blanca y desde el blanco aparece el primer podio. Subtítulos de la intro vieja fuera.
 - v7: sacado el reflejo de la botella dada vuelta (`#rf`) que en la base de cada podio se veía como una marca de agua (Ger lo marcó). No volver a usar ese reflejo.
+- Final: se cortan los últimos 1,3 s (el fundido a negro se veía feo, pedido de Ger); el audio termina con un fundido de 0,35 s.
