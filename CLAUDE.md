@@ -921,6 +921,15 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   (celular 4× más lento + 4G); pestaña Árabes con productos 2,6 → 1,8 s; después de mostrarse no se mueve nada. Banco: `scratchpad/aud/aud.js
   <carpeta> <cpu> <3g|4g|wifi> [pre]` (con `W=1` lista cada pedido). **Ojo:** `_chequearVersion` (catalogo-2) recarga sola la página si
   hubo una publicación nueva y el carrito está vacío: con muchas publicaciones seguidas la página "se recarga sola". **Arreglado el 2026-12-24 (Ger: "salís y volvés y te lleva al inicio, y arriba aparece ?v=…"):** antes de recargar se guarda pestaña, búsqueda y altura en `sessionStorage belle_volver` y al cargar `_volverDondeEstaba` (en `catalogo-2.js`) saca el `?v=` de la dirección y deja al cliente donde estaba (5 min de validez); tampoco recarga si hay una ventana del catálogo abierta (`_catModalStack`).
+- **Búsqueda y aviso de "Agregado" (2026-12-26, Ger).** (1) Al cambiar lo que se busca (cualquier buscador que escriba en `#srch`:
+  el de la página, el de la barra de arriba y el frasquito viajero), `applyFilters` lleva la vista al principio de los resultados
+  (`_afIrAResultados` en `catalogo-1.js`: mide lo fijo de arriba bajando por el medio con `elementFromPoint`; si se escribe en el
+  buscador de la página deja ese buscador a la vista). Antes quedaba a la altura donde estabas. Solo cuando cambia el texto: agregar al
+  carrito llama a `applyFilters` y no mueve nada. (2) **"Agregado: $… x N" ya no es el cartel negro** (`#toast` tapaba la barra del pedido):
+  si está `#miniCart`, `showToast` de mensajes que empiezan con "Agregado" / "🔥 Oferta aplicada" lo cambia por `_mcAviso` = cartelito
+  crema con borde de tinta y la bolita dorada de la barra, que sale de ARRIBA de la barra con una flechita (`#mcAviso`, estilos `#mcAvisoCss`
+  en `index.html`, modo oscuro con `html[data-theme=dark]`): "Agregado al pedido", nombre (sin la concentración) y "2 × $53.000"; dura
+  2,6 s, la barra late (`mc-pulso`) y tocarlo abre el pedido. `addCart` deja el nombre en `window._mcUlt`. Sin barra, sigue el cartel de siempre.
 - **Panel admin · auditoría y tanda 1 (2026-12-10, pedido de Ger: "auditá todo belle.html").** Auditoría: 4 MB, 42 pantallas, ~2.300
   funciones; al entrar dispara ~61 consultas (ventas 9 veces, pedidos 7 —una trae los 2.068 pedidos con todo, ~1,6 MB—, productos 6 con
   columnas distintas), porque conviven el dashboard viejo y el "V2". Tanda 1 hecha (solo código, sin cambiar cómo funciona nada):

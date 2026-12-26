@@ -5788,6 +5788,10 @@ function _ordenarConRelevancia(prods, q){
 
 function applyFilters(){
   var q=norm(document.getElementById("srch").value||"");
+  // 2026-12-26 (Ger: "cuando buscás no aparece al principio, sino a la mitad, donde estabas"): si cambió lo que se busca,
+  // después de dibujar se lleva la vista al principio de los resultados.
+  if(window._afUltQ!==undefined && window._afUltQ!==q){ setTimeout(_afIrAResultados,0); }
+  window._afUltQ=q;
   var brand=document.getElementById("brandFilter").value;
   // ✨ NUEVO 2026-05-25: filtro "Inspirado en X"
   var inspF = (document.getElementById("inspiradoFilter") || {value:""}).value || "";
@@ -6961,6 +6965,7 @@ function addCart(id){
             oferta:ofertaSnapshot,
             isDecan:false};
   updateCartCount();
+  window._mcUlt={nombre:p.nombre, qty:st.qty, precio:price, t:Date.now()};
   showToast(ofertaSnapshot?"🔥 Oferta aplicada: "+fmt(price)+" x "+st.qty:"Agregado: "+fmt(price)+" x "+st.qty);
   applyFilters();
 }
@@ -7115,7 +7120,46 @@ function updateMiniCart(){
   bar.style.display="flex";
 }
 
-function showToast(msg){var t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");setTimeout(function(){t.classList.remove("show");},2000);}
+// Lleva la vista al principio de los resultados de la búsqueda (debajo de la barra fija de arriba).
+function _afIrAResultados(){
+  try{
+    if(typeof curTab!=='undefined' && (curTab==='notas'||curTab==='contacto')) return;
+    var lc=document.getElementById('listContainer'); if(!lc || !lc.offsetParent) return;
+    // si se está escribiendo en el buscador de la página (no el de la barra fija), que ese buscador quede a la vista
+    var ae=document.activeElement, sw=document.getElementById('catSearchWrap');
+    var obj=(ae && ae.id==='srch' && sw && sw.offsetParent)? sw : lc;
+    // alto de lo que queda fijo arriba (encabezado, pestañas…): primer punto, bajando por el medio, que no tapa nada fijo
+    var fijo=function(e){ for(;e && e!==document.body && e!==document.documentElement; e=e.parentElement){ var ps=getComputedStyle(e).position; if(ps==='fixed'||ps==='sticky') return true; } return false; };
+    var off=0, cx=Math.round(window.innerWidth/2);
+    for(var y=0; y<Math.min(260, window.innerHeight*0.4); y+=4){ var el=document.elementFromPoint(cx,y); if(!el || !fijo(el)){ off=y; break; } off=y+4; }
+    var top=obj.getBoundingClientRect().top;
+    if(top>=off-4 && top<=window.innerHeight*0.45) return;   // ya está a la vista, arriba
+    window.scrollTo(0, Math.max(0, Math.round(window.scrollY + top - off - 10)));
+  }catch(e){}
+}
+// 2026-12-26 (Ger: el aviso negro de "Agregado" tapaba el resumen del pedido): cuando está la barra del pedido abajo,
+// lo que se agregó aparece en un cartelito con el mismo estilo, que sale de arriba de esa barra.
+function _mcAviso(msg){
+  var bar=document.getElementById('miniCart'); if(!bar || bar.style.display==='none') return false;
+  var r=bar.getBoundingClientRect(); if(!r.width || r.top<40) return false;
+  var u=window._mcUlt; window._mcUlt=null; if(u && Date.now()-u.t>1500) u=null;
+  var esc=function(x){ return String(x==null?'':x).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var oferta=/oferta/i.test(msg);
+  var det=u? (u.qty+' × '+fmt(u.precio)) : String(msg).replace(/^[^:]*:\s*/,'');
+  var nom=u? String(u.nombre||'').replace(/\s*\|\s*(EDP|EDT|EDC|EDP INTENSE|EXTRAIT[^|]*|PARFUM[^|]*|EAU DE [^|]*|\d+\s*ML)\s*$/i,'').replace(/\s*\|\s*/g,' · ') : '';
+  var el=document.getElementById('mcAviso');
+  if(!el){ el=document.createElement('div'); el.id='mcAviso'; el.setAttribute('role','status'); el.setAttribute('aria-live','polite'); document.body.appendChild(el);
+    el.addEventListener('click',function(){ el.classList.remove('show'); if(typeof toggleCart==='function') toggleCart(); }); }
+  el.innerHTML='<span class="mca-ic" aria-hidden="true">'+(oferta?'🔥':'✓')+'</span><span class="mca-tx"><span class="mca-k">'+(oferta?'Oferta aplicada':'Agregado al pedido')+'</span>'+
+    (nom?'<span class="mca-n">'+esc(nom)+'</span>':'')+'<span class="mca-d">'+esc(det)+'</span></span>';
+  el.style.left=Math.round(r.left+r.width/2)+'px';
+  el.style.bottom=Math.round(window.innerHeight-r.top+12)+'px';
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  bar.classList.remove('mc-pulso'); void bar.offsetWidth; bar.classList.add('mc-pulso');
+  clearTimeout(el._t); el._t=setTimeout(function(){ el.classList.remove('show'); },2600);
+  return true;
+}
+function showToast(msg){ if(/^(agregad|🔥 oferta aplicada)/i.test(String(msg||'')) && _mcAviso(msg)) return; var t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");setTimeout(function(){t.classList.remove("show");},2000);}
 
 // Toast "rico" — múltiples líneas, dura más, info para acciones críticas
 // Útil cuando se confirma un pedido para que el cliente vea exactamente qué se procesó.
