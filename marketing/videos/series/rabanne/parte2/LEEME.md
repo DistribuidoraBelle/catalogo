@@ -32,3 +32,13 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
   armado con Python). Golpes y "whoosh" generados con ElevenLabs (efectos de sonido). Sin subtítulos durante la intro.
 - **Cierre legible** (Ger: "las letras del final no se ven nada"): "LOS ENCONTRÁS EN" en pastilla oscura con borde y la web grande en
   Playfair Display 800 dentro de un recuadro oscuro con borde (`cierre-b3d/finF.py`). La B 3D no cambió. Igual en la Parte 1.
+
+## Rechazos de Ger sobre los textos (2026-12-26) — NO repetir
+- Ger: la intro nueva (túnel + golpes + frascos) le GUSTÓ. Pidió sacar el título "El trofeo": el protagonista es **INVICTUS**.
+- Rechazó TODOS los estilos de texto probados: letras gruesas Montserrat/Cinzel con degradé dorado/plateado, 4 tipografías
+  (deportiva, ancha, serifa de lujo, futurista), editorial blanco, cine con destello azul, y **texto 3D extruido de metal**
+  ("parece hecho con el Word, muy berreta"). La B 3D del cierre SÍ le gusta (solo la B).
+- Recuadros y pastillas detrás del texto: NO ("desentonan con la calidad del video").
+- Lección: no seguir probando estilos a ciegas; pedirle una referencia (captura de un reel o publicidad) y copiar ESE nivel.
+- Pendiente: voz nueva de la intro grabada ("Rabán, parte dos… ¡Ínvictus! La familia de los ganadores", `voz/intro_new` en el
+  scratchpad, ya no existe); idea aprobada: INVICTUS como letras gigantes en la cancha (falta resolver CÓMO sin que se vea berreta).
