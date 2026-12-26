@@ -66,3 +66,8 @@ cierre "¿Con cuál te quedás? Comentá el número" con los 7 frascos numerados
   + una sombra suave al centro. La B: `bgold.png` = la B del logo (`marketing/marca/logoB_white.png`) pasada a oro pulido por código
   (relieve por mapa de altura, bandas de metal, brillo especular) con filete oscuro y sombra; un brillo la recorre (`#fsw` con máscara de la
   misma B), destellos, "LOS ENCONTRÁS EN" arriba y la web en una píldora negra con borde dorado y letras de oro. Escena `F` de `index.html`.
+
+## Música (2026-12-26)
+- Video 10 % más rápido (todo ×1,32) y pruebas de música: lujo moderno / disco funk / orquestal, y **arreglo propio del Bolero de Ravel**
+  (obra de dominio público; la grabación generada es nuestra). Regla de Ger: música conocida solo si la OBRA es de dominio público y la
+  GRABACIÓN es propia (nada de grabaciones de sellos ni temas de artistas de los 50 en adelante).
