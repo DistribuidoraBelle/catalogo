@@ -1020,7 +1020,9 @@ Los encontrás en 👉 distribuidorabelle.com
 
 ## 49. Serie Rabanne · Parte 1 · El oro (la familia 1 Million)
 Paco Rabanne vestía a las modelos con metal… y sus perfumes son lingotes de oro. 🪙✨
-Abrimos la bóveda: 1 Million, Intense, Lucky, Elixir, Royal, Million Gold y Gold Elixir.
+Abrimos la bóveda y te mostramos la familia 1 Million completa: 1 Million, Intense, Lucky, Elixir, Royal, Million Gold y Gold Elixir. Cada uno con sus notas, para que sepas cuál va con vos.
 ¿Con cuál te quedás? Comentá el número 👇
-Los encontrás en distribuidorabelle.com
-#pacorabanne #1million #perfumes #perfumesoriginales #distribuidorabelle
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver las próximas partes de la serie 🔔
+#pacorabanne #rabanne #1million #onemillion #millionGold #perfumes #perfumeshombre #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
+(Portada: `marketing/videos/series/rabanne/parte1/portada.html`.)
