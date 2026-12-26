@@ -12,3 +12,13 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
 - **Voz** Dante (`lineas.py`, mismos ajustes que la Parte 1), tiempos con Scribe (`stt.json`). Todo ×1,32 al final (como la Parte 1 v7+).
 - **Música**: arreglo propio generado de "En la gruta del rey de la montaña" (Grieg, dominio público; la grabación es nuestra).
 - Cierre: los 10 numerados en dos filas de 5 + la B de oro con la web (mismo cierre que la Parte 1, sobre el salón de trofeos).
+
+## v2 (2026-12-26, pedidos de Ger)
+- **Sin la bóveda** (era de la Parte 1): intro propia en el salón de trofeos (escena `I`): acercamiento lento, haces de luz, papelitos
+  plateados y dorados cayendo, "RABANNE / El trofeo / PARTE 2 · INVICTUS" en Cinzel + Cormorant. Hecha por código, sin créditos.
+- **Frascos bien apoyados**: base (`top`) medida sobre el BORDE DE ADELANTE de la tapa de cada podio (antes flotaban), sin el
+  balanceo vertical y con sombra de contacto oscura proporcional al frasco. El Victory Absolu va en el escalón de arriba.
+- **Notas más grandes** (~35 % más) y más hacia los costados.
+- **Música con fuerza todo el video**: nuevo arreglo de Grieg pedido "a full desde el primer segundo" (`grieg2`); medido: −14 dB parejo
+  de punta a punta (el anterior arrancaba en −38 dB).
+- **Cierre nuevo**: B 3D cromada + web elegante (ver `../cierre-b3d/`). La Parte 1 tiene el mismo cierre en oro.
