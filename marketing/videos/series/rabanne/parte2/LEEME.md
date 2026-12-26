@@ -42,3 +42,12 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
 - Lección: no seguir probando estilos a ciegas; pedirle una referencia (captura de un reel o publicidad) y copiar ESE nivel.
 - Pendiente: voz nueva de la intro grabada ("Rabán, parte dos… ¡Ínvictus! La familia de los ganadores", `voz/intro_new` en el
   scratchpad, ya no existe); idea aprobada: INVICTUS como letras gigantes en la cancha (falta resolver CÓMO sin que se vea berreta).
+
+## v4 (2026-12-26) — referencia de Ger: póster "CHAMPIONS" (cromo grueso + manuscrita blanca + copa adelante)
+- INVICTUS: lo dibuja la IA (gpt-image-2.5 con edición, 675 créditos) tomando de base una palabra armada por código (para que
+  la ortografía salga bien) y de estilo un recorte SOLO de la palabra de la referencia (la imagen entera la bloquea la moderación:
+  tiene escudos y jugadores). Fondo transparente. "la familia" / "de los ganadores" / "parte 2" en Yellowtail blanca (`textos-manuscrita.html`).
+  El Invictus sube ADELANTE de la palabra, como la copa del póster. Armado: `intro3.py` (Python, sobre los cuadros del clip de Kling).
+- Voz de la intro regrabada: "Rabán, parte dos… ¡Ínvictus! La familia de los ganadores."
+- Cierre: "los encontrás en" en la manuscrita + web en metal hecho por IA (cromo P2 / oro P1). **A Ger NO le gustó la letra de la
+  web** (pendiente). La B 3D sigue igual. Parte 1 con música disco funk.
