@@ -12,3 +12,11 @@ Orden: Phantom 2021 (Fragrantica 68226) · Legion 2022 (71654) · Parfum 2023 (8
 - Música: arreglo propio de "Marte, el que trae la guerra" (Holst, dominio público) en clave sci-fi, a full todo el video.
 - Subtítulos: espacio entre palabras 30 (con 16 el contorno de las palabras sin resaltar se pisaba: "Elfrascoesun…").
 - Cierre: igual que las otras partes (B cromada + manuscrita + web en letra del logo). Ya cortado el fundido final.
+
+## v2 (2026-12-26, pedidos de Ger)
+- Intro: brazos robóticos que bajan desde arriba traen cada letra de PHANTOM (la palabra de la IA cortada en 7 letras) y la arman
+  letra por letra; otro brazo baja el frasco y lo suelta adelante. Brazo: imagen generada (190 créditos) recortada con rembg (`arm2.png`
+  en el scratchpad; se rehace con el mismo pedido). Todo en `intro3.py`.
+- Notas: cada nota la sostiene un brazo que cuelga desde arriba (inclinado 72°, en `piezas()`), sin flotar sola.
+- El primer Phantom (Fragrantica 68226) venía con las partes de vidrio semitransparentes: se le pone debajo un relleno gris acero del
+  mismo contorno (si se vuelve a bajar la botella, repetir).

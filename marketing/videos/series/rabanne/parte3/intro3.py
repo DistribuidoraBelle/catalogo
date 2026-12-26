@@ -6,6 +6,23 @@ T='../p2/tipo/'
 INV=Image.open('PH.png');P2=Image.open('S3_p3.png');FAM=Image.open('S3_fam.png');GAN=Image.open('S3_fut.png')
 B=["68226","71654","81927","89717","101370","120953"]
 bots={b:Image.open('bot/b%s.png'%b).convert('RGBA') for b in B}
+CUTS=[0,156,350,496,671,807,1065,1215];LET=[Image.open('L%d.png'%i) for i in range(7)]
+ARM=Image.open('arm2.png').rotate(-90,expand=True);AS=0.55;ARM=ARM.resize((int(ARM.size[0]*AS),int(ARM.size[1]*AS)),Image.LANCZOS);GX,GY=149*AS,1195*AS
+WS=0.85;WL=540-1215*WS/2;WY=1010
+def arm_at(dst,hx,hy,op=1.0):
+    a=ARM if op>=1 else ARM.copy()
+    if op<1: a.putalpha(a.split()[3].point(lambda v:int(v*op)))
+    dst.alpha_composite(a,(int(hx-GX),int(hy-GY)))
+def letters(dst,t):
+    for i in range(7):
+        t0=1.05+i*0.13;k=cl((t-t0)/0.36)
+        if k<=0: continue
+        e=e5(k);L=LET[i];sc=WS*(1+0.05*cl((t-2.2)/4))
+        w,h=L.size;Li=L.resize((int(w*sc),int(h*sc)),Image.LANCZOS)
+        cx=WL+(CUTS[i]+CUTS[i+1])/2*WS;cy=WY-(1-e)*1000
+        dst.alpha_composite(Li,(int(cx-Li.size[0]/2),int(cy-Li.size[1]/2)))
+        r=cl((t-t0-0.36)/0.3)  # release & retract
+        if r<1: arm_at(dst,cx,cy-Li.size[1]/2+10-e5(r)*1100)
 def h(i): return (math.sin(i*127.1+311.7)*43758.5453)%1
 def bgframe(t):
     fi=t/2.2*75 if t<2.2 else 75+(t-2.2)/(6.64-2.2)*46
@@ -27,14 +44,14 @@ for n in range(199):
     t=n/30;im=bgframe(t)
     if 0.98<=t<2.2:
         k=cl((t-0.98)/0.2);s=1+1.5*(1-k)**3
-        put(im,P2,540,880,s*(1+0.05*cl((t-1.2)/1)),cl((t-0.98)/0.06)*(1-cl((t-2.1)/0.1)))
+        put(im,P2,540,330,s*(1+0.05*cl((t-1.2)/1)),cl((t-0.98)/0.06)*(1-cl((t-2.1)/0.1)))
+    letters(im,t)
     if t>=2.2:
         lt=t-2.2;zz=0
         k=cl(lt/0.22);s=(1+0.6*(1-k)**3)*(1+0.05*cl(lt/4))
         # dark vignette behind word
         v=Image.new('RGBA',im.size,(0,0,0,0));
-        put(im,glow(INV,0.5),540,1010,s*0.85,cl(lt/0.06)*(1-zz))
-        put(im,INV,540,1010,s*0.85,cl(lt/0.06)*(1-zz))
+        pass
         if t>=3.4: put(im,FAM,540,690,1.0,1-zz,wipe=cl((t-3.4)/0.55))
         if t>=4.0: put(im,GAN,540,1665,1.0,1-zz,wipe=cl((t-4.0)/0.6))
         # other 9 bottles drop along the bottom
@@ -49,11 +66,12 @@ for n in range(199):
             im.alpha_composite(bb,(int(x-bw/2),int(y-bh-(1-ee)*300)))
         # hero bottle rises in front of the word
         kb=e5(cl((t-2.45)/0.45));hb=520
-        bi=bots[B[0]];sc=(0.6+0.4*kb);bw=int(bi.size[0]*hb/bi.size[1]*sc);bh=int(hb*sc)
-        bb=bi.resize((bw,bh),Image.LANCZOS);bb.putalpha(bb.split()[3].point(lambda v:int(v*kb)))
-        cy=1610+(1-kb)*250
-        sh=bb.split()[3].filter(ImageFilter.GaussianBlur(20));sd=Image.new('RGBA',bb.size,(0,0,0,255));sd.putalpha(sh.point(lambda v:int(v*.7)))
-        im.alpha_composite(sd,(int(540-bw/2)+10,int(cy-bh)+25));im.alpha_composite(bb,(int(540-bw/2),int(cy-bh)))
+        bi=bots[B[0]];bw=int(bi.size[0]*hb/bi.size[1]);bb=bi.resize((bw,hb),Image.LANCZOS)
+        cy=1610-(1-kb)*1300
+        sh=bb.split()[3].filter(ImageFilter.GaussianBlur(20));sd=Image.new('RGBA',bb.size,(0,0,0,255));sd.putalpha(sh.point(lambda v:int(v*.7*kb)))
+        im.alpha_composite(sd,(int(540-bw/2)+10,int(cy-hb)+25));im.alpha_composite(bb,(int(540-bw/2),int(cy-hb)))
+        r=cl((t-2.95)/0.35)
+        if r<1: arm_at(im,540,cy-hb+30-e5(r)*1300)
     sh=0
     for p0,amp in [(0.98,16),(2.2,36)]:
         d=t-p0
