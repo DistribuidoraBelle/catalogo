@@ -29,3 +29,10 @@ Orden: Phantom 2021 (Fragrantica 68226) · Legion 2022 (71654) · Parfum 2023 (8
 - Notas: cada ingrediente viene YA agarrado por una pinza robótica en la misma imagen (generadas: 3 imágenes en columna con la pinza
   entrando desde la izquierda, 190 c/u, cortadas por filas → `nh/<nota>.png`, tamaños en `notas-pinzas.json`). Entran de costado,
   una fila por nota (y=540/850/1170), la de la derecha espejada. Descartado: pinzas colgando de arriba (tapaban las otras notas).
+
+## v4 (2026-12-26)
+- El "corte brusco" entre la intro y el primer perfume era UN cuadro en blanco: `rend.js` sacaba la captura antes de que cargara el
+  fondo nuevo al empezar cada tanda. Ahora espera a que carguen todas las imágenes de cada cuadro (vale para todas las series).
+- Intro 1,24 s más corta (de 6,64 a 5,4 antes de acelerar): se reduce a la mitad el silencio después de "la familia del futuro";
+  el clip de Kling se reparte en 162 cuadros. Todos los tiempos corridos.
+- Phantom Elixir (101370): las patas venían semitransparentes en la foto ("pie roto"); relleno de acero debajo, como el Phantom 2021.
