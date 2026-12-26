@@ -29,7 +29,7 @@ for n in range(199):
         k=cl((t-0.98)/0.2);s=1+1.5*(1-k)**3
         put(im,P2,540,880,s*(1+0.05*cl((t-1.2)/1)),cl((t-0.98)/0.06)*(1-cl((t-2.1)/0.1)))
     if t>=2.2:
-        lt=t-2.2;zz=e5(cl((t-6.1)/0.54))
+        lt=t-2.2;zz=0
         k=cl(lt/0.22);s=(1+0.6*(1-k)**3)*(1+0.05*cl(lt/4))
         # dark vignette behind word
         v=Image.new('RGBA',im.size,(0,0,0,0));
@@ -65,7 +65,14 @@ for n in range(199):
     for p0,amp in [(2.2,0.95),(0.98,0.3)]:
         d=t-p0
         if 0<=d<0.3: fl=max(fl,amp*(1-d/0.3))
-    fl=max(fl,cl((t-6.52)/0.12))
+    L2=cl((t-5.85)/0.79)
+    if L2>0:
+        rgb=im.convert('RGB');bl=rgb.filter(ImageFilter.GaussianBlur(40))
+        from PIL import ImageChops
+        rgb=ImageChops.screen(rgb,ImageEnhance.Brightness(bl).enhance(0.6+2.0*L2**1.5))
+        rgb=ImageEnhance.Brightness(rgb).enhance(1+1.2*L2**2)
+        rgb=Image.blend(rgb,Image.new('RGB',rgb.size,(255,255,255)),L2**2.2)
+        im=rgb.convert('RGBA')
     if fl>0: im=Image.blend(im.convert('RGB'),Image.new('RGB',im.size,(255,255,255)),fl).convert('RGBA')
     im.convert('RGB').save('fr/f%04d.jpg'%n,quality=92)
 print('ok')

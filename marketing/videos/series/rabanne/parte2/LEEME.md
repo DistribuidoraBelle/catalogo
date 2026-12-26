@@ -53,3 +53,4 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
   web** (pendiente). La B 3D sigue igual. Parte 1 con música disco funk.
 - v5: la web pasó a la **letra del logo de Belle (Cormorant Garamond 700)** en el mismo metal que la B (cromo / oro), hecha con la
   IA tomando de base el texto en esa letra y de material la B (675 créditos c/u). La versión deportiva gruesa de la web se descartó.
+- v6: sin el zoom del frasco al final de la intro: el estadio se va a luz blanca y desde el blanco aparece el primer podio. Subtítulos de la intro vieja fuera.
