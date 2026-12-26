@@ -20,3 +20,12 @@ Orden: Phantom 2021 (Fragrantica 68226) · Legion 2022 (71654) · Parfum 2023 (8
 - Notas: cada nota la sostiene un brazo que cuelga desde arriba (inclinado 72°, en `piezas()`), sin flotar sola.
 - El primer Phantom (Fragrantica 68226) venía con las partes de vidrio semitransparentes: se le pone debajo un relleno gris acero del
   mismo contorno (si se vuelve a bajar la botella, repetir).
+
+## v3 (2026-12-26) — Ger: "las manitos que ponen el título, malísima calidad; todo en la misma toma"; notas "que salgan de los costados"
+- Intro = UN clip de Kling (2.121) entre dos imágenes generadas sobre la fábrica (675 c/u, referencia: fábrica + PHANTOM cromo):
+  inicio con P-H-A-N ya paradas y los brazos de la fábrica bajando T-O-M; final con PHANTOM gigante armado detrás de la plataforma.
+  Estirado ×1,32 (se ve a velocidad real). El último cuadro es el fondo del primer perfume (sin destello entre la intro y el Phantom).
+  Sin textos encima. Se descartaron los brazos pegados por código y las letras que bajaban.
+- Notas: cada ingrediente viene YA agarrado por una pinza robótica en la misma imagen (generadas: 3 imágenes en columna con la pinza
+  entrando desde la izquierda, 190 c/u, cortadas por filas → `nh/<nota>.png`, tamaños en `notas-pinzas.json`). Entran de costado,
+  una fila por nota (y=540/850/1170), la de la derecha espejada. Descartado: pinzas colgando de arriba (tapaban las otras notas).
