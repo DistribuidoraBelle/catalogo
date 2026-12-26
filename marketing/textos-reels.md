@@ -1034,3 +1034,11 @@ El perfume con forma de trofeo 🏆 Salimos a la cancha con la familia Invictus 
 Seguinos para ver las próximas partes de la serie 🔔
 #pacorabanne #rabanne #invictus #invictusvictory #invictuselixir #invictusplatinum #perfumes #perfumeshombre #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
 (Portada: armada en Python con las piezas de la intro, ver `marketing/videos/series/rabanne/parte2/LEEME.md`.)
+
+## 51. Serie Rabanne · Parte 3 · Phantom (la familia del futuro)
+El perfume que es un robot 🤖 Entramos a la fábrica y te mostramos la familia Phantom completa: Phantom, Legion, Parfum, Intense, Elixir y el nuevo In Red. Cada uno con sus notas, para que encuentres el tuyo.
+¿Con cuál te quedás? Comentá el número 👇
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver las próximas partes de la serie 🔔
+#pacorabanne #rabanne #phantom #phantomparfum #phantomelixir #phantominred #perfumes #perfumeshombre #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
+(Portada: último cuadro de la intro + "Serie Rabanne · parte 3" + el Phantom en la plataforma + "la familia del futuro" + B + web.)
