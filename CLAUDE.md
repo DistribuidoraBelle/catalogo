@@ -38,6 +38,8 @@
   `marketing/videos/` (≈1 GB, incluidos los de `vibras/` y las series): quedan solo los archivos de texto (guiones, motores html/js/py,
   json). `.gitignore` bloquea esas extensiones bajo `marketing/videos/`. Ger guarda los videos en su compu: se le mandan desde el scratchpad
   (efímero) y NO se commitean. Para volver a renderizar una serie hay que regenerar/bajar de nuevo las imágenes y audios (o pedírselos a Ger).
+- **Textos para Instagram (pedido de Ger, 2026-12-26):** cada vez que le pases un texto para publicar (descripción del reel, historia,
+  hashtags), mandáselo SIEMPRE dentro de un recuadro de código (bloque con ``` ) para que lo copie de un toque, con los hashtags adentro.
 - **Palabras prohibidas en textos/voz:** "goloso/golosa" (Ger: "queda feo, es como decir trola"). Usar "dulce", "dulce y seductora", etc.
 
 ## Arquitectura

@@ -343,3 +343,7 @@ BdC EDP 25967, Y EDP 50757, My Way 62036, Le Male Elixir Absolu 101529, Absolu A
   OJO: si el prompt nombra la marca/el perfume ("Paco Rabanne 1 Million") la moderación lo bloquea (y cobra igual): pedir "EMPTY spot".
 - Se le mostraron 3 direcciones (A oro + notas flotando, B bóveda de banco con pedestal, C rojo pop con malla de metal). Falta que elija.
 - Ger pidió COMBINAR A y B: bóveda con el logo real grabado (IA + logo puesto por código) que se abre (Kling) y adentro el perfume sobre lingotes. Música de perfumería (celesta), voz adelante, 15 % más rápido. Ver `marketing/videos/series/rabanne/prueba-boveda/LEEME.md`.
+
+
+## Regla de entrega de textos (2026-12-26)
+Todo texto para Instagram (descripción, historia, hashtags) se le pasa a Ger dentro de un recuadro de código (``` … ```) para copiar y pegar.
