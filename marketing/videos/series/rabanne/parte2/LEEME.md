@@ -22,3 +22,13 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
 - **Música con fuerza todo el video**: nuevo arreglo de Grieg pedido "a full desde el primer segundo" (`grieg2`); medido: −14 dB parejo
   de punta a punta (el anterior arrancaba en −38 dB).
 - **Cierre nuevo**: B 3D cromada + web elegante (ver `../cierre-b3d/`). La Parte 1 tiene el mismo cierre en oro.
+
+## v3 (2026-12-26) — Ger: "la intro parece un PowerPoint berreta, tiene que atrapar al instante"
+- **Intro con gancho**: clip de Kling 2.5 (2.121 créditos) desde una foto generada del túnel de un estadio (190 créditos): la cámara
+  corre por el túnel y sale a la cancha. 0–2,2 s el túnel va acelerado; al salir, destello + golpe. Encima (escena `I`, se renderiza
+  transparente con `solo` y se pega sobre los cuadros del clip): "RABANNE" → "PARTE 2" que cae de golpe con temblor → "EL TROFEO"
+  gigante dorado con explosión de papelitos → "LA FAMILIA INVICTUS" + los 10 frascos cayendo numerados + "10 PERFUMES" → "DE LOS
+  GANADORES" → el Invictus 1 vuela a cámara y destello al primer podio. Temblor de pantalla también sobre el fondo (misma fórmula en el
+  armado con Python). Golpes y "whoosh" generados con ElevenLabs (efectos de sonido). Sin subtítulos durante la intro.
+- **Cierre legible** (Ger: "las letras del final no se ven nada"): "LOS ENCONTRÁS EN" en pastilla oscura con borde y la web grande en
+  Playfair Display 800 dentro de un recuadro oscuro con borde (`cierre-b3d/finF.py`). La B 3D no cambió. Igual en la Parte 1.
