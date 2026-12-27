@@ -10,6 +10,11 @@
   feedback sin filtro ("esto está horrible", "lo hizo una señora de 70 años"). No te pongas a la
   defensiva: iterá rápido. **Odia lo genérico/amateur**; quiere cosas **pro, de calidad superior**.
 - Email: `gerzini@hotmail.com` — **privado**, solo para identificarlo. Nunca compartirlo con servicios externos.
+- **REGLA DE ORO (pedido de Ger, 2026-12-27): hacer EXACTAMENTE lo que pide, nada más.** Cambiar solo lo que
+  nombró; no tocar ángulo, encuadre, forma, colores ni nada que no pidió, ni "mejorar" por iniciativa propia.
+  Si una indicación es ambigua, preguntar ANTES de generar/cambiar, no adivinar. Cuando pasa una foto o imagen
+  de referencia ("seguí la foto"), copiarla tal cual. (Origen: la cocina de su casa con IA; se gastaron muchas
+  vueltas por cambiar cosas que no pidió y por ubicar mal la heladera.)
 
 ## Reglas de marketing / UX cara al cliente (IMPORTANTE)
 - **NUNCA** mostrar al cliente señales negativas o internas: "nunca se vendió", "sin vender hace X días",
