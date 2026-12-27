@@ -11,3 +11,11 @@ Orden: Lady Million 2010 (Fragrantica 9045) · Privé 2016 (37699) · Lucky 2018
   `marketing/notas-recortes` + magnolia/tuberosa sin las pinzas + mirabel generada aparte.
 - Música: arreglo propio de la "Danza del Hada de Azúcar" (Tchaikovsky, dominio público) en clave de desfile de moda.
 - Cierre: B de oro + manuscrita + web en letra del logo (oro).
+- COMPLETA (2026-12-27, 86 s; Ger: "te estás dejando muchos afuera"): 13 frascos en orden de salida: Lady Million 2010 ·
+  Absolutely Gold 2012 (15952, recortado sin la caja; notas frambuesa/jazmín/azahar) · Eau My Gold! 2014 (24913, mango/pomelo/
+  azahar) · Merry Millions 2015 (32985, colección, viene en su caja) · Privé 2016 · EDP Collector 2017 (47197) · Monopoly
+  Collector 2017 (47200, en su caja) · Lucky 2018 · Empire 2019 · Pac-Man Collector 2019 (54962) · Empire Collector 2020 (61757)
+  · Fabulous 2021 · Royal 2023. Las de colección llevan las notas de su jugo (original o Empire).
+- 7 joyerías nuevas (edición de la original, 433 c/u): oro puro, de día, Navidad, bóveda, sala de juegos, arcade retro, cuarzo rosa.
+- Notas grandes a los costados a media altura (como Fame), sin palitos. Cartel con nombre que se achica si no entra
+  (`plate`). Cierre con 13 frascos en filas de 5. Música más larga (120 s, mismo arreglo) sin el silencio inicial.
