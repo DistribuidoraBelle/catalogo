@@ -10,3 +10,6 @@ Aqua, Legend, Blossom y Solar quedaron afuera (sin notas confirmadas).
 - Notas: pedido de Ger, las TRES juntas abajo (filas 1000/1200/1400 a los costados de la plataforma), ninguna arriba. Sin palitos.
 - Música: pedido de Ger, clásica MUY conocida y con power → arreglo propio de "La cabalgata de las valquirias" (Wagner, dominio
   público) a toda potencia desde el primer segundo.
+- v3 (pedido de Ger): sin el golpe (impacto) después de "Olympéa" en la intro; notas en filas 1170/1320/1465 (las tres juntas
+  abajo, ninguna al lado del frasco); en el cartel final la fila de abajo va centrada (`nb`); la B del cierre en MÁRMOL MARFIL
+  (`cierre-b3d/b.html?tema=marmol`, secuencia `bm`), la web sigue en oro.
