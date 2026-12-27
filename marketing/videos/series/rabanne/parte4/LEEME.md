@@ -19,3 +19,4 @@ Orden: Lady Million 2010 (Fragrantica 9045) · Privé 2016 (37699) · Lucky 2018
 - 7 joyerías nuevas (edición de la original, 433 c/u): oro puro, de día, Navidad, bóveda, sala de juegos, arcade retro, cuarzo rosa.
 - Notas grandes a los costados a media altura (como Fame), sin palitos. Cartel con nombre que se achica si no entra
   (`plate`). Cierre con 13 frascos en filas de 5. Música más larga (120 s, mismo arreglo) sin el silencio inicial.
+- v2 completa (Ger): sin Merry Millions ni Monopoly (venían en caja); Absolutely Gold y Empire Collector con las fotos que mandó Ger (fondo blanco recortado; Absolutely Gold enderezado 8°). 11 frascos, cierre en filas de 4.

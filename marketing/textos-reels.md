@@ -1068,7 +1068,7 @@ Seguinos para ver más series de perfumes 🔔
 (Portada: FAME de marquesina en la alfombra roja + "Serie Rabanne · parte 6" + Fame parada en la alfombra + "la familia de las estrellas" + B + web en oro.)
 
 ## 52b. Serie Rabanne · Parte 4 · Lady Million COMPLETA (reemplaza al 52)
-El perfume que es un diamante 💎 Entramos a la joyería con la familia Lady Million COMPLETA: Lady Million, Absolutely Gold, Eau My Gold!, Merry Millions, Privé, Collector, Monopoly, Lucky, Empire, Pac-Man, Empire Collector, Fabulous y Royal. Cada una con sus notas, para que encuentres la tuya.
+El perfume que es un diamante 💎 Entramos a la joyería con la familia Lady Million COMPLETA: Lady Million, Absolutely Gold, Eau My Gold!, Privé, Collector, Lucky, Empire, Pac-Man, Empire Collector, Fabulous y Royal. Cada una con sus notas, para que encuentres la tuya.
 ¿Con cuál te quedás? Comentá el número 👇
 📍 Los encontrás en distribuidorabelle.com
 Seguinos para ver las próximas partes de la serie 🔔
