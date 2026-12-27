@@ -1050,3 +1050,11 @@ El perfume que es un diamante 💎 Entramos a la joyería y te mostramos la fami
 Seguinos para ver las próximas partes de la serie 🔔
 #pacorabanne #rabanne #ladymillion #ladymillionprive #ladymillionroyal #ladymillionfabulous #perfumes #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
 (Portada: último cuadro de la intro + "Serie Rabanne · parte 4" + Lady Million en la plataforma + "la familia de las joyas" + B + web en oro.)
+
+## 53. Serie Rabanne · Parte 5 · Olympéa (la familia de las diosas)
+Bienvenidos al Olimpo 🏛️✨ Te mostramos la familia Olympéa: Olympéa, Intense, Flora, Parfum y Absolu. Cada diosa con sus notas, para que encuentres la tuya.
+¿Con cuál te quedás? Comentá el número 👇
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver las próximas partes de la serie 🔔
+#pacorabanne #rabanne #olympea #olympeaintense #olympeaflora #olympeaparfum #olympeaabsolu #perfumes #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
+(Portada: último cuadro de la intro con OLYMPĒA en mármol + "Serie Rabanne · parte 5" + Olympéa en la plataforma + "la familia de las diosas" + B de mármol + web en oro.)
