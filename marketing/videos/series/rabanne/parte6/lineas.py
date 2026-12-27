@@ -1,0 +1,12 @@
+L=[("intro","Rabán, parte seis... ¡Féim! La familia de las estrellas."),
+("74962","La estrella original. Féim: mango, jazmín e incienso."),
+("79469","Vestida de rosa. Féim Blúming Pink, edición de colección: mango, jazmín e incienso."),
+("83498","La más magnética. Féim Parfúm: mango, incienso y sándalo."),
+("89716","La más solar. Féim Intense: agua de coco, ylang-ylang y sándalo."),
+("120952","La enamorada. Féim In Lov: frutilla, iris y vainilla."),
+("141395","Lista para la nieve. Féim Wínter Crash, edición de colección: mango, jazmín e incienso."),
+("148785","La más frutal. Féim Pink: mora, frambuesa y pimienta rosa."),
+("145955","Llegan las Gómis. Cítrus Suíti: limón confitado, azahar y leche."),
+("145954","Márshmalou Béibi: frambuesa, malvavisco y vainilla."),
+("145956","Y Píchi Gerl: durazno, crema chantilly y sándalo."),
+("out","")]
