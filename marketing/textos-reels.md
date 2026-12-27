@@ -1058,3 +1058,11 @@ Bienvenidos al Olimpo 🏛️✨ Te mostramos la familia Olympéa: Olympéa, Int
 Seguinos para ver las próximas partes de la serie 🔔
 #pacorabanne #rabanne #olympea #olympeaintense #olympeaflora #olympeaparfum #olympeaabsolu #perfumes #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
 (Portada: último cuadro de la intro con OLYMPĒA en mármol + "Serie Rabanne · parte 5" + Olympéa en la plataforma + "la familia de las diosas" + B de mármol + web en oro.)
+
+## 54. Serie Rabanne · Parte 6 · Fame (la familia de las estrellas)
+Luces, cámara… ¡FAME! 🌟📸 Te mostramos la familia completa: Fame, Blooming Pink, Parfum, Intense, In Love, Winter Crush, Pink y las tres Gummies: Citrus Sweety, Marshmallow Baby y Peachy Girl. Cada estrella con sus notas, para que encuentres la tuya.
+¿Con cuál te quedás? Comentá el número 👇
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver más series de perfumes 🔔
+#pacorabanne #rabanne #fame #rabannefame #fameparfum #fameintense #fameinlove #famepink #famegummies #perfumes #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
+(Portada: FAME de marquesina en la alfombra roja + "Serie Rabanne · parte 6" + Fame parada en la alfombra + "la familia de las estrellas" + B + web en oro.)

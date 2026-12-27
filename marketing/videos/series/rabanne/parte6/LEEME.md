@@ -10,3 +10,6 @@ Marshmallow Baby (145954) · Peachy Girl (145956), los tres 2026.
 - Notas grandes a los costados (filas 840/1100/1350). Cartel final con 10 frascos en 2 filas de 5.
 - Música: arreglo propio de "Les Toreadors" (Carmen, Bizet, dominio público), con power desde el primer segundo.
 - `rend.js` saltea cuadros existentes: borrar antes de re-renderizar. Revisado el video final perfume por perfume.
+- v2 (Ger): la B del cierre en MARQUESINA de lamparitas como FAME (imagen prendida 918 + apagada 433; `cierre-b3d/finM.py`:
+  aparece apagada, ~1 s real después se prende en barrido de izquierda a derecha con destello, recién ahí la web). Música: se
+  recortan los primeros 1,3 s de la pista (arrancaba en silencio) para que el power suene desde el primer cuadro.
