@@ -1066,3 +1066,17 @@ Luces, cámara… ¡FAME! 🌟📸 Te mostramos la familia completa: Fame, Bloom
 Seguinos para ver más series de perfumes 🔔
 #pacorabanne #rabanne #fame #rabannefame #fameparfum #fameintense #fameinlove #famepink #famegummies #perfumes #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
 (Portada: FAME de marquesina en la alfombra roja + "Serie Rabanne · parte 6" + Fame parada en la alfombra + "la familia de las estrellas" + B + web en oro.)
+
+## 52b. Serie Rabanne · Parte 4 · Lady Million COMPLETA (reemplaza al 52)
+El perfume que es un diamante 💎 Entramos a la joyería con la familia Lady Million COMPLETA: Lady Million, Absolutely Gold, Eau My Gold!, Merry Millions, Privé, Collector, Monopoly, Lucky, Empire, Pac-Man, Empire Collector, Fabulous y Royal. Cada una con sus notas, para que encuentres la tuya.
+¿Con cuál te quedás? Comentá el número 👇
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver las próximas partes de la serie 🔔
+#pacorabanne #rabanne #ladymillion #ladymillionprive #ladymillionroyal #ladymillionfabulous #ladymillionempire #ladymillionlucky #perfumes #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
+
+## 53b. Serie Rabanne · Parte 5 · Olympéa COMPLETA (reemplaza al 53)
+Bienvenidos al Olimpo 🏛️✨ La familia Olympéa COMPLETA: Olympéa, Extrait, Aqua, Intense, Aqua Légère, Legend, Onyx, Blossom, Solar, Flora, Parfum, Absolu y Elixir. Cada diosa con sus notas, para que encuentres la tuya.
+¿Con cuál te quedás? Comentá el número 👇
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver las próximas partes de la serie 🔔
+#pacorabanne #rabanne #olympea #olympeaintense #olympeaflora #olympeaparfum #olympeaabsolu #olympeaelixir #olympeasolar #olympeablossom #perfumes #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
