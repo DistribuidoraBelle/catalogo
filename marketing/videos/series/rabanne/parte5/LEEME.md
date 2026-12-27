@@ -13,3 +13,6 @@ Aqua, Legend, Blossom y Solar quedaron afuera (sin notas confirmadas).
 - v3 (pedido de Ger): sin el golpe (impacto) después de "Olympéa" en la intro; notas en filas 1170/1320/1465 (las tres juntas
   abajo, ninguna al lado del frasco); en el cartel final la fila de abajo va centrada (`nb`); la B del cierre en MÁRMOL MARFIL
   (`cierre-b3d/b.html?tema=marmol`, secuencia `bm`), la web sigue en oro.
+- v5: la B del cierre pasa a mármol CREMA con vetas doradas tipo grieta (como las letras OLYMPĒA de la intro; la marfil lisa era
+  "blanca, horrible"). OJO `rend.js` SALTEA los cuadros que ya existen: antes de re-renderizar un tramo hay que BORRAR sus cuadros
+  (la v3 salió sin los cambios por eso). Revisar siempre el video final perfume por perfume antes de mandarlo.
