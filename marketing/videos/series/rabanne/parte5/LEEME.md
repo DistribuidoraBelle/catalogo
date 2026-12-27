@@ -16,3 +16,4 @@ Aqua, Legend, Blossom y Solar quedaron afuera (sin notas confirmadas).
 - v5: la B del cierre pasa a mármol CREMA con vetas doradas tipo grieta (como las letras OLYMPĒA de la intro; la marfil lisa era
   "blanca, horrible"). OJO `rend.js` SALTEA los cuadros que ya existen: antes de re-renderizar un tramo hay que BORRAR sus cuadros
   (la v3 salió sin los cambios por eso). Revisar siempre el video final perfume por perfume antes de mandarlo.
+- v6 (Ger): notas al DOBLE de tamaño (alto 330, ancho máx 320) y casi al centro del alto (filas 690/990/1290, x 180/900).
