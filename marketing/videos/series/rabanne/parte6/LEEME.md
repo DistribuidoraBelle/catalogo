@@ -13,3 +13,4 @@ Marshmallow Baby (145954) · Peachy Girl (145956), los tres 2026.
 - v2 (Ger): la B del cierre en MARQUESINA de lamparitas como FAME (imagen prendida 918 + apagada 433; `cierre-b3d/finM.py`:
   aparece apagada, ~1 s real después se prende en barrido de izquierda a derecha con destello, recién ahí la web). Música: se
   recortan los primeros 1,3 s de la pista (arrancaba en silencio) para que el power suene desde el primer cuadro.
+- v3 (Ger): en el cierre el AMBIENTE queda iluminado y solo la B arranca apagada y se prende (imagen apagada = la prendida con solo la B reemplazada por máscara, `finM.py … bmask.png`; el destello solo sobre la B). No oscurecer toda la escena.

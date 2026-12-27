@@ -11,6 +11,7 @@ def glow(im):
 GL,GW=glow(LOS),glow(WEB)
 off=Image.open(OFF).convert('RGB').resize((1080,1920));on=Image.open(ON).convert('RGB').resize((1080,1920))
 A_off=np.asarray(off).astype(float);A_on=np.asarray(on).astype(float)
+MK=(np.asarray(Image.open(sys.argv[6]).convert('L').resize((1080,1920))).astype(float)/255)[...,None] if len(sys.argv)>6 else np.ones((1920,1080,1))
 X=np.tile(np.arange(1080)[None,:],(1920,1)).astype(float)
 S0,S1=50,76   # barrido (cuadros a 30fps lentos): apagada ~1 s real y se prende
 for f in range(F0,N):
@@ -22,9 +23,9 @@ for f in range(F0,N):
         m=np.clip((edge-X)/150,0,1)[...,None]
         A=A_off*(1-m)+A_on*m
         flick=1+0.12*np.sin(i*2.1)*(1-p)
-        A=A*np.where(m>0,flick,1)
+        A=A*(1+(flick-1)*MK)
     pop=0.18*max(0,1-abs(i-S1)/6)  # destello al completar
-    A=np.clip(A*(1+pop),0,255)
+    A=np.clip(A*(1+pop*MK),0,255)
     im=Image.fromarray(A.astype('uint8'))
     sc=1+0.04*(i/(N-F0));w=int(1080*sc);h=int(1920*sc);im=im.resize((w,h),Image.LANCZOS).crop(((w-1080)//2,(h-1920)//2,(w-1080)//2+1080,(h-1920)//2+1920))
     if i<10:
