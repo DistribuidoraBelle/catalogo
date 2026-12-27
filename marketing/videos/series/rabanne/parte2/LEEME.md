@@ -62,3 +62,4 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
   Onyx Collector 2020 (58872, jugo original) · Victory 2021 · Platinum 2022 · Victory Elixir 2023 · Parfum 2024 · Aqua 2024
   (95981) · Aqua 2025 · Victory Absolu 2025 · Elixir 2026. 5 estadios nuevos (plata, amanecer en la pileta, olas, ónix, hielo).
   Cierre en 3 filas de 5. Música rehecha (Grieg, 135 s; la pista anterior se había perdido del scratchpad) sin silencio inicial.
+- v2 completa: Silver Cup con la foto del frasco plateado que mandó Ger (sin la caja; recortado del fondo blanco).
