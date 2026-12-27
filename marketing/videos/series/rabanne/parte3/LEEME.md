@@ -36,3 +36,6 @@ Orden: Phantom 2021 (Fragrantica 68226) · Legion 2022 (71654) · Parfum 2023 (8
 - Intro 1,24 s más corta (de 6,64 a 5,4 antes de acelerar): se reduce a la mitad el silencio después de "la familia del futuro";
   el clip de Kling se reparte en 162 cuadros. Todos los tiempos corridos.
 - Phantom Elixir (101370): las patas venían semitransparentes en la foto ("pie roto"); relleno de acero debajo, como el Phantom 2021.
+- COMPLETA (2026-12-27, 49 s): se sumó Phantom Rock 2026 (148787, bergamota/lavanda/vainilla) en una fábrica-recital rosa;
+  In Red pasa a "el más intenso" y Rock cierra la lista. Nota bergamota con la pinza robótica (generada desde la del limón).
+  Cierre en 4 + 3 centrado.

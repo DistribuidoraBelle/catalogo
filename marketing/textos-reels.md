@@ -1080,3 +1080,17 @@ Bienvenidos al Olimpo 🏛️✨ La familia Olympéa COMPLETA: Olympéa, Extrait
 📍 Los encontrás en distribuidorabelle.com
 Seguinos para ver las próximas partes de la serie 🔔
 #pacorabanne #rabanne #olympea #olympeaintense #olympeaflora #olympeaparfum #olympeaabsolu #olympeaelixir #olympeasolar #olympeablossom #perfumes #perfumesmujer #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
+
+## 50b. Serie Rabanne · Parte 2 · Invictus COMPLETA (reemplaza al 50)
+El perfume con forma de trofeo 🏆 Salimos a la cancha con la familia Invictus COMPLETA: Invictus, Silver Cup, Aqua, Intense, Aqua 2018, Legend, Onyx, Victory, Platinum, Victory Elixir, Parfum, Aqua 2024, Aqua 2025, Victory Absolu y el nuevo Elixir. Cada uno con sus notas, para que elijas tu campeón.
+¿Con cuál te quedás? Comentá el número 👇
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver las próximas partes de la serie 🔔
+#pacorabanne #rabanne #invictus #invictusvictory #invictuselixir #invictusplatinum #invictusaqua #invictusparfum #perfumes #perfumeshombre #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle
+
+## 51b. Serie Rabanne · Parte 3 · Phantom COMPLETA (reemplaza al 51)
+El perfume que es un robot 🤖 Entramos a la fábrica con la familia Phantom COMPLETA: Phantom, Legion, Parfum, Intense, Elixir, In Red y el nuevo Phantom Rock. Cada uno con sus notas, para que encuentres el tuyo.
+¿Con cuál te quedás? Comentá el número 👇
+📍 Los encontrás en distribuidorabelle.com
+Seguinos para ver las próximas partes de la serie 🔔
+#pacorabanne #rabanne #phantom #phantomparfum #phantomelixir #phantominred #phantomrock #perfumes #perfumeshombre #perfumesoriginales #fragancias #perfumeria #perfumescordoba #distribuidorabelle

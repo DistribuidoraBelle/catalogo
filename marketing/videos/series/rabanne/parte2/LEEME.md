@@ -57,3 +57,8 @@ Aqua 2025 · Victory Absolu 2025 · Elixir 2026. IDs Fragrantica en `cfg.json` �
 - v7: sacado el reflejo de la botella dada vuelta (`#rf`) que en la base de cada podio se veía como una marca de agua (Ger lo marcó). No volver a usar ese reflejo.
 - Final: se cortan los últimos 1,3 s (el fundido a negro se veía feo, pedido de Ger); el audio termina con un fundido de 0,35 s.
 - Portada (2026-12-26): túnel del estadio + "Serie Rabanne · parte 2" manuscrita + INVICTUS cromo + el Invictus adelante (sin tapar la palabra) + "la familia de los ganadores" + B + web en letra del logo.
+- COMPLETA (2026-12-27, 100 s): 15 frascos en orden de salida: Invictus 2013 · Silver Cup Collector 2014 (25528, en su caja) ·
+  Aqua 2016 (34506, pomelo/pimienta rosa/marino) · Intense 2016 · Aqua 2018 (48760, pomelo/violeta/ámbar gris) · Legend 2019 ·
+  Onyx Collector 2020 (58872, jugo original) · Victory 2021 · Platinum 2022 · Victory Elixir 2023 · Parfum 2024 · Aqua 2024
+  (95981) · Aqua 2025 · Victory Absolu 2025 · Elixir 2026. 5 estadios nuevos (plata, amanecer en la pileta, olas, ónix, hielo).
+  Cierre en 3 filas de 5. Música rehecha (Grieg, 135 s; la pista anterior se había perdido del scratchpad) sin silencio inicial.
