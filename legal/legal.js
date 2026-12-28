@@ -109,7 +109,8 @@
     b.onclick=function(){ abrirModal('politica'); };
     var c=document.createElement('button'); c.type='button'; c.className='lg-pielink'; c.textContent='Términos y condiciones';
     c.onclick=function(){ abrirModal('condiciones'); };
-    a.parentNode.insertBefore(b, a.nextSibling); b.parentNode.insertBefore(c, b.nextSibling); return true;
+    var w=document.createElement('span'); w.className='lg-pielinks'; w.appendChild(b); w.appendChild(c);
+    a.parentNode.insertBefore(w, a.nextSibling); return true;
   }
 
   function hoja(archivo, el){
