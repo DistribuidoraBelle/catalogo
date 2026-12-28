@@ -54,13 +54,14 @@
     });
     cierra(); return h;
   }
-  var _html=null;
-  function traerTexto(){
-    if(_html) return Promise.resolve(_html);
-    return fetch(TEXTO+'?v='+VERSION,{cache:'no-cache'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); }).then(function(t){
-      return (_html=md(t));
+  var _html={};
+  function traerTexto(archivo){
+    if(_html[archivo]) return Promise.resolve(_html[archivo]);
+    return fetch(archivo+'?v='+VERSION,{cache:'no-cache'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); }).then(function(t){
+      return (_html[archivo]=md(t));
     });
   }
+  var DOCS={politica:{archivo:TEXTO, titulo:'Política de privacidad y cookies'}, condiciones:{archivo:'legal/condiciones.md', titulo:'Términos y condiciones'}};
 
   // ── ventana con el texto completo ──
   function cerrarModal(){
@@ -68,11 +69,12 @@
     m.remove(); document.body.style.overflow=window._lgOv||'';
     try{ if(typeof _catModalBackDesregistrar==='function') _catModalBackDesregistrar('lgModal'); }catch(e){}
   }
-  function abrirModal(){
+  function abrirModal(cual){
     if(document.getElementById('lgModal')) return;
-    var m=document.createElement('div'); m.id='lgModal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label','Política de privacidad y cookies');
+    var D=DOCS[cual]||DOCS.politica;
+    var m=document.createElement('div'); m.id='lgModal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label',D.titulo);
     m.innerHTML='<div class="lg-hoja">'+
-      '<div class="lg-cab"><b>Política de privacidad y cookies</b><button type="button" class="lg-x" aria-label="Cerrar">✕</button></div>'+
+      '<div class="lg-cab"><b>'+D.titulo+'</b><button type="button" class="lg-x" aria-label="Cerrar">✕</button></div>'+
       '<div class="lg-cuerpo" tabindex="0"><p>Cargando…</p></div>'+
       '<div class="lg-pie"><button type="button" class="lg-ok">Cerrar</button></div></div>';
     document.body.appendChild(m);
@@ -81,7 +83,7 @@
     m.addEventListener('click', function(e){ if(e.target===m) cerrarModal(); });
     $('.lg-x',m).onclick=cerrarModal; $('.lg-ok',m).onclick=cerrarModal;
     var cu=$('.lg-cuerpo',m);
-    traerTexto().then(function(h){ cu.innerHTML=h; }).catch(function(){ cu.innerHTML='<p>No se pudo cargar el texto. Probá de nuevo en un rato.</p>'; });
+    traerTexto(D.archivo).then(function(h){ cu.innerHTML=h; }).catch(function(){ cu.innerHTML='<p>No se pudo cargar el texto. Probá de nuevo en un rato.</p>'; });
   }
 
   // ── cartel de la primera vez ──
@@ -93,7 +95,7 @@
       '<p class="lg-leer">Leer <button type="button" class="lg-link">Políticas de Privacidad y Cookies</button></p>'+
       '<div class="lg-bts"><button type="button" class="lg-bt lg-no">Rechazar</button><button type="button" class="lg-bt lg-si">He leído y acepto</button></div>';
     document.body.appendChild(c);
-    $('.lg-link',c).addEventListener('click', function(e){ e.preventDefault(); abrirModal(); });
+    $('.lg-link',c).addEventListener('click', function(e){ e.preventDefault(); abrirModal('politica'); });
     $('.lg-si',c).addEventListener('click', function(){ guardar('aceptar'); cerrarCartel(); });
     $('.lg-no',c).addEventListener('click', function(){ guardar('rechazar'); cerrarCartel(); });
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ c.classList.add('lg-on'); }); });
@@ -104,7 +106,10 @@
     if(document.querySelector('.lg-pielink')) return true;
     var a=document.querySelector('footer a[href*="defensadelconsumidor"]'); if(!a) return false;
     var b=document.createElement('button'); b.type='button'; b.className='lg-pielink'; b.textContent='Políticas de privacidad';
-    b.onclick=abrirModal; a.parentNode.insertBefore(b, a.nextSibling); return true;
+    b.onclick=function(){ abrirModal('politica'); };
+    var c=document.createElement('button'); c.type='button'; c.className='lg-pielink'; c.textContent='Términos y condiciones';
+    c.onclick=function(){ abrirModal('condiciones'); };
+    a.parentNode.insertBefore(b, a.nextSibling); b.parentNode.insertBefore(c, b.nextSibling); return true;
   }
 
   function hoja(archivo, el){
