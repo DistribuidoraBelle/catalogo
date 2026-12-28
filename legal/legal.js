@@ -7,7 +7,7 @@
    En la prueba (window._LG_PRUEBA) el cartel sale siempre, aunque ya se haya elegido. */
 (function(){
   if(window.LG) return;
-  var VERSION='1.0', CLAVE='belle_cookies', TEXTO='docs/legal/politica-privacidad-y-cookies.md';
+  var VERSION='1.0', CLAVE='belle_cookies', TEXTO='legal/politica.md';
   var PRUEBA=!!window._LG_PRUEBA;
   var $=function(s,r){ return (r||document).querySelector(s); };
   function esc(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -25,15 +25,16 @@
     t=t.replace(/`([^`]+)`/g,'<code>$1</code>');
     t=t.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
     t=t.replace(/(https?:\/\/[^\s<)]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
-    t=t.replace(/\[([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 ,.\/Y-]{2,})\]/g,'<span class="lg-falta">[$1]</span>');
     return t;
   }
   function md(src){
     var L=src.replace(/\r/g,'').split('\n'), h='', par=[], lista=false, tabla=null, idx=0;
     function cierraPar(){ if(par.length){ h+='<p>'+enLinea(par.join(' '))+'</p>'; par=[]; } }
     function cierraLista(){ if(lista){ h+='</ul>'; lista=false; } }
-    function cierraTabla(){ if(tabla){ var t='<div class="lg-tw"><table><thead><tr>'+tabla[0].map(function(c){return '<th>'+enLinea(c)+'</th>';}).join('')+'</tr></thead><tbody>';
-      tabla.slice(1).forEach(function(r){ t+='<tr>'+r.map(function(c){return '<td>'+enLinea(c)+'</td>';}).join('')+'</tr>'; }); h+=t+'</tbody></table></div>'; tabla=null; } }
+    function cierraTabla(){ if(tabla){ var cab=tabla[0];
+      tabla.slice(1).forEach(function(r){ var t='<p><strong>'+enLinea(r[0].replace(/\*\*/g,''))+'.</strong> ';
+        for(var i=1;i<r.length;i++) t+=enLinea(cab[i].replace(/\*\*/g,''))+': '+enLinea(r[i])+(i<r.length-1?'. ':'.');
+        h+=t.replace(/\?\:/g,'?')+'</p>'; }); tabla=null; } }
     function cierra(){ cierraPar(); cierraLista(); cierraTabla(); }
     L.forEach(function(l){
       var s=l.trim(), m;
@@ -43,9 +44,11 @@
       cierraTabla();
       if(s==='---'){ cierra(); h+='<hr>'; return; }
       if((m=s.match(/^(#{2,3})\s+(.*)$/))){ cierra(); var n=m[1].length; idx++;
-        h+='<h'+n+' id="lgS'+idx+'">'+enLinea(m[2].replace(/^PARTE \d+ · /,''))+'</h'+n+'>'; return; }
+        h+='<h'+n+'>'+enLinea(m[2])+'</h'+n+'>'; return; }
       if((m=s.match(/^- (.*)$/))){ cierraPar(); if(!lista){ h+='<ul>'; lista=true; } h+='<li>'+enLinea(m[1])+'</li>'; return; }
       if(/^\*\*Última actualización/.test(s)){ cierra(); h+='<p class="lg-fecha">'+enLinea(s.replace(/\*\*/g,''))+'</p>'; return; }
+      if(/^\*\(/.test(s)){ cierra(); return; }
+      if((m=s.match(/^(\d+)\. (.*)$/))){ cierra(); h+='<p>'+m[1]+'. '+enLinea(m[2])+'</p>'; return; }
       if(lista && /^\s{2,}\S/.test(l)){ h=h.replace(/<\/li>$/,' '+enLinea(s)+'</li>'); return; }
       cierraLista(); par.push(s);
     });
@@ -55,11 +58,6 @@
   function traerTexto(){
     if(_html) return Promise.resolve(_html);
     return fetch(TEXTO+'?v='+VERSION,{cache:'no-cache'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); }).then(function(t){
-      var a=t.indexOf('## PARTE 1'), b=t.indexOf('## PARTE 3');
-      if(a<0) throw new Error('sin parte 1');
-      t=t.slice(a, b>a?b:t.length).replace(/\n---\s*$/,'');
-      // en la web la casilla de "Configurar cookies" es el mismo cartel: se nombra así
-      t=t.replace(/desde el enlace «Configurar cookies»/,'desde «Políticas de privacidad», al pie de la web');
       return (_html=md(t));
     });
   }
@@ -74,28 +72,15 @@
     if(document.getElementById('lgModal')) return;
     var m=document.createElement('div'); m.id='lgModal'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true'); m.setAttribute('aria-label','Política de privacidad y cookies');
     m.innerHTML='<div class="lg-hoja">'+
-      '<div class="lg-cab"><img src="img/belle-b.png" alt=""><div><b>Política de privacidad y cookies</b><small>Distribuidora Belle · versión '+VERSION+'</small></div>'+
-      '<button type="button" class="lg-x" aria-label="Cerrar">✕</button></div>'+
-      '<div class="lg-tabs"><button type="button" class="lg-tab on" data-ir="priv">Privacidad</button><button type="button" class="lg-tab" data-ir="cook">Cookies</button><button type="button" class="lg-tab" data-ir="der">Tus derechos</button><button type="button" class="lg-tab" data-ir="bor">Borrar tus datos</button></div>'+
-      '<div class="lg-cuerpo" tabindex="0"><p style="color:#8a7a65">Cargando…</p></div>'+
-      '<div class="lg-pie"><button type="button" class="lg-ok">Entendido</button></div></div>';
+      '<div class="lg-cab"><b>Política de privacidad y cookies</b><button type="button" class="lg-x" aria-label="Cerrar">✕</button></div>'+
+      '<div class="lg-cuerpo" tabindex="0"><p>Cargando…</p></div>'+
+      '<div class="lg-pie"><button type="button" class="lg-ok">Cerrar</button></div></div>';
     document.body.appendChild(m);
     window._lgOv=document.body.style.overflow; document.body.style.overflow='hidden';
     try{ if(typeof _catModalBackRegistrar==='function') _catModalBackRegistrar('lgModal', cerrarModal); }catch(e){}
     m.addEventListener('click', function(e){ if(e.target===m) cerrarModal(); });
     $('.lg-x',m).onclick=cerrarModal; $('.lg-ok',m).onclick=cerrarModal;
     var cu=$('.lg-cuerpo',m);
-    function buscar(re){ var hs=cu.querySelectorAll('h2,h3'); for(var i=0;i<hs.length;i++){ if(re.test(hs[i].textContent)) return hs[i]; } return null; }
-    var DEST={priv:/POLÍTICA DE PRIVACIDAD/i, cook:/POLÍTICA DE COOKIES/i, der:/Tus derechos/i, bor:/Cómo borrar/i};
-    Array.prototype.forEach.call(m.querySelectorAll('.lg-tab'), function(b){
-      b.onclick=function(){ var h=buscar(DEST[b.getAttribute('data-ir')]); if(h) cu.scrollTo({top:h.offsetTop-8,behavior:'smooth'}); };
-    });
-    cu.addEventListener('scroll', function(){
-      var on='priv', y=cu.scrollTop+40;
-      ['priv','cook','der','bor'].forEach(function(k){ var h=buscar(DEST[k]); if(h && h.offsetTop<=y) on=k; });
-      if(on==='der'||on==='bor'){ var hc=buscar(DEST.cook); if(hc && hc.offsetTop<=y) on='cook'; }
-      Array.prototype.forEach.call(m.querySelectorAll('.lg-tab'), function(b){ b.classList.toggle('on', b.getAttribute('data-ir')===on); });
-    }, {passive:true});
     traerTexto().then(function(h){ cu.innerHTML=h; }).catch(function(){ cu.innerHTML='<p>No se pudo cargar el texto. Probá de nuevo en un rato.</p>'; });
   }
 

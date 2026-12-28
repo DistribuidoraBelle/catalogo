@@ -5,7 +5,8 @@
 > asistente virtual). **Solo el contenido.** Cómo se muestra en la web se decide aparte.
 >
 > - **Versión:** 1.0 · **Fecha:** 28 de diciembre de 2026
-> - **Lo que está entre corchetes `[ ]` lo tiene que completar Ger** antes de publicar: titular, CUIT, domicilio y correo.
+> - **Texto que se publica (Ger, 28/12/2026): `legal/politica.md`**, en formato de contrato (cláusulas, lenguaje formal), armado a partir de este. Si cambia algo acá, cambiarlo también allá.
+> - **Sin datos del titular (decisión de Ger, 28/12/2026):** no se publican nombre, CUIT, domicilio ni correo. El contacto es por WhatsApp o Instagram.
 > - Todo lo que dice está verificado contra lo que hacen hoy la web y el bot (ver "Notas para quien lo publique", al final).
 >   Si cambia algo de eso —un proveedor nuevo, otra forma de cobro, otra herramienta de estadísticas— hay que cambiar el texto.
 > - No reemplaza el consejo de un abogado: conviene que un profesional lo lea antes de publicarlo.
@@ -26,10 +27,6 @@ Esta política se rige por la Ley 25.326 de Protección de los Datos Personales 
 Argentina. Somos los responsables de las bases de datos que se mencionan en esta política, en los términos del
 artículo 2 de la Ley 25.326.
 
-- **Titular:** [NOMBRE Y APELLIDO O RAZÓN SOCIAL]
-- **CUIT:** [CUIT]
-- **Domicilio:** [CALLE Y NÚMERO], Córdoba, Argentina
-- **Correo para temas de privacidad:** [CORREO]
 - **Sitio web:** distribuidorabelle.com
 
 Esta política vale para nuestro catálogo web, la aplicación del catálogo, nuestras conversaciones por WhatsApp y los
@@ -165,7 +162,7 @@ La Ley 25.326 te da estos derechos sobre tus datos, y los podés ejercer en form
   obligue a conservar.
 - **Retirar tu consentimiento** y pedir que no te mandemos más comunicaciones comerciales (artículo 27).
 
-Para ejercerlos, escribinos a [CORREO] desde el correo o el teléfono que tenés registrado, contándonos qué querés hacer.
+Para ejercerlos, escribinos por WhatsApp o Instagram desde el teléfono o la cuenta que tenés registrados, contándonos qué querés hacer.
 Para cuidar tus datos, podemos pedirte que confirmes que sos vos antes de responder.
 
 > El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a
@@ -183,7 +180,7 @@ Podés contactar a la Agencia de Acceso a la Información Pública en https://ww
 
 Podés pedir que borremos tus datos en cualquier momento, también los de tus conversaciones de WhatsApp o Instagram:
 
-1. Escribinos a [CORREO] con el asunto **«Borrar mis datos»**.
+1. Escribinos por WhatsApp o Instagram con el mensaje **«Borrar mis datos»**.
 2. Indicanos el correo de tu cuenta, tu teléfono o tu usuario de Instagram, para encontrar tus datos.
 3. Te confirmamos que recibimos el pedido y, dentro de los 5 días hábiles, borramos tu cuenta, tus direcciones, tus
    conversaciones y los archivos que nos mandaste. Te avisamos cuando esté hecho.
@@ -218,7 +215,7 @@ arriba. Si el cambio afecta cómo usamos datos que ya nos diste, te lo vamos a a
 
 ### 14. Contacto y ley aplicable
 
-Para cualquier pregunta sobre esta política o sobre tus datos, escribinos a [CORREO]. Te respondemos dentro de los
+Para cualquier pregunta sobre esta política o sobre tus datos, escribinos por WhatsApp o Instagram. Te respondemos dentro de los
 plazos de la ley.
 
 Esta política se rige por las leyes de la República Argentina, en particular la Ley 25.326 de Protección de los Datos
@@ -319,9 +316,8 @@ En el pie de la web, siempre visible: **Política de privacidad** · **Política
 
 ## Notas para quien lo publique
 
-1. **Completar los corchetes** (titular, CUIT, domicilio, correo) antes de publicar. El correo tiene que ser uno que
-   alguien lea: los pedidos de borrar datos tienen plazo legal (5 días hábiles) y **lo hace una persona a mano**, no hay
-   nada automático.
+1. **Sin datos del titular** (Ger, 28/12/2026): no se publican nombre, CUIT, domicilio ni correo; los pedidos llegan por
+   WhatsApp o Instagram. Tienen plazo legal (5 días hábiles) y **los hace una persona a mano**, no hay nada automático.
 2. **Dirección sugerida:** `distribuidorabelle.com/privacidad/` con anclas `#cookies` y `#borrar-datos` (o páginas
    separadas). Los enlaces a carpetas, **siempre con la barra final** (ver CLAUDE.md: sin la barra, `sw.js` falla).
 3. **Para Meta (publicar la app de Instagram)** hacen falta dos enlaces: «URL de la política de privacidad» = la página
