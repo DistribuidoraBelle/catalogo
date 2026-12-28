@@ -85,29 +85,17 @@
   }
 
   // ── cartel de la primera vez ──
-  var ICONO='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4a16 16 0 1 0 16 16 5 5 0 0 1-6-5 5 5 0 0 1-5-6 5 5 0 0 1-5-5z" fill="#d9a53a" stroke="#1d1a16" stroke-width="2.4" stroke-linejoin="round"/><circle cx="13" cy="17" r="2.4" fill="#6b3f12"/><circle cx="19" cy="27" r="2.6" fill="#6b3f12"/><circle cx="27" cy="23" r="2" fill="#6b3f12"/><circle cx="12.5" cy="26" r="1.5" fill="#6b3f12"/></svg>';
-  var CHECK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function cerrarCartel(){ var c=document.getElementById('lgCartel'); if(!c) return; c.classList.remove('lg-on'); c.classList.add('lg-fuera'); setTimeout(function(){ if(c.parentNode) c.remove(); },450); }
   function cartel(){
     if(document.getElementById('lgCartel')) return;
     var c=document.createElement('div'); c.id='lgCartel'; c.setAttribute('role','dialog'); c.setAttribute('aria-label','Cookies y política de privacidad');
-    c.innerHTML='<div class="lg-top"><div class="lg-ico">'+ICONO+'</div><div>'+
-      '<h4>Tu privacidad nos importa</h4>'+
-      '<p>Usamos cookies necesarias para que la web funcione (tu sesión y tu carrito) y, si nos dejás, cookies de estadísticas para saber qué secciones se usan más. No usamos cookies de publicidad.</p></div></div>'+
-      '<label class="lg-chk"><input type="checkbox" id="lgLei"><span class="lg-box">'+CHECK+'</span>'+
-      '<span>Leí la <button type="button" class="lg-link">Política de privacidad y cookies</button></span></label>'+
-      '<div class="lg-aviso">Tildá la casilla para poder aceptar.</div>'+
-      '<div class="lg-bts"><button type="button" class="lg-bt lg-no">Rechazar</button><button type="button" class="lg-bt lg-si lg-off" aria-disabled="true">Aceptar</button></div>';
+    c.innerHTML='<p>Utilizamos cookies propias y de terceros para mejorar su experiencia de navegación, personalizar contenido y anuncios, analizar el tráfico del sitio y entender de dónde provienen nuestros visitantes. Al navegar por nuestro sitio web, usted acepta este uso.</p>'+
+      '<p class="lg-leer">Leer <button type="button" class="lg-link">Políticas de Privacidad y Cookies</button></p>'+
+      '<div class="lg-bts"><button type="button" class="lg-bt lg-no">Rechazar</button><button type="button" class="lg-bt lg-si">He leído y acepto</button></div>';
     document.body.appendChild(c);
-    var chk=$('#lgLei',c), lab=$('.lg-chk',c), si=$('.lg-si',c), no=$('.lg-no',c);
-    function pinta(){ lab.classList.toggle('ok',chk.checked); si.classList.toggle('lg-off',!chk.checked); si.setAttribute('aria-disabled',chk.checked?'false':'true'); if(chk.checked){ si.classList.remove('lg-late'); void si.offsetWidth; si.classList.add('lg-late'); } }
-    chk.addEventListener('change', pinta);
-    $('.lg-link',c).addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); abrirModal(); });
-    // tocar "Aceptar" apagado: la casilla avisa que falta tildarla
-    si.addEventListener('click', function(){
-      if(!chk.checked){ lab.classList.remove('lg-sacude'); void lab.offsetWidth; lab.classList.add('lg-sacude'); return; }
-      guardar('aceptar'); cerrarCartel(); });
-    no.addEventListener('click', function(){ guardar('rechazar'); cerrarCartel(); });
+    $('.lg-link',c).addEventListener('click', function(e){ e.preventDefault(); abrirModal(); });
+    $('.lg-si',c).addEventListener('click', function(){ guardar('aceptar'); cerrarCartel(); });
+    $('.lg-no',c).addEventListener('click', function(){ guardar('rechazar'); cerrarCartel(); });
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ c.classList.add('lg-on'); }); });
   }
 
