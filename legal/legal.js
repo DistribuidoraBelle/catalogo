@@ -1,8 +1,8 @@
 /* ══ Cookies y política de privacidad (2026-12-28, pedido de Ger) ══
-   1) Cartel flotante abajo la primera vez que se entra: casilla "Leí la política…" + Rechazar (siempre activo, gris)
-      y Aceptar (dorado; se habilita recién al tildar la casilla).
-   2) Ventana con el texto completo (Partes 1 y 2 de docs/legal/politica-privacidad-y-cookies.md): se abre desde el
-      cartel y desde el pie de la web ("Políticas de privacidad", al lado de Defensa del Consumidor).
+   1) Cartel flotante abajo la primera vez que se entra (texto de Ger) con Rechazar (gris) y He leído y acepto (dorado).
+   2) Ventana con el contrato (legal/politica.md): se abre desde el cartel y desde el pie de la web
+      ("Políticas de privacidad", al lado de Defensa del Consumidor).
+   3) Páginas sueltas /privacidad/ y /condiciones/ (window._LG_SIN_CARTEL + LG.hoja(archivo, contenedor)).
    La elección se guarda en el aparato (localStorage belle_cookies) con la versión del texto.
    En la prueba (window._LG_PRUEBA) el cartel sale siempre, aunque ya se haya elegido. */
 (function(){
@@ -16,7 +16,7 @@
   function guardar(eleccion){
     try{ localStorage.setItem(CLAVE, JSON.stringify({eleccion:eleccion, v:VERSION, t:new Date().toISOString()})); }catch(e){}
     // Estadísticas: solo con "Aceptar" (modo de consentimiento de Google)
-    try{ if(typeof window.gtag==='function') window.gtag('consent','update',{analytics_storage: eleccion==='aceptar'?'granted':'denied'}); }catch(e){}
+    try{ var v=eleccion==='aceptar'?'granted':'denied'; if(typeof window.gtag==='function') window.gtag('consent','update',{analytics_storage:v, ad_storage:v, ad_user_data:v, ad_personalization:v}); }catch(e){}
   }
 
   // ── texto: markdown simple → HTML (solo lo que usa el archivo) ──
@@ -107,7 +107,12 @@
     b.onclick=abrirModal; a.parentNode.insertBefore(b, a.nextSibling); return true;
   }
 
-  window.LG={abrir:abrirModal, cartel:cartel, eleccion:function(){ var o=leer(); return o&&o.eleccion; }};
+  function hoja(archivo, el){
+    return fetch(archivo+'?v='+VERSION,{cache:'no-cache'}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function(t){ el.innerHTML=md(t); }).catch(function(){ el.innerHTML='<p>No se pudo cargar el texto. Probá de nuevo en un rato.</p>'; });
+  }
+  window.LG={abrir:abrirModal, cartel:cartel, hoja:hoja, eleccion:function(){ var o=leer(); return o&&o.eleccion; }};
+  if(window._LG_SIN_CARTEL) return;
   function arrancar(){
     if(!pie()){ var n=0, t=setInterval(function(){ if(pie()||++n>40) clearInterval(t); },500); }
     if(PRUEBA || !leer()) setTimeout(cartel, 1200);

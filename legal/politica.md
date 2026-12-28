@@ -14,7 +14,7 @@ Belle podrá recolectar los datos que el Usuario proporcione al registrarse, rea
 
 ### TERCERA. Finalidad
 
-Los datos serán utilizados para atender consultas, gestionar pedidos, entregas, cobros y cuentas corrientes, definir condiciones comerciales, enviar avisos y comunicaciones comerciales, mejorar los servicios, prevenir fraudes y cumplir obligaciones legales. Las conversaciones con los canales de atención podrán ser procesadas por herramientas automatizadas de asistencia, sin que ello implique decisiones que afecten al Usuario sin intervención humana.
+Los datos serán utilizados para atender consultas, gestionar pedidos, entregas, cobros y cuentas corrientes, definir condiciones comerciales, enviar avisos y comunicaciones comerciales, personalizar contenidos, ofertas y anuncios, medir el tráfico y el origen de las visitas, mejorar los servicios, prevenir fraudes y cumplir obligaciones legales. Las conversaciones con los canales de atención podrán ser procesadas por herramientas automatizadas de asistencia, sin que ello implique decisiones que afecten al Usuario sin intervención humana.
 
 ### CUARTA. Consentimiento
 
@@ -22,7 +22,7 @@ El Usuario presta su consentimiento libre, expreso e informado para el tratamien
 
 ### QUINTA. Cesión a terceros
 
-Belle no vende ni alquila los datos del Usuario. Los datos podrán ser compartidos únicamente con los proveedores necesarios para la prestación del servicio (alojamiento, bases de datos, mensajería, procesamiento automatizado, estadísticas y logística), que los tratarán solo para ese fin, y con autoridades competentes cuando así lo exija la ley, conforme al artículo 11 de la Ley N° 25.326.
+Belle no vende ni alquila los datos del Usuario. Los datos podrán ser compartidos únicamente con los proveedores necesarios para la prestación del servicio (alojamiento, bases de datos, mensajería, procesamiento automatizado, estadísticas, publicidad y logística), que los tratarán solo para ese fin, y con autoridades competentes cuando así lo exija la ley, conforme al artículo 11 de la Ley N° 25.326.
 
 ### SEXTA. Transferencia internacional
 
@@ -44,7 +44,7 @@ El titular de los datos personales tiene la facultad de ejercer el derecho de ac
 
 ### DÉCIMA. Cookies
 
-El sitio utiliza cookies y tecnologías de almacenamiento local. Las cookies necesarias permiten el funcionamiento del sitio, la sesión del Usuario y el carrito de compras, y no pueden ser desactivadas. Las cookies de estadísticas, de terceros, solo se utilizan si el Usuario las acepta. El sitio no utiliza cookies publicitarias. El Usuario puede modificar su elección o eliminar las cookies desde la configuración de su navegador.
+El sitio utiliza cookies propias y de terceros y tecnologías de almacenamiento local. Las cookies necesarias permiten el funcionamiento del sitio, la sesión del Usuario y el carrito de compras, y no pueden ser desactivadas. Las cookies de análisis, de personalización y de publicidad, propias o de terceros, permiten medir el tráfico y el origen de las visitas, personalizar contenidos y mostrar anuncios acordes a los intereses del Usuario, en este sitio o en otros sitios y plataformas, y solo se utilizan si el Usuario las acepta. Los terceros que provean estos servicios podrán tratar la información conforme a sus propias políticas. El Usuario puede rechazarlas, modificar su elección o eliminar las cookies desde la configuración de su navegador.
 
 ### UNDÉCIMA. Menores de edad
 
