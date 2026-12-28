@@ -1,113 +1,72 @@
-# Serie Khamrah · «El zoco de medianoche» — guiones (borrador 1)
+# Serie Khamrah · «El zoco de medianoche» — guiones (versión 2)
 
-Familia completa (Fragrantica, línea oficial: el original + 4 flankers):
-Khamrah 2022 · Khamrah Qahwa 2023 · Khamrah Dukhan 2025 · Khamrah Waha 2026 · Khamrah Mira 2026.
+Reglas que salen de la investigación (`investigacion.md`):
+- Perfume y voz desde el cuadro 1 (nada de entrada lenta). Un plano nuevo cada 2–3 s.
+- La historia es el envoltorio; el protagonista es el perfume. Cada nota se ve en primer plano y se escucha.
+- La B de Belle solo al final. Cada video cierra con su revelación y una pregunta; el 2 se entiende sin ver el 1.
+- Final que invite a comentar y a mandarlo por mensaje.
 
-Voces: **VIAJERO** (narra en primera persona, voz grave y cálida, casi susurrada) y los personajes del zoco.
-El hilo de aroma es un humo dorado que se ve en el aire y guía cada escena.
-Cada perfume tiene su capítulo: aparece dentro de la historia, se nombran y se ven sus notas.
-
----
-
-## VIDEO 1 · «El aroma» (Khamrah y Khamrah Qahwa) — unos 70 s
-
-**ESCENA 1 · La puerta del zoco** (0:00–0:08)
-Noche. Una muralla de piedra, faroles encendidos, una puerta en arco. Llega el VIAJERO, de espaldas, con una capa.
-Sonido: viento del desierto, un farol que cruje, a lo lejos un laúd.
-Del interior sale un hilo de humo dorado que le pasa por delante de la cara. Él se frena.
-> VIAJERO (off): Esa noche, algo en el aire me cambió el rumbo.
-
-**ESCENA 2 · Entrar** (0:08–0:14)
-Cruza la puerta. Pasillos angostos, telas colgando, lámparas de colores. El hilo dorado avanza y él lo sigue.
-Sonido: pasos sobre piedra, murmullo de gente, monedas.
-> VIAJERO (off): No sabía qué era. Solo sabía que tenía que encontrarlo.
-
-**ESCENA 3 · El vendedor de especias** (0:14–0:24)
-Un puesto con montañas de especias. Un VENDEDOR, del que se ven las manos y la barba, toma un puñado de canela en polvo y lo sopla al aire. La canela flota, dorada, en cámara lenta. Detrás, ramas de nuez moscada en un frasco.
-> VENDEDOR: ¿Lo sentís? Canela… y nuez moscada. Así empieza.
-> VIAJERO (off): Picante. Caliente. Pero había algo más dulce escondido.
-
-**ESCENA 4 · La anciana de los dátiles** (0:24–0:32)
-Una ANCIANA sentada entre canastas. Parte un dátil por la mitad con los dedos; el dátil brilla, pegajoso.
-> ANCIANA: Los dátiles del camino. Dulces como la miel… pero de noche.
-Sonido: el dátil que se abre, una risa baja.
-
-**ESCENA 5 · El confitero** (0:32–0:40)
-Una olla de cobre. Un CONFITERO vierte praliné caliente sobre mármol; se oye el chasquido del caramelo. Al lado, vainas de vainilla.
-> CONFITERO: Praliné y vainilla. Para que el fuego no queme… para que abrace.
-
-**ESCENA 6 · El nicho de las velas — KHAMRAH** (0:40–0:50)
-El hilo dorado se mete en un nicho de piedra lleno de velas. Ahí está el frasco de **Khamrah**, ámbar, iluminado. Alrededor se ven flotando canela, dátil y praliné.
-Sonido: las velas, un acorde grave.
-> VIAJERO (off): Khamrah. Canela, dátiles, praliné y vainilla. En árabe quiere decir embriaguez… y entendí por qué.
-Cartel: **KHAMRAH · 2022**.
-
-**ESCENA 7 · El aroma cambia** (0:50–0:55)
-El hilo dorado se oscurece y gira hacia otra calle. Huele distinto. Él lo sigue.
-Sonido: granos que crujen, un mortero.
-> VIAJERO (off): Pero el aroma no se quedó quieto.
-
-**ESCENA 8 · El tostadero — KHAMRAH QAHWA** (0:55–1:05)
-Un tostadero de café con humo. Un TOSTADOR mueve granos en una sartén enorme; muele cardamomo en un mortero; corta jengibre. Sirve café árabe desde una dallah dorada, en una taza chiquita.
-> TOSTADOR: Café, cardamomo y jengibre. Tomá… es la segunda puerta.
-Sobre la mesa, entre los granos, el frasco de **Khamrah Qahwa**.
-> VIAJERO (off): Khamrah Qahwa. El mismo fuego… ahora con café.
-Cartel: **KHAMRAH QAHWA · 2023**.
-
-**ESCENA 9 · Gancho al video 2** (1:05–1:12)
-Él sale del tostadero. El hilo dorado se escapa por un callejón oscuro donde se ve humo saliendo de una puerta.
-> VIAJERO (off): Creí que había terminado. Esto recién empezaba.
-Texto en pantalla: **Continúa…** + B de Belle + distribuidorabelle.com.
+Familia (Fragrantica): Khamrah 2022 · Qahwa 2023 · Dukhan 2025 · Waha 2026 · Mira 2026.
+Voces: **NARRADOR** (el viajero, primera persona, grave y cálido) + personajes del zoco (frases cortas).
+Hilo conductor: un humo dorado que se ve en el aire y lleva de un perfume al otro.
 
 ---
 
-## VIDEO 2 · «El final del camino» (Khamrah Dukhan, Khamrah Mira y Khamrah Waha) — unos 80 s
+## VIDEO 1 · «El perfume número uno» (Khamrah y Khamrah Qahwa) — unos 60 s
 
-**ESCENA 1 · Recuerdo** (0:00–0:05)
-Planos rápidos del video 1: la canela en el aire, el dátil, el café.
-> VIAJERO (off): Seguí el aroma por todo el zoco… pero todavía me faltaba encontrar el resto.
-
-**ESCENA 2 · El callejón del humo** (0:05–0:12)
-El callejón oscuro. Una puerta de madera entreabierta, humo que sale por las rendijas. Él empuja la puerta.
-Sonido: bisagra, burbujeo de narguile.
-
-**ESCENA 3 · El fumadero — KHAMRAH DUKHAN** (0:12–0:28)
-Un salón en penumbra, alfombras, narguiles, humo que se mueve lento. Un HOMBRE MAYOR en las sombras quema incienso en un brasero y deja hojas de tabaco sobre la mesa. Granos de pimienta caen en un cuenco.
-> HOMBRE: Acá el aroma se vuelve humo. Incienso, tabaco y pimienta. No es para cualquiera.
-Entre el humo aparece el frasco de **Khamrah Dukhan**.
-> VIAJERO (off): Khamrah Dukhan. Dukhan significa humo. El más oscuro… y el más intenso.
-Cartel: **KHAMRAH DUKHAN · 2025**.
-
-**ESCENA 4 · La terraza de los jazmines — KHAMRAH MIRA** (0:28–0:46)
-Sube una escalera a una terraza bajo la luna, llena de jazmines. Una MUJER de espaldas, con velo, se da vuelta apenas. Deja caer una flor de jazmín y un racimo de grosellas rojas sobre una mesa con una taza de cacao.
-> MUJER: ¿Tanto lo buscaste? Este es el mío.
-Sobre la mesa, el frasco de **Khamrah Mira**.
-> VIAJERO (off): Khamrah Mira. Grosella roja, canela, jazmín, vainilla y cacao. La primera de la familia pensada para ella.
-Cartel: **KHAMRAH MIRA · 2026**.
-
-**ESCENA 5 · Salir del zoco** (0:46–0:54)
-Él cruza el último arco. Empieza a amanecer. El hilo dorado se vuelve claro, casi transparente.
-Sonido: el murmullo del zoco queda atrás; aparecen pájaros y agua.
-> VIAJERO (off): Y cuando salió el sol, el aroma se volvió fresco.
-
-**ESCENA 6 · El oasis — KHAMRAH WAHA** (0:54–1:08)
-Un oasis al amanecer: agua cristalina, palmeras, brisa. Gotas sobre hojas, rodajas de bergamota y yuzu flotando, sal marina brillando en una roca. El frasco de **Khamrah Waha** apoyado junto al agua.
-> VIAJERO (off): Khamrah Waha. Waha quiere decir oasis. Bergamota, yuzu, jengibre y sal marina. Khamrah… para el calor.
-Cartel: **KHAMRAH WAHA · 2026**.
-
-**ESCENA 7 · Los cinco** (1:08–1:16)
-Los 5 frascos juntos sobre una piedra del oasis, en el orden en que salieron, con el hilo dorado envolviéndolos.
-> VIAJERO (off): Cinco caminos. Un mismo aroma. ¿Con cuál te quedás?
-Texto: **¿Con cuál te quedás? Comentá el número.**
-
-**ESCENA 8 · Cierre** (1:16–1:22)
-La B de Belle + «Los encontrás en distribuidorabelle.com».
-> VIAJERO (off): Los encontrás en distribuidorabelle.com.
+| Tiempo | Imagen | Sonido / voz |
+|---|---|---|
+| 0:00–0:02 | Primer plano: el frasco de Khamrah en un nicho con velas; una nube de canela explota delante en cámara lenta. | Golpe suave de canela en el aire. **NARRADOR:** *Estuvo más de un año como el perfume número uno de Fragrantica…* |
+| 0:02–0:04 | El humo dorado sale del frasco y se escapa por un pasillo del zoco de noche. | *…y yo quería saber por qué.* |
+| 0:04–0:06 | Pies del viajero corriendo sobre piedra mojada, faroles, telas que se abren. | Pasos, murmullo, monedas. |
+| 0:06–0:09 | Manos de un VENDEDOR soplan un puñado de canela; en el fondo, nuez moscada rallada. | **VENDEDOR:** *Canela y nuez moscada. Así empieza.* |
+| 0:09–0:11 | Detalle: la canela cae sobre el frasco y lo dora. | Crepitar suave. |
+| 0:11–0:14 | Dedos de una ANCIANA parten un dátil brillante. | Sonido pegajoso del dátil. **ANCIANA:** *Dátiles. Dulces, pero de noche.* |
+| 0:14–0:17 | Un CONFITERO vuelca praliné caliente sobre mármol; al lado, vainas de vainilla abiertas. | Chasquido del caramelo. **CONFITERO:** *Praliné y vainilla. Para que abrace.* |
+| 0:17–0:20 | Canela, dátil y praliné giran alrededor del frasco, que se ilumina. | Acorde que sube. |
+| 0:20–0:24 | Plano héroe del frasco de Khamrah. Texto: **KHAMRAH · 2022**. | **NARRADOR:** *Khamrah. En árabe, embriaguez. Picante por fuera… dulce por dentro.* |
+| 0:24–0:26 | El humo dorado se vuelve marrón oscuro y dobla en una esquina. | **NARRADOR:** *Pero el mismo aroma… escondía otra versión.* |
+| 0:26–0:28 | Granos de café saltando en una sartén de hierro, humo. | Crujido de granos tostándose. |
+| 0:28–0:31 | Mortero de piedra: cardamomo partido; cuchillo cortando jengibre. | Golpes del mortero. **TOSTADOR:** *Café, cardamomo y jengibre.* |
+| 0:31–0:34 | Café árabe cayendo de una dallah dorada a una taza chiquita. | Chorro de café. **TOSTADOR:** *Probalo.* |
+| 0:34–0:37 | El vapor de la taza dibuja el frasco de Qahwa entre los granos. | Acorde. |
+| 0:37–0:41 | Plano héroe de Khamrah Qahwa. Texto: **KHAMRAH QAHWA · 2023**. | **NARRADOR:** *Khamrah Qahwa. Qahwa es café. El mismo fuego… con café recién tostado.* |
+| 0:41–0:45 | Los dos frascos juntos sobre la mesa del tostador, uno a cada lado de la taza. | **NARRADOR:** *Uno picante y dulce. Otro con café.* |
+| 0:45–0:49 | Texto grande: **¿Khamrah o Qahwa?** | **NARRADOR:** *¿Con cuál te quedás? Contestá en los comentarios.* |
+| 0:49–0:53 | El humo dorado sigue de largo hacia un callejón lleno de humo. | **NARRADOR:** *Y la familia tiene tres más. Seguinos para conocerlos.* |
+| 0:53–0:58 | Cierre: la B de Belle + distribuidorabelle.com. | **NARRADOR:** *Los encontrás en distribuidorabelle.com.* |
 
 ---
 
-### Notas para la producción (cuando pasemos a lo audiovisual)
-- Personajes casi sin rostro (manos, espaldas, siluetas, velo) para que se vean iguales en todas las tomas.
-- Música: árabe instrumental, tensa y elegante; sube en cada frasco.
-- Efectos: viento, pasos, telas, monedas, canela soplada, caramelo, granos, mortero, narguile, agua, pájaros.
-- Khamrah Mira no está cargada en el catálogo de Belle (verificar stock antes de publicar).
+## VIDEO 2 · «Los tres que casi nadie conoce» (Khamrah Dukhan, Khamrah Mira y Khamrah Waha) — unos 70 s
+
+| Tiempo | Imagen | Sonido / voz |
+|---|---|---|
+| 0:00–0:02 | Un frasco oscuro aparece entre humo espeso que se abre de golpe. | Soplido de humo. **NARRADOR:** *La familia de perfumes árabes más famosa tiene cinco…* |
+| 0:02–0:04 | Planos de un segundo: el frasco de Dukhan, una flor de jazmín, una gota de agua. | *…y estos tres casi nadie los conoce.* |
+| 0:04–0:06 | Una puerta de madera en un callejón; humo saliendo por las rendijas; la mano del viajero la empuja. | Bisagra. |
+| 0:06–0:09 | Salón en penumbra; narguile burbujeando; el humo sube lento. | Burbujeo del narguile. |
+| 0:09–0:12 | Manos de un HOMBRE MAYOR encienden incienso en un brasero. | Chispa, brasa. **HOMBRE:** *Incienso…* |
+| 0:12–0:15 | Hojas de tabaco secas sobre la mesa; granos de pimienta caen en un cuenco de cobre. | Pimienta golpeando el cobre. **HOMBRE:** *…tabaco y pimienta. No es para cualquiera.* |
+| 0:15–0:18 | El humo se aparta y deja ver el frasco. | Acorde grave. |
+| 0:18–0:23 | Plano héroe de Khamrah Dukhan. Texto: **KHAMRAH DUKHAN · 2025**. | **NARRADOR:** *Khamrah Dukhan. Dukhan es humo. El más oscuro de la familia.* |
+| 0:23–0:25 | El viajero sube una escalera de piedra; arriba, la luna. | Pasos, grillos. |
+| 0:25–0:28 | Terraza llena de jazmines; una MUJER de espaldas, con velo, se da vuelta apenas. | Brisa. **MUJER:** *¿Me buscabas?* |
+| 0:28–0:31 | Su mano deja caer un jazmín y un racimo de grosellas rojas sobre una mesa. | Grosellas rebotando. |
+| 0:31–0:34 | Al lado, una taza de cacao humeante y una vaina de vainilla. | Cuchara contra la taza. **MUJER:** *Este es el mío.* |
+| 0:34–0:39 | Plano héroe de Khamrah Mira. Texto: **KHAMRAH MIRA · 2026**. | **NARRADOR:** *Khamrah Mira. Grosella, jazmín y cacao. La primera de la familia pensada para ella.* |
+| 0:39–0:42 | Amanece; el viajero cruza el último arco y el humo dorado se vuelve claro. | Pájaros, agua a lo lejos. **NARRADOR:** *Y con el sol, el aroma se volvió fresco.* |
+| 0:42–0:45 | Oasis: agua transparente, palmeras, una gota cae en cámara lenta. | Gota sobre el agua. |
+| 0:45–0:48 | Rodajas de bergamota y yuzu flotando; jengibre fresco; sal marina brillando en una roca. | Corte de cítrico, salpicadura. |
+| 0:48–0:53 | Plano héroe de Khamrah Waha junto al agua. Texto: **KHAMRAH WAHA · 2026**. | **NARRADOR:** *Khamrah Waha. Waha es oasis. Cítricos, jengibre y sal marina. El Khamrah para el calor.* |
+| 0:53–0:58 | Los cinco frascos juntos sobre una piedra del oasis, numerados del 1 al 5, envueltos por el humo dorado. | **NARRADOR:** *Cinco perfumes. Un mismo origen.* |
+| 0:58–1:03 | Texto grande: **¿Cuál es el tuyo? Comentá el número.** | **NARRADOR:** *¿Cuál es el tuyo? Y mandáselo a quien siempre huele rico.* |
+| 1:03–1:08 | Cierre: la B de Belle + distribuidorabelle.com. | **NARRADOR:** *Los encontrás en distribuidorabelle.com.* |
+
+---
+
+### Para la producción (cuando pasemos a lo audiovisual)
+- Personajes sin cara (manos, espaldas, velo, siluetas) para que se vean iguales en todas las tomas y no "se note la IA".
+- Subtítulos de la voz siempre en pantalla (mucha gente mira sin sonido).
+- Música árabe instrumental con fuerza desde el primer cuadro; sube en cada frasco.
+- Stock en Belle hoy: Qahwa y Waha en 0; Mira no está cargada. Revisar antes de publicar.
