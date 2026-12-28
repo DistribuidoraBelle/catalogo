@@ -189,7 +189,22 @@ function _waEsc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</
   .replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 
 /** 5493512513030 -> "+54 9 351 251-3030" (si no reconoce el formato, lo deja como está) */
+/**
+ * ¿La conversación es de Instagram? Desde el 24/11/2026 Belle atiende también
+ * los DM de Instagram, y como toda la base está armada sobre el teléfono, el
+ * id de Instagram se guarda en esa misma columna con "ig:" adelante. Sin esto
+ * el panel lo mostraba como si fuera un número de teléfono (pedido de Ger,
+ * 28/12/2026: "que informe que son de Instagram").
+ */
+function _waEsIG(t){ return String(t||"").indexOf("ig:")===0; }
+
 function _waTel(t){
+  // Instagram no tiene teléfono: se dice de dónde vino y los últimos números
+  // del id, para distinguir un cliente de otro.
+  if(_waEsIG(t)){
+    var id=String(t).slice(3);
+    return "Instagram · cliente "+id.slice(-4);
+  }
   var d=String(t||"").replace(/[^0-9]/g,"");
   if(d.length===13&&d.indexOf("549")===0)
     return "+54 9 "+d.slice(3,6)+" "+d.slice(6,9)+"-"+d.slice(9);
@@ -204,13 +219,15 @@ function _waNombre(tel){ return _waEstado.nombres[tel] || _waTel(tel); }
 /** Las dos iniciales para el redondelito del avatar. */
 function _waIniciales(tel){
   var n=_waEstado.nombres[tel];
-  if(!n) return "#";
+  if(!n) return _waEsIG(tel)?"IG":"#";
   var p=n.trim().split(/\s+/);
   return ((p[0]||"")[0]||"").toUpperCase()+((p[1]||"")[0]||"").toUpperCase();
 }
 
 /** Un color estable por número: el mismo cliente siempre con el mismo tono. */
 function _waColor(tel){
+  // Los de Instagram, con los colores de Instagram: se reconocen de un vistazo.
+  if(_waEsIG(tel)) return "linear-gradient(45deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888)";
   var cols=["#6a7175","#0a7c68","#8e6a3f","#5d5f9e","#8a5a6d","#3f6f8e","#7a6b3e","#4f7a52"];
   var h=0,s=String(tel||"");
   for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;
@@ -402,7 +419,9 @@ function _waAbrirChat(tel){
   if(av){av.textContent=_waIniciales(tel);av.style.background=_waColor(tel);}
   var nom=document.getElementById("waConvNom"); if(nom)nom.textContent=_waNombre(tel);
   var sub=document.getElementById("waConvSub");
-  if(sub)sub.textContent=_waEstado.nombres[tel]?_waTel(tel):"cliente sin ficha";
+  if(sub)sub.textContent=_waEsIG(tel)
+    ? "Escribió por mensaje directo de Instagram"
+    : (_waEstado.nombres[tel]?_waTel(tel):"cliente sin ficha");
 
   _waPintarBoton();
   _waPintarMsgs();
