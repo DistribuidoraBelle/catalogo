@@ -39,17 +39,41 @@ function ik(dx, dy, l1, l2, bend) {
   return { a: (phi + bend * al) * D, b: -bend * (Math.PI - el) * D };
 }
 var CLIPN = 0;
-function brazo(sx, sy, hand, l1, l2, w, col, colS, skin, bend, extra, fija, lado, dedo) {
+function brazo(sx, sy, hand, l1, l2, w, col, colS, skin, bend, extra, fija, lado, dedo, colTorso) {
+  // brazo tipo "manguera" de dibujo animado: una sola curva suave hombro → codo → mano, con manga y puño
   var r;
   if (fija) { var au = fija[0] / D, lu = fija[1]; var exx = sx - Math.sin(au) * lu, eyy = sy + Math.cos(au) * lu; var fdx = hand[0] - exx, fdy = hand[1] - eyy; l1 = lu; l2 = Math.max(30, Math.sqrt(fdx * fdx + fdy * fdy) - 14); r = { a: fija[0], b: Math.atan2(-fdx, fdy) * D - fija[0] }; }
   else r = ik(hand[0] - sx, hand[1] - sy, l1, l2, bend);
-  var id = 'cb' + (CLIPN++);
-  var c1 = '<clipPath id="' + id + 'a"><path d="' + capP(l1, w) + '"/></clipPath>', c2 = '<clipPath id="' + id + 'b"><path d="' + capP(l2, w * .92) + '"/></clipPath>';
-  var sh = function (len, ww, cid) { var rr = ww / 2; return '<g clip-path="url(#' + cid + ')">' + Rf(lado > 0 ? rr * .15 : -rr, -rr, rr * .85, len + ww, 0, colS) + '</g>'; };
-  var mano = (dedo ? G('translate(0 ' + f2(l2 + 26) + ')', Pf(capP(30 * dedo, 14), skin) + P(capP(30 * dedo, 14), 'none', 4.5)) : '') + E(0, l2 + 13, w * .5, w * .56, skin, 5) + Ef(lado > 0 ? 5 : -5, l2 + 19, w * .3, w * .3, '#000', .08);
-  return c1 + c2 + G('translate(' + f2(sx) + ' ' + f2(sy) + ') rotate(' + f2(r.a) + ')',
-    Pf(capP(l1, w), col) + sh(l1, w, id + 'a') + P(capP(l1, w), 'none') +
-    G('translate(0 ' + f2(l1) + ') rotate(' + f2(r.b) + ')', Pf(capP(l2, w * .92), col) + sh(l2, w * .92, id + 'b') + P(capP(l2, w * .92), 'none') + (extra || '') + mano));
+  var a1 = r.a / D, a2 = (r.a + r.b) / D;
+  var ex = sx - Math.sin(a1) * l1, ey = sy + Math.cos(a1) * l1;
+  var hx = ex - Math.sin(a2) * l2, hy = ey + Math.cos(a2) * l2;
+  // punto de control para que la curva pase cerca del codo (curva cuadrática)
+  var cx = 2 * ex - (sx + hx) / 2, cy = 2 * ey - (sy + hy) / 2;
+  var d = 'M ' + f2(sx) + ' ' + f2(sy) + ' Q ' + f2(cx) + ' ' + f2(cy) + ' ' + f2(hx) + ' ' + f2(hy);
+  // donde termina la manga (85 % del recorrido)
+  var u = .84, mx = (1 - u) * (1 - u) * sx + 2 * (1 - u) * u * cx + u * u * hx, my = (1 - u) * (1 - u) * sy + 2 * (1 - u) * u * cy + u * u * hy;
+  var dmanga = 'M ' + f2(sx) + ' ' + f2(sy) + ' Q ' + f2(lerp(sx, cx, u)) + ' ' + f2(lerp(sy, cy, u)) + ' ' + f2(mx) + ' ' + f2(my);
+  var ang = Math.atan2(hy - my, hx - mx) * D - 90; // dirección del antebrazo al final
+  var q = '';
+  q += Ln(d, INK, w + 11); // contorno
+  q += Ln(dmanga, col, w); // manga
+  q += Ln('M ' + f2(mx) + ' ' + f2(my) + ' L ' + f2(hx) + ' ' + f2(hy), skin, w * .62); // muñeca
+  // sombra de la manga (un costado)
+  var ox = Math.cos(a1) * lado * w * .22, oy = Math.sin(a1) * lado * w * .22;
+  q += '<g transform="translate(' + f2(ox) + ' ' + f2(oy) + ')">' + Ln(dmanga, colS, w * .32, .85) + '</g>';
+  q += Ln(dmanga, '#fff', w * .14, .12);
+  // puño de la manga
+  q += G('translate(' + f2(mx) + ' ' + f2(my) + ') rotate(' + f2(ang) + ')', R(-w * .56, -6, w * 1.12, 14, 6, colS, 4.5));
+  // mano tipo mitón con pulgar
+  var mano = Pf('M -' + f2(w * .5) + ' 0 Q -' + f2(w * .56) + ' ' + f2(w * .95) + ' 0 ' + f2(w * 1.05) + ' Q ' + f2(w * .56) + ' ' + f2(w * .95) + ' ' + f2(w * .5) + ' 0 Z', skin) +
+    E(lado * w * .5, w * .32, w * .2, w * .3, skin, 4.5) +
+    P('M -' + f2(w * .5) + ' 0 Q -' + f2(w * .56) + ' ' + f2(w * .95) + ' 0 ' + f2(w * 1.05) + ' Q ' + f2(w * .56) + ' ' + f2(w * .95) + ' ' + f2(w * .5) + ' 0', 'none', 5) +
+    Ln('M -' + f2(w * .2) + ' ' + f2(w * .75) + ' L -' + f2(w * .2) + ' ' + f2(w * .92) + ' M ' + f2(w * .08) + ' ' + f2(w * .78) + ' L ' + f2(w * .08) + ' ' + f2(w * .96), INK, 3, .6) +
+    (dedo ? G('translate(0 ' + f2(w * .9) + ')', Pf(capP(30 * dedo, 14), skin) + P(capP(30 * dedo, 14), 'none', 4.5)) : '');
+  q += G('translate(' + f2(hx) + ' ' + f2(hy) + ') rotate(' + f2(ang) + ')', mano + (extra || ''));
+  // el hombro se funde con el torso (sin costura)
+  q += Ef(sx, sy, w * .58, w * .58, colTorso || col);
+  return q;
 }
 
 // ---------- cabeza ----------
@@ -61,8 +85,8 @@ function cabeza(o, s) {
   if (o.pelo == 'bob') f += P('M -106 -680 C -112 -792 -30 -810 10 -802 C 82 -802 122 -760 110 -670 C 116 -616 114 -580 100 -562 C 70 -550 -70 -550 -102 -564 C -116 -596 -112 -640 -106 -680 Z', o.pc);
   if (o.pelo == 'chica') f += P('M 72 -726 C 150 -724 158 -636 132 -560 C 122 -528 98 -534 104 -574 C 114 -628 102 -684 72 -704 Z', o.pc) + P('M -98 -690 C -104 -792 -30 -808 4 -802 C 70 -806 108 -772 98 -690 C 100 -660 96 -640 92 -630 L -92 -630 C -98 -650 -100 -670 -98 -690 Z', o.pc);
   if (o.pelo == 'nene') f += P('M -100 -680 C -104 -792 -30 -808 4 -802 C 70 -806 110 -772 100 -680 C 100 -660 96 -650 92 -640 L -92 -640 C -98 -655 -102 -668 -100 -680 Z', o.pc);
-  // cuello con sombra
-  f += Pf('M -24 -600 L 24 -600 L 24 -560 L -24 -560 Z', o.piel) + Pf('M -24 -600 L 24 -600 L 24 -578 Q 0 -566 -24 -578 Z', o.pielS, .9) + Ln('M -24 -600 L -24 -556 M 24 -600 L 24 -556', INK, 5);
+  // cuello: entra al torso; arriba queda bajo la cara
+  f += Pf('M -27 -600 L 27 -600 L 31 -522 L -31 -522 Z', o.piel) + Pf('M -27 -600 L 27 -600 L 29 -556 Q 0 -540 -29 -556 Z', o.pielS, .85) + Ln('M -27 -585 L -30 -528 M 27 -585 L 30 -528', INK, 4.5);
   // orejas
   f += E(-86 + fx * .2, hc + 6, 15, 22, o.piel, 5) + Ef(-86 + fx * .2, hc + 8, 6, 10, o.pielS, .9) + E(86 + fx * .2, hc + 6, 15, 22, o.piel, 5) + Ef(86 + fx * .2, hc + 8, 6, 10, o.pielS, .9);
   if (o.aros) f += E(-88 + fx * .2, hc + 36, 7, 7, '#f2b93b', 4) + E(88 + fx * .2, hc + 36, 7, 7, '#f2b93b', 4);
@@ -117,6 +141,19 @@ function cabeza(o, s) {
   return G('translate(' + f2(s.hx || 0) + ' ' + f2(s.hy || 0) + ') rotate(' + f2(s.hr || 0) + ' 0 -580) translate(0 -580) scale(' + ns + ') translate(0 580)', f);
 }
 
+// ---------- cuellos de la ropa (van por delante del cuello) ----------
+function cuelloRopa(o, s) {
+  var q = '';
+  if (o.ropa == 'buzo') { q += P('M -46 -548 Q 0 -516 46 -548 L 44 -530 Q 0 -500 -44 -530 Z', o.top); for (var i = -36; i <= 36; i += 9) q += Ln('M ' + i + ' ' + f2(-540 + Math.abs(i) * -.25 + 14) + ' L ' + i + ' ' + f2(-528 + Math.abs(i) * -.2 + 12), o.topS, 3); }
+  if (o.bufanda) q += P('M -64 -556 Q 0 -506 64 -556 L 68 -526 Q 0 -478 -68 -526 Z', o.bufanda) + Pf('M 30 -546 Q 60 -556 64 -540 L 66 -528 Q 40 -520 30 -530 Z', '#000', .15) + P('M 22 -516 L 36 -430 L 4 -434 Z', o.bufanda) + Ln('M 14 -500 L 22 -446', '#fff', 3, .3) + Ln('M -44 -534 Q 0 -508 44 -534', '#fff', 4, .25);
+  if (o.ropa == 'saco') q += P('M -34 -546 L -2 -520 L -24 -500 L -44 -530 Z', '#fbf8f0', 4.5) + P('M 34 -546 L 2 -520 L 24 -500 L 44 -530 Z', '#fbf8f0', 4.5) + P('M -10 -526 L 10 -526 L 8 -508 L -8 -508 Z', '#9d2236', 4);
+  if (o.ropa == 'campera') q += P('M -46 -552 L -6 -514 L -30 -500 L -56 -530 Z', o.topS, 4.5) + P('M 46 -552 L 6 -514 L 30 -500 L 56 -530 Z', o.topS, 4.5);
+  if (o.ropa == 'uniforme') q += P('M -38 -514 L 0 -486 L -14 -464 L -46 -496 Z', '#fff', 4.5) + P('M 38 -514 L 0 -486 L 14 -464 L 46 -496 Z', '#fff', 4.5);
+  if (o.ropa == 'tapado') q += P('M -40 -552 L -4 -500 L -26 -490 L -54 -530 Z', o.topS, 4.5) + P('M 40 -552 L 4 -500 L 26 -490 L 54 -530 Z', o.topS, 4.5);
+  var hx = s.hx || 0, hy = Math.max(0, s.hy || 0) * .3;
+  return G('translate(' + f2(hx * .3) + ' ' + f2(hy) + ')', q);
+}
+
 // ---------- persona ----------
 function persona(o, s) {
   var x = '', nene = o.nene;
@@ -141,24 +178,24 @@ function persona(o, s) {
   var br = 1 + Math.sin((s.t || 0) * 2.4 + (o.fase || 0)) * .012;
   var tid = 'tc' + (CLIPN++);
   var T = '<clipPath id="' + tid + '"><path d="' + torso + '"/></clipPath>' + Pf(torso, o.top) + '<g clip-path="url(#' + tid + ')">' + Ef(110, -400, 70, 220, o.topS) + Ef(0, -548, 120, 26, '#000', .12) + Ef(-60, -500, 30, 70, '#fff', .12) + '</g>';
-  if (o.ropa == 'buzo') { T += '<g clip-path="url(#' + tid + ')">'; for (var i = -84; i <= 84; i += 14) T += Ln('M ' + i + ' ' + (ty - 22) + ' L ' + i + ' ' + (ty - 2), o.topS, 4); T += Ln('M -96 ' + (ty - 24) + ' L 96 ' + (ty - 24), INK, 4) + '</g>' + P('M -36 -540 Q 0 -510 36 -540', 'none', 5); }
+  if (o.ropa == 'buzo') { T += '<g clip-path="url(#' + tid + ')">'; for (var i = -84; i <= 84; i += 14) T += Ln('M ' + i + ' ' + (ty - 22) + ' L ' + i + ' ' + (ty - 2), o.topS, 4); T += Ln('M -96 ' + (ty - 24) + ' L 96 ' + (ty - 24), INK, 4) + '</g>'; }
   if (o.ropa == 'tapado') T += P('M -34 -540 L 0 -470 L 34 -540', 'none', 5) + Ln('M 0 -470 L 0 ' + ty, INK, 4) + R(-96, -382, 192, 26, 6, o.topS, 4.5) + R(-12, -386, 24, 34, 4, '#c9a54b', 4) + E(-22, -430, 6, 6, INK, 0) + E(-22, -330, 6, 6, INK, 0) + E(22, -430, 6, 6, INK, 0) + E(22, -330, 6, 6, INK, 0);
   if (o.ropa == 'saco') T += P('M -40 -540 L -6 -400 L 6 -400 L 40 -540 Z', '#fbf8f0', 5) + P('M -10 -522 L 10 -522 L 14 -420 L 0 -404 L -14 -420 Z', '#9d2236', 4.5) + Ln('M -4 -500 L 4 -500 M -6 -470 L 6 -470 M -8 -440 L 8 -440', '#c2455a', 3) + P('M -42 -540 L -6 -400 L -30 -330', 'none', 5) + P('M 42 -540 L 6 -400 L 30 -330', 'none', 5) + E(-8, -360, 6, 6, INK, 0) + R(50, -470, 40, 8, 3, '#fbf8f0', 3);
   if (o.ropa == 'campera') T += P('M -40 -540 Q 0 -500 40 -540 L 30 -500 L -30 -500 Z', '#f4f1e8', 4) + Ln('M -26 -500 L 26 -500 M -28 -480 L 28 -480 M -30 -460 L 30 -460', '#2d3a6e', 7) + Ln('M 0 -500 L 0 ' + ty, INK, 4) + Ln('M -70 -420 L -40 -420 M 40 -420 L 70 -420', INK, 4);
   if (o.ropa == 'uniforme') T += P('M -40 -502 L 0 -470 L 40 -502 L 20 -460 L 0 -476 L -20 -460 Z', '#fff', 4.5) + Ln('M -70 -500 L -60 -250 M 70 -500 L 60 -250', INK, 20) + Ln('M -70 -500 L -60 -250 M 70 -500 L 60 -250', o.mochila, 11) + R(-24, -420, 48, 36, 6, '#e8c46a', 4);
   T += P(torso, 'none');
-  if (o.bufanda) T += P('M -62 -548 Q 0 -500 62 -548 L 66 -520 Q 0 -474 -66 -520 Z', o.bufanda) + P('M 24 -512 L 34 -430 L 6 -432 Z', o.bufanda) + Ln('M -40 -522 Q 0 -500 40 -522', '#fff', 4, .25);
   x += G('translate(0 ' + ty + ') scale(1 ' + f2(br * 1000) / 1000 + ') translate(0 ' + (-ty) + ')', T);
   // brazos
-  var sy = nene ? -470 : -505, sx = nene ? 78 : 94;
-  var l1 = nene ? 100 : 132, l2 = nene ? 92 : 122, w = nene ? 36 : 42;
+  var sy = nene ? -468 : -500, sx = nene ? 72 : 86;
+  var l1 = nene ? 96 : 122, l2 = nene ? 88 : 112, w = nene ? 38 : 46;
   var hL = s.manoL || [-sx - 20, sy + l1 + l2 - 14], hR = s.manoR || [sx + 20, sy + l1 + l2 - 14];
   if (o.cartera) x += G('translate(' + f2(hL[0] - 4) + ' ' + f2(hL[1] + 6) + ')', P('M -10 -30 Q 0 -70 10 -30', 'none', 6) + R(-46, -30, 92, 96, 16, o.cartera) + Rf(8, -26, 34, 88, 12, '#000', .15) + P('M -28 -30 L -40 -90 M -14 -30 L -14 -100 M 4 -30 L 16 -96', 'none', 7) + Ln('M -40 -90 L -46 -112 M -14 -100 L -16 -126 M 16 -96 L 22 -120', '#3aa35a', 12) + Ln('M -24 0 L 24 0', '#f2b93b', 5, .8));
   if (s.diario) x += s.diario;
-  x += brazo(-sx, sy, hL, l1, l2, w, o.top, o.topS, o.piel, s.bendL || 1, s.extraL || '', s.fijaL, -1, s.dedoL);
-  x += brazo(sx, sy, hR, l1, l2, w, o.top, o.topS, o.piel, s.bendR || -1, s.extraR || '', s.fijaR, 1, s.dedoR);
+  x += brazo(-sx, sy, hL, l1, l2, w, o.top, o.topS, o.piel, s.bendL || 1, s.extraL || '', s.fijaL, -1, s.dedoL, o.top);
+  x += brazo(sx, sy, hR, l1, l2, w, o.top, o.topS, o.piel, s.bendR || -1, s.extraR || '', s.fijaR, 1, s.dedoR, o.top);
   if (s.celu) x += s.celu;
   x += cabeza(o, s);
+  x += cuelloRopa(o, s);
   var lean = s.lean || 0, bob = s.bob || 0, sc = s.sc || 1;
   var sombra = Ef(0, 4, 128, 24, '#120a10', .32, ' filter="url(#bl6)"');
   return G('translate(' + f2(s.x) + ' ' + f2(s.y) + ') scale(' + sc + ')', sombra + G('translate(0 ' + f2(bob) + ') rotate(' + f2(lean) + ')', x));
@@ -199,33 +236,48 @@ function serpiente(x0, y0, x1, y1, t, fase, amp, n) {
   }
   return pts;
 }
-function humo(pts, k, t, id, ancho, op) {
+function arcoHumo(x0, y0, x1, y1, t, fase, alto) {
+  // sube desde el hombro por encima de las cabezas y baja hasta la nariz, meciéndose
+  var top = Math.min(y0, y1) - (alto || 170), pts = [], n = 14;
+  var c1 = [x0 + (x1 - x0) * .15, top - 20], c2 = [x0 + (x1 - x0) * .75, top + 10];
+  for (var i = 0; i <= n; i++) {
+    var u = i / n, a = 1 - u;
+    var x = a * a * a * x0 + 3 * a * a * u * c1[0] + 3 * a * u * u * c2[0] + u * u * u * x1;
+    var y = a * a * a * y0 + 3 * a * a * u * c1[1] + 3 * a * u * u * c2[1] + u * u * u * y1;
+    var w = Math.sin(u * Math.PI) * (Math.sin(u * 6 + t * 1.3 + fase) * 26);
+    pts.push([x + w, y + Math.cos(u * 5 + t + fase) * 10 * Math.sin(u * Math.PI)]);
+  }
+  return pts;
+}
+function humo(pts, k, t, id, ancho, op, u0, u1, rs) {
+  u0 = u0 || 0; u1 = u1 == null ? 1 : u1; rs = rs || 1;
+  // humareda: muchas bocanadas blandas que fluyen por el camino, se agrandan y se arremolinan
   if (k <= 0) return '';
   ancho = ancho || 1; op = op == null ? 1 : op;
-  var d = curva(pts), L = largo(pts) * 1.08, off = L * (1 - cl(k, 0, 1));
-  var a = pts[0], b = punto(pts, cl(k, .01, 1));
-  var g = '<linearGradient id="' + id + 'g1" gradientUnits="userSpaceOnUse" x1="' + f2(a[0]) + '" y1="' + f2(a[1]) + '" x2="' + f2(b[0]) + '" y2="' + f2(b[1]) + '"><stop offset="0" stop-color="#f0d9a6" stop-opacity=".9"/><stop offset=".55" stop-color="#fbbf24" stop-opacity=".45"/><stop offset="1" stop-color="#fbbf24" stop-opacity=".05"/></linearGradient>' +
-    '<linearGradient id="' + id + 'g2" gradientUnits="userSpaceOnUse" x1="' + f2(a[0]) + '" y1="' + f2(a[1]) + '" x2="' + f2(b[0]) + '" y2="' + f2(b[1]) + '"><stop offset="0" stop-color="#facc15" stop-opacity=".85"/><stop offset=".6" stop-color="#fef08a" stop-opacity=".45"/><stop offset="1" stop-color="#fef08a" stop-opacity=".1"/></linearGradient>' +
-    '<linearGradient id="' + id + 'g3" gradientUnits="userSpaceOnUse" x1="' + f2(a[0]) + '" y1="' + f2(a[1]) + '" x2="' + f2(b[0]) + '" y2="' + f2(b[1]) + '"><stop offset="0" stop-color="#f59e0b" stop-opacity=".8"/><stop offset=".7" stop-color="#f0d9a6" stop-opacity=".45"/><stop offset="1" stop-color="#f0d9a6" stop-opacity=".15"/></linearGradient>';
-  var das = ' stroke-dasharray="' + f2(L) + ' ' + f2(L) + '" stroke-dashoffset="' + f2(off) + '"';
-  var q = '<defs>' + g + '</defs><g filter="url(#humo)" opacity="' + op + '">';
-  q += '<path d="' + d + '" fill="none" stroke="url(#' + id + 'g1)" stroke-width="' + (46 * ancho) + '" stroke-linecap="round"' + das + '/>';
-  q += '<path d="' + d + '" fill="none" stroke="url(#' + id + 'g2)" stroke-width="' + (18 * ancho) + '" stroke-linecap="round"' + das + '/>';
-  q += '<path d="' + d + '" fill="none" stroke="url(#' + id + 'g3)" stroke-width="' + (4 * ancho) + '" stroke-linecap="round"' + das + '/>';
-  // nubecitas que viajan por el camino
-  q += '<g filter="url(#bl6)">';
-  for (var i = 0; i < 9; i++) {
-    var u = ((t * .35 + i / 9) % 1) * cl(k, 0, 1); var p = punto(pts, u); var r = (10 + 26 * Math.sin(u * Math.PI)) * ancho;
-    q += '<circle cx="' + f2(p[0] + Math.sin(t * 2 + i) * 6) + '" cy="' + f2(p[1] - u * 10) + '" r="' + f2(r) + '" fill="#f0d9a6" opacity="' + f2(.35 * Math.sin(u * Math.PI) + .05) + '"/>';
+  var N = 46, q = '<g filter="url(#humo2)" opacity="' + f2(op) + '">', q2 = '';
+  var Lr = largo(pts);
+  for (var i = 0; i < N; i++) {
+    var base = i / N, u = ((base + t * .12) % 1) * cl(k, 0, 1);
+    var ur = u / Math.max(k, .01); if (ur < u0 || ur > u1) continue;
+    var p = punto(pts, u), p2 = punto(pts, Math.min(1, u + .02));
+    var nx = -(p2[1] - p[1]), ny = p2[0] - p[0], nl = Math.sqrt(nx * nx + ny * ny) || 1; nx /= nl; ny /= nl;
+    var spread = (10 + 34 * Math.sin(u * Math.PI)) * ancho, w = Math.sin(t * .9 + i * 2.3) * spread * (hash(i) - .2) + Math.sin(t * 2.1 + i) * 8;
+    var x = p[0] + nx * w, y = p[1] + ny * w - u * 30 * ancho - Math.sin(t * .7 + i) * 6;
+    var rad = (18 + 52 * Math.sin(Math.min(1, u * 1.05) * Math.PI)) * ancho * rs * (.7 + .6 * hash(i + 7));
+    var fade = Math.sin(Math.min(1, u / Math.max(k, .05)) * Math.PI * .95 + .1) * (u < .04 ? u / .04 : 1);
+    var col = hash(i + 3) > .6 ? '#fff1c8' : (hash(i + 5) > .5 ? '#f8cf6a' : '#f2b84a');
+    q += '<circle cx="' + f2(x) + '" cy="' + f2(y) + '" r="' + f2(rad) + '" fill="' + col + '" opacity="' + f2(.34 * fade * (rs < 1 ? 1.4 : 1)) + '"/>';
+    if (i % 3 == 0) q2 += '<circle cx="' + f2(x + nx * 6) + '" cy="' + f2(y - 4) + '" r="' + f2(rad * .38) + '" fill="#fff8e2" opacity="' + f2(.3 * fade) + '"/>';
   }
-  q += '</g></g>';
-  return q;
+  // la cabeza de la humareda se enrosca al llegar
+  if (k > .02 && u1 >= 1) { var pe = punto(pts, cl(k, 0, 1)); for (var j = 0; j < 7; j++) { var a = t * 1.6 + j * .9; q += '<circle cx="' + f2(pe[0] + Math.cos(a) * 28 * ancho) + '" cy="' + f2(pe[1] + Math.sin(a) * 18 * ancho - 10) + '" r="' + f2(22 * ancho) + '" fill="#f8d77e" opacity="' + f2(.14 * Math.min(1, k * 3)) + '"/>'; } }
+  return q + q2 + '</g>';
 }
 // columna de humo que sube desde un punto (después del spray)
 function humoSube(x, y, t, k, id, alto, ancho) {
   if (k <= 0) return '';
   var pts = [], n = 8; alto = alto || 300;
-  for (var i = 0; i <= n; i++) { var u = i / n; pts.push([x + Math.sin(u * 5 + t * 1.8) * 26 * u + Math.sin(t * .9) * 10 * u, y - u * alto]); }
+  for (var i = 0; i <= n; i++) { var u = i / n; pts.push([x + Math.sin(u * 3.2 + t * .9) * 70 * u + Math.sin(t * .5) * 30 * u, y - u * alto]); }
   return humo(pts, k, t, id, ancho || .8, .9);
 }
 // destellos

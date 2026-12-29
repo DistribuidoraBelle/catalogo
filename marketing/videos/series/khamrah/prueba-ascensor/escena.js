@@ -42,8 +42,8 @@ function render(t) {
       var nube = '<g filter="url(#bl6)">'; for (var i = 0; i < 18; i++) { var kk = cl((t - .34 - i * .012) / .9, 0, 1); var a = -.5 + hash(i) * .9, r = 20 + kk * (120 + hash(i + 9) * 120); nube += '<circle cx="' + f2(tob[0] + 40 + Math.cos(a) * r) + '" cy="' + f2(tob[1] + Math.sin(a) * r * .6 - kk * 40) + '" r="' + f2((8 + hash(i + 3) * 16) * (1 + kk)) + '" fill="#fff4d2" opacity="' + f2(.75 * (1 - kk)) + '"/>'; } nube += '</g>';
       spr += nube;
       spr += humo([[tob[0], tob[1]], [tob[0] + 70, tob[1] - 30], [cuello[0] + 120, cuello[1] - 10], [cuello[0] + 40, cuello[1] - 30]], ks, t, 'hs1', .7);
-      atras += humoSube(540 + 230, cuello[1] + 60, t, cl((t - .6) / 1.2, 0, 1), 'hs2', 760, 1.7);
-      atras += humoSube(540 - 250, cuello[1] + 80, t + 1.3, cl((t - .8) / 1.2, 0, 1), 'hs3', 680, 1.4);
+      atras += humoSube(540 + 230, cuello[1] + 60, t, cl((t - .6) / 1.2, 0, 1), 'hs2', 760, 2.2);
+      atras += humoSube(540 - 250, cuello[1] + 80, t + 1.3, cl((t - .8) / 1.2, 0, 1), 'hs3', 680, 1.9);
       spr += chispas(cuello[0] + 60, cuello[1] - 200, t, 12, 200, 1, .9);
     }
     var tomi = persona(TOMI, st);
@@ -102,7 +102,7 @@ function render(t) {
     chS.py = lerp(8, -2, giro(t, .05));
     chS.celu = G('translate(0 -420)', R(-28, -46, 56, 92, 10, '#2b2b39', 5) + R(-20, -36, 40, 64, 4, '#7fb7e8', 0) + Rf(-20, -36, 40, 20, 4, '#fff', .3));
     var gente = persona(SENOR, senS) + persona(VECI, vecS) + persona(CHICA, chS) + persona(TOMI, tomS) + persona(NENE, neS);
-    esc += '<g transform="translate(0 ' + f2(arr) + ')"><g filter="url(#sh)">' + gente + '</g></g>';
+    esc += '<!--HUMOATRAS--><g transform="translate(0 ' + f2(arr) + ')"><g filter="url(#sh)">' + gente + '</g></g>';
     // sombra de la reja + franjas de luz de los pisos que pasan (solo adentro y con el ascensor andando)
     if (dentro) {
       if (viaje) { var ph2 = ((t - 6.0) / 1.9) % 1; var by2 = lerp(-700, 2300, ph2); esc += '<rect x="-100" y="' + f2(by2) + '" width="1300" height="520" fill="url(#banda)" opacity="' + f2(Math.sin(ph2 * Math.PI)) + '"/>'; }
@@ -111,16 +111,17 @@ function render(t) {
     // la reja (adelante, solo vista desde el pasillo)
     if (!dentro) esc += reja(g.X0, g.X1, g.Y0, g.Y1, rej) + marcoAscensor(g.X0, g.X1, g.Y0, g.Y1) + pisoPasillo(t);
     // ---- humo de Khamrah que sale de Tomi y va a cada nariz ----
-    var hum = '';
+    var hum = '', atrasH = '';
     if (dentro) {
       var t0 = 5.95, cue = [POS.tomi[0], POS.tomi[1] - 560 * POS.tomi[2]];
       var objs = [['veci', 0, -1], ['senor', 1.1, 1], ['nene', 2.3, -1], ['chica', 3.1, 1]];
       var fade = kf(t, [[T.nen + 1.2, 1], [T.arriba + .6, .55]]);
+      atrasH += humoSube(cue[0] + 10, cue[1] + 60, t, cl((t - t0) / .45, 0, 1), 'hsu', 380, 2.0);
       for (var j = 0; j < objs.length; j++) {
         var o = objs[j], nz = nariz(o[0]); var dl = j * .05;
         var kk = cl((t - t0 - .15 - dl) / .55, 0, 1);
-        var sx0 = POS.tomi[0] + o[2] * 92 * POS.tomi[2], sy0 = POS.tomi[1] - (o[0] == 'nene' ? 380 : 500) * POS.tomi[2]; var pts = serpiente(sx0, sy0, nz[0] - o[2] * 30, nz[1] + 14, t, o[1], 28, 10);
-        hum += humo(pts, eio(kk), t + j, 'hn' + j, .62, fade);
+        var sx0 = POS.tomi[0] + o[2] * 92 * POS.tomi[2], sy0 = POS.tomi[1] - (o[0] == 'nene' ? 380 : 500) * POS.tomi[2]; var pts = arcoHumo(sx0, sy0, nz[0] - o[2] * 44, nz[1] + 18, t, o[1], o[0] == 'nene' ? 30 : 170);
+        atrasH += humo(pts, eio(kk), t + j, 'hn' + j, 1.25, fade, 0, .8); hum += humo(pts, eio(kk), t + j, 'hf' + j, .9, fade, .7, 1, .6);
       }
       hum += chispas(545, 1000, t, 16, 260, 2, fade);
     }
@@ -128,6 +129,7 @@ function render(t) {
     if (dentro) on += ono('SNIFF', 250, 860, cl((t - T.snap - .2) / .9, 0, 1), -12, '#fff') + ono('SNIFF', 760, 860, cl((t - T.snap - .3) / .9, 0, 1), 10, '#fff');
     var gota = '';
     if (t > T.arriba + .25) { var gk = cl((t - T.arriba - .25) / 1.4, 0, 1); var gx = POS.tomi[0] + 64 * POS.tomi[2], gy = POS.tomi[1] - 740 * POS.tomi[2] + esin(gk) * 66; gota = G('translate(' + f2(gx) + ' ' + f2(gy) + ') scale(' + f2(.8 + .2 * eout(cl(gk * 3, 0, 1))) + ')', P('M 0 -26 Q 18 2 14 12 Q 8 26 0 26 Q -8 26 -14 12 Q -18 2 0 -26 Z', '#bfe6ff', 4.5) + Ln('M -4 6 Q -6 14 0 18', '#fff', 4)); }
+    esc = esc.replace('<!--HUMOATRAS-->', atrasH);
     esc += hum + on + gota;
     q += G('translate(540 960) scale(' + f2(cs * 1000) / 1000 + ') translate(' + f2(-cx + shake) + ' ' + f2(-cy) + ')', esc);
   }
