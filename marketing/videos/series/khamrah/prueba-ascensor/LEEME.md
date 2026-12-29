@@ -8,3 +8,9 @@ Escena de prueba (13,2 s) dibujada y animada 100 % por código, sin IA de imagen
 - `sfx.py`: efectos (spray, puertas, pasos, motor, whoosh, sniff, gota, ding). Música: /v1/music, pizzicato de comedia.
 - `mezcla.py`: mezcla con numpy (voces niveladas, música que baja bajo las voces y se corta en el silencio antes del giro).
 Los audios y cuadros NO van al repo: se regeneran.
+
+## Versión 3 (2026-12-29)
+- El código se partió en `lib.js` (personajes, humo, utilidades), `fondos.js` (baño, pasillo, ascensor con reja tijera) y `escena.js` (línea de tiempo y cámaras).
+- Humo dorado como el frasquito viajero del catálogo (`humo()` / `humoSube()`: tres trazos con degradé + turbulencia + nubecitas).
+- Gestos (mano al pecho, dedo arriba, el nene que señala), párpados, cejas y cabeza que acompañan la voz, barrido entre el baño y el pasillo.
+- `prueba-3d/`: la prueba en Three.js que se descartó (los personajes quedaban como muñecos). Necesita `npm pack three@0.170.0` y un servidor local.
