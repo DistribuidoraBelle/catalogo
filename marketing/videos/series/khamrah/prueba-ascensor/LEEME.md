@@ -1,0 +1,10 @@
+# Efecto Khamrah · prueba de la escena del ascensor (2026-12-29)
+
+Escena de prueba (13,2 s) dibujada y animada 100 % por código, sin IA de imagen ni de video.
+- `index.html` + `escena.js`: todo el dibujo (personajes, baño, ascensor, frasco de Khamrah) y la animación; `render(t)` dibuja el cuadro del segundo t.
+- `env.js`: envolvente de cada voz (para mover las bocas).
+- `rend.js index.html A B fr`: graba los cuadros A..B (OJO: saltea los que ya existen; borrarlos antes de regrabar).
+- `tts.py voces.json`: voces de ElevenLabs (narrador Lucas, vecina Belle Femenina, señor Abuelo Ramón, nene = Lucía subida de tono +26 %; la toma del señor que vale es la que dice "No... es dátil" con estabilidad .3).
+- `sfx.py`: efectos (spray, puertas, pasos, motor, whoosh, sniff, gota, ding). Música: /v1/music, pizzicato de comedia.
+- `mezcla.py`: mezcla con numpy (voces niveladas, música que baja bajo las voces y se corta en el silencio antes del giro).
+Los audios y cuadros NO van al repo: se regeneran.
