@@ -1,72 +1,143 @@
-# Serie Khamrah · «El zoco de medianoche» — guiones (versión 2)
+# Serie Khamrah · «Efecto Khamrah» — guiones (versión 3)
 
-Reglas que salen de la investigación (`investigacion.md`):
-- Perfume y voz desde el cuadro 1 (nada de entrada lenta). Un plano nuevo cada 2–3 s.
-- La historia es el envoltorio; el protagonista es el perfume. Cada nota se ve en primer plano y se escucha.
-- La B de Belle solo al final. Cada video cierra con su revelación y una pregunta; el 2 se entiende sin ver el 1.
-- Final que invite a comentar y a mandarlo por mensaje.
+Elegida por Ger el 2026-12-29 (descartadas: «El zoco de medianoche», «La familia Khamrah», «¿Quién se llevó el último Khamrah?»).
 
-Familia (Fragrantica): Khamrah 2022 · Qahwa 2023 · Dukhan 2025 · Waha 2026 · Mira 2026.
-Voces: **NARRADOR** (el viajero, primera persona, grave y cálido) + personajes del zoco (frases cortas).
-Hilo conductor: un humo dorado que se ve en el aire y lleva de un perfume al otro.
+Idea: un pibe común se pone Khamrah y el mundo se vuelve loco. Cada perfume de la familia arma un caos distinto.
+Comedia de situaciones, de menos a más. Las notas salen en lo que dice la gente, no en una explicación.
 
----
+Personajes:
+- **TOMI**: veintipico, buen pibe, invisible hasta hoy. Habla poco; la comedia está en sus caras.
+- **NARRADOR**: voz en off tipo documental de naturaleza, serio y seco (ahí está el chiste).
+- Vecinos del ascensor, un perro, una abuela, el jefe, un barista, un patovica, la gente del colectivo, **SOFI** (la novia).
 
-## VIDEO 1 · «El perfume número uno» (Khamrah y Khamrah Qahwa) — unos 60 s
-
-| Tiempo | Imagen | Sonido / voz |
-|---|---|---|
-| 0:00–0:02 | Primer plano: el frasco de Khamrah en un nicho con velas; una nube de canela explota delante en cámara lenta. | Golpe suave de canela en el aire. **NARRADOR:** *Estuvo más de un año como el perfume número uno de Fragrantica…* |
-| 0:02–0:04 | El humo dorado sale del frasco y se escapa por un pasillo del zoco de noche. | *…enterate por qué.* |
-| 0:04–0:06 | Pies del viajero corriendo sobre piedra mojada, faroles, telas que se abren. | Pasos, murmullo, monedas. |
-| 0:06–0:09 | Manos de un VENDEDOR soplan un puñado de canela; en el fondo, nuez moscada rallada. | **VENDEDOR:** *Canela y nuez moscada. Así empieza.* |
-| 0:09–0:11 | Detalle: la canela cae sobre el frasco y lo dora. | Crepitar suave. |
-| 0:11–0:14 | Dedos de una ANCIANA parten un dátil brillante. | Sonido pegajoso del dátil. **ANCIANA:** *Dátiles. Dulces, pero de noche.* |
-| 0:14–0:17 | Un CONFITERO vuelca praliné caliente sobre mármol; al lado, vainas de vainilla abiertas. | Chasquido del caramelo. **CONFITERO:** *Praliné y vainilla. Para que abrace.* |
-| 0:17–0:20 | Canela, dátil y praliné giran alrededor del frasco, que se ilumina. | Acorde que sube. |
-| 0:20–0:24 | Plano héroe del frasco de Khamrah. Texto: **KHAMRAH · 2022**. | **NARRADOR:** *Khamrah. En árabe, embriaguez. Picante por fuera… dulce por dentro.* |
-| 0:24–0:26 | El humo dorado se vuelve marrón oscuro y dobla en una esquina. | **NARRADOR:** *Pero el mismo aroma… escondía otra versión.* |
-| 0:26–0:28 | Granos de café saltando en una sartén de hierro, humo. | Crujido de granos tostándose. |
-| 0:28–0:31 | Mortero de piedra: cardamomo partido; cuchillo cortando jengibre. | Golpes del mortero. **TOSTADOR:** *Café, cardamomo y jengibre.* |
-| 0:31–0:34 | Café árabe cayendo de una dallah dorada a una taza chiquita. | Chorro de café. **TOSTADOR:** *Probalo.* |
-| 0:34–0:37 | El vapor de la taza dibuja el frasco de Qahwa entre los granos. | Acorde. |
-| 0:37–0:41 | Plano héroe de Khamrah Qahwa. Texto: **KHAMRAH QAHWA · 2023**. | **NARRADOR:** *Khamrah Qahwa. Qahwa es café. El mismo fuego… con café recién tostado.* |
-| 0:41–0:45 | Los dos frascos juntos sobre la mesa del tostador, uno a cada lado de la taza. | **NARRADOR:** *Uno picante y dulce. Otro con café.* |
-| 0:45–0:49 | Texto grande: **¿Khamrah o Qahwa?** | **NARRADOR:** *¿Con cuál te quedás? Contestá en los comentarios.* |
-| 0:49–0:53 | El humo dorado sigue de largo hacia un callejón lleno de humo. | **NARRADOR:** *Y la familia tiene tres más. Seguinos para conocerlos.* |
-| 0:53–0:58 | Cierre: la B de Belle + distribuidorabelle.com. | **NARRADOR:** *Los encontrás en distribuidorabelle.com.* |
+Reglas que se mantienen (`investigacion.md`): voz y perfume desde el segundo 0, un plano nuevo cada 2–3 s, B de Belle solo al final,
+cada video cierra con su propio remate, final que invite a comentar y a mandar.
 
 ---
 
-## VIDEO 2 · «Los tres que casi nadie conoce» (Khamrah Dukhan, Khamrah Mira y Khamrah Waha) — unos 70 s
+## VIDEO 1 · «Me puse Khamrah y pasó esto» (Khamrah y Khamrah Qahwa) — unos 60 s
 
-| Tiempo | Imagen | Sonido / voz |
-|---|---|---|
-| 0:00–0:02 | Un frasco oscuro aparece entre humo espeso que se abre de golpe. | Soplido de humo. **NARRADOR:** *La familia de perfumes árabes más famosa tiene cinco…* |
-| 0:02–0:04 | Planos de un segundo: el frasco de Dukhan, una flor de jazmín, una gota de agua. | *…y estos tres casi nadie los conoce.* |
-| 0:04–0:06 | Una puerta de madera en un callejón; humo saliendo por las rendijas; la mano del viajero la empuja. | Bisagra. |
-| 0:06–0:09 | Salón en penumbra; narguile burbujeando; el humo sube lento. | Burbujeo del narguile. |
-| 0:09–0:12 | Manos de un HOMBRE MAYOR encienden incienso en un brasero. | Chispa, brasa. **HOMBRE:** *Incienso…* |
-| 0:12–0:15 | Hojas de tabaco secas sobre la mesa; granos de pimienta caen en un cuenco de cobre. | Pimienta golpeando el cobre. **HOMBRE:** *…tabaco y pimienta. No es para cualquiera.* |
-| 0:15–0:18 | El humo se aparta y deja ver el frasco. | Acorde grave. |
-| 0:18–0:23 | Plano héroe de Khamrah Dukhan. Texto: **KHAMRAH DUKHAN · 2025**. | **NARRADOR:** *Khamrah Dukhan. Dukhan es humo. El más oscuro de la familia.* |
-| 0:23–0:25 | El viajero sube una escalera de piedra; arriba, la luna. | Pasos, grillos. |
-| 0:25–0:28 | Terraza llena de jazmines; una MUJER de espaldas, con velo, se da vuelta apenas. | Brisa. **MUJER:** *¿Me buscabas?* |
-| 0:28–0:31 | Su mano deja caer un jazmín y un racimo de grosellas rojas sobre una mesa. | Grosellas rebotando. |
-| 0:31–0:34 | Al lado, una taza de cacao humeante y una vaina de vainilla. | Cuchara contra la taza. **MUJER:** *Este es el mío.* |
-| 0:34–0:39 | Plano héroe de Khamrah Mira. Texto: **KHAMRAH MIRA · 2026**. | **NARRADOR:** *Khamrah Mira. Grosella, jazmín y cacao. La primera de la familia pensada para ella.* |
-| 0:39–0:42 | Amanece; el viajero cruza el último arco y el humo dorado se vuelve claro. | Pájaros, agua a lo lejos. **NARRADOR:** *Y con el sol, el aroma se volvió fresco.* |
-| 0:42–0:45 | Oasis: agua transparente, palmeras, una gota cae en cámara lenta. | Gota sobre el agua. |
-| 0:45–0:48 | Rodajas de bergamota y yuzu flotando; jengibre fresco; sal marina brillando en una roca. | Corte de cítrico, salpicadura. |
-| 0:48–0:53 | Plano héroe de Khamrah Waha junto al agua. Texto: **KHAMRAH WAHA · 2026**. | **NARRADOR:** *Khamrah Waha. Waha es oasis. Cítricos, jengibre y sal marina. El Khamrah para el calor.* |
-| 0:53–0:58 | Los cinco frascos juntos sobre una piedra del oasis, numerados del 1 al 5, envueltos por el humo dorado. | **NARRADOR:** *Cinco perfumes. Un mismo origen.* |
-| 0:58–1:03 | Texto grande: **¿Cuál es el tuyo? Comentá el número.** | **NARRADOR:** *¿Cuál es el tuyo? Y mandáselo a quien siempre huele rico.* |
-| 1:03–1:08 | Cierre: la B de Belle + distribuidorabelle.com. | **NARRADOR:** *Los encontrás en distribuidorabelle.com.* |
+**0:00–0:03 · El espejo**
+Tomi frente al espejo del baño, se tira Khamrah en el cuello. *Pssst.*
+> NARRADOR: Este es Tomi. Hasta hoy, nadie lo había mirado dos veces.
+
+**0:03–0:09 · El ascensor**
+Se abre el ascensor: cuatro vecinos adentro. Tomi entra. Silencio. Los cuatro giran la cabeza **al mismo tiempo** y lo huelen.
+> VECINA: ¿Eso es canela?
+> SEÑOR: No… es dátil.
+> NENE: ¡Huele a postre!
+Tomi mira el techo, incómodo.
+
+**0:09–0:15 · La calle**
+Tomi camina. Un perro lo empieza a seguir. Corte: dos perros. Corte: dos perros y una paloma. Tomi acelera; ellos también.
+> NARRADOR: Canela, nuez moscada, dátiles y praliné. Tomi no lo sabía… pero ya era tarde.
+
+**0:15–0:22 · La abuela de la parada**
+En la parada del colectivo, una abuela le agarra el brazo.
+> ABUELA: Nene, pasame la receta de esa torta.
+> TOMI: Es un perfume, señora.
+> ABUELA (pausa): …¿y el perfume me lo pasás?
+
+**0:22–0:30 · La oficina**
+Tomi se sienta. De a uno, los compañeros se acercan a su escritorio hasta rodearlo. Aparece el JEFE, serio.
+> JEFE: Tomás. ¿Qué te pusiste?
+Tomi traga saliva.
+> JEFE: …Mañana me traés uno.
+
+**0:30–0:34 · Khamrah**
+Plano héroe del frasco con canela y dátiles alrededor. Texto: **KHAMRAH · 2022**.
+> NARRADOR: Khamrah. En árabe quiere decir embriaguez. Ahora entendés por qué.
+
+**0:34–0:38 · Al otro día**
+Mañana siguiente. Tomi agarra el Khamrah: vacío (se lo prestó a medio mundo). En el estante hay otro frasco, el Qahwa. Se encoge de hombros. *Pssst.*
+> NARRADOR: Al otro día, Tomi probó el hermano.
+
+**0:38–0:47 · La cafetería**
+Tomi hace la fila en un café. El BARISTA está espumando leche, se frena, lo huele.
+> BARISTA: Café… cardamomo… jengibre… ¿Vos sos barista?
+> TOMI: No.
+El barista le tira un delantal por encima del mostrador.
+> BARISTA: Ahora sí.
+Corte: Tomi atrás de la barra, con delantal; la fila de clientes ya no pide café, se acerca a olerlo a él.
+
+**0:47–0:51 · Khamrah Qahwa**
+Plano héroe del frasco entre granos de café. Texto: **KHAMRAH QAHWA · 2023**.
+> NARRADOR: Khamrah Qahwa. El mismo Khamrah… con café recién tostado.
+
+**0:51–0:56 · El estante**
+Esa noche Tomi mira el estante: quedan tres frascos más. Uno es oscuro, casi negro. Tomi lo agarra, lo mira, traga saliva.
+> NARRADOR: Le quedaban tres más. Y uno… era peligroso.
+Texto: **¿Vos cuál usarías? ¿Khamrah o Qahwa?**
+
+**0:56–1:00 · Cierre**
+La B de Belle + distribuidorabelle.com.
+> NARRADOR: Los encontrás en distribuidorabelle.com.
+
+---
+
+## VIDEO 2 · «El patovica me dejó pasar por el perfume» (Khamrah Dukhan, Khamrah Waha y Khamrah Mira) — unos 70 s
+
+**0:00–0:03 · El frasco negro**
+Primer plano: la mano de Tomi saca el frasco oscuro del estante. Humo. *Pssst.*
+> NARRADOR: Este perfume hace que el patovica te deje pasar. No es chiste.
+
+**0:03–0:08 · La fila del boliche**
+Noche. Una fila de una cuadra. Tomi está último. Un pibe adelante le dice:
+> PIBE: Una hora y media, hermano. Olvidate.
+
+**0:08–0:16 · El patovica**
+El PATOVICA, enorme, levanta la nariz. Huele el aire. Mira por encima de toda la fila. Señala a Tomi.
+> PATOVICA: Vos. Vení.
+Tomi camina por al lado de toda la fila. El patovica lo huele de cerca.
+> PATOVICA: Incienso… tabaco… pimienta. Pasá, rey.
+Corte a la fila entera mirando, indignada.
+
+**0:16–0:20 · Khamrah Dukhan**
+Plano héroe del frasco entre humo. Texto: **KHAMRAH DUKHAN · 2025**.
+> NARRADOR: Khamrah Dukhan. Dukhan es humo. El más oscuro de la familia.
+
+**0:20–0:28 · El colectivo de enero**
+Mediodía de enero. Un termómetro de la calle dice **41°**. Colectivo lleno, todos transpirando, abanicándose con lo que tienen. Tomi sube, saca un frasco claro. *Pssst.*
+Todo el colectivo suspira. Una señora se le arrima. Un pibe le acerca la cara a la ventanilla… y se vuelve al lado de Tomi.
+
+**0:28–0:33 · El chofer**
+Alguien toca el timbre para bajar en la parada de Tomi.
+> CHOFER (por el espejo): El de los perfumes no se baja.
+
+**0:33–0:37 · Khamrah Waha**
+Plano héroe del frasco con agua, cítricos y hielo. Texto: **KHAMRAH WAHA · 2026**.
+> NARRADOR: Khamrah Waha. Waha es oasis. Bergamota, yuzu, jengibre y sal marina. El Khamrah para el calor.
+
+**0:37–0:48 · Sofi**
+Casa. SOFI, la novia, se tira un perfume antes de salir. Tomi está en el sillón; levanta la cabeza. Sofi va a la cocina: Tomi la sigue. Va al balcón: Tomi la sigue. Va al baño: Tomi espera en la puerta.
+Corte de un segundo al perro del video 1, en la calle, mirando: es lo mismo.
+> SOFI: ¿Qué te pasa?
+> TOMI: Nada… ¿qué te pusiste?
+> SOFI: Grosella, jazmín y cacao.
+
+**0:48–0:52 · Khamrah Mira**
+Plano héroe del frasco con jazmines y grosellas. Texto: **KHAMRAH MIRA · 2026**.
+> NARRADOR: Khamrah Mira. El primero de la familia pensado para ella.
+
+**0:52–1:01 · El giro: el ascensor**
+Tomi vuelve al ascensor del primer día, con su Khamrah puesto, confiado. Se abren las puertas: los mismos cuatro vecinos. Entra. Nadie lo mira. El nene huele el aire… y huele a la vecina.
+Plano de los cuatro: cada uno tiene un frasco de Khamrah asomando del bolsillo o la cartera.
+> NARRADOR: El problema de que funcione… es que todos se enteran.
+Tomi mira a cámara.
+
+**1:01–1:05 · La pregunta**
+Los cinco frascos juntos, numerados del 1 al 5. Texto: **¿Cuál es el tuyo? Comentá el número.**
+> NARRADOR: ¿Cuál es el tuyo? Y mandáselo a ese amigo que necesita un Khamrah.
+
+**1:05–1:09 · Cierre**
+La B de Belle + distribuidorabelle.com.
+> NARRADOR: Los encontrás en distribuidorabelle.com.
 
 ---
 
 ### Para la producción (cuando pasemos a lo audiovisual)
-- Personajes sin cara (manos, espaldas, velo, siluetas) para que se vean iguales en todas las tomas y no "se note la IA".
-- Subtítulos de la voz siempre en pantalla (mucha gente mira sin sonido).
-- Música árabe instrumental con fuerza desde el primer cuadro; sube en cada frasco.
+- Tomi y Sofi tienen que verse iguales en todas las tomas: hay que fijar su cara con una imagen de referencia antes de generar.
+- Subtítulos siempre en pantalla.
+- Música: algo liviano y con ritmo de comedia que sube en cada frasco; silencios cortos en los remates (ascensor, abuela, jefe, patovica, chofer).
+- Efectos: el *pssst* del frasco (siempre el mismo, es la marca de la serie), perros, ascensor, espumadora, fila, colectivo.
 - Stock en Belle hoy: Qahwa y Waha en 0; Mira no está cargada. Revisar antes de publicar.
