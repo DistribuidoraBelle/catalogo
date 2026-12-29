@@ -17,7 +17,7 @@ Hilo conductor: un humo dorado que se ve en el aire y lleva de un perfume al otr
 | Tiempo | Imagen | Sonido / voz |
 |---|---|---|
 | 0:00–0:02 | Primer plano: el frasco de Khamrah en un nicho con velas; una nube de canela explota delante en cámara lenta. | Golpe suave de canela en el aire. **NARRADOR:** *Estuvo más de un año como el perfume número uno de Fragrantica…* |
-| 0:02–0:04 | El humo dorado sale del frasco y se escapa por un pasillo del zoco de noche. | *…y yo quería saber por qué.* |
+| 0:02–0:04 | El humo dorado sale del frasco y se escapa por un pasillo del zoco de noche. | *…enterate por qué.* |
 | 0:04–0:06 | Pies del viajero corriendo sobre piedra mojada, faroles, telas que se abren. | Pasos, murmullo, monedas. |
 | 0:06–0:09 | Manos de un VENDEDOR soplan un puñado de canela; en el fondo, nuez moscada rallada. | **VENDEDOR:** *Canela y nuez moscada. Así empieza.* |
 | 0:09–0:11 | Detalle: la canela cae sobre el frasco y lo dora. | Crepitar suave. |
