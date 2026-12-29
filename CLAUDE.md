@@ -1640,6 +1640,7 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   `updateCartCount`). Vista previa: **`distribuidorabelle.com/?vista=anionuevo`** (ahí no carga Navidad ni la espera de Navidad de
   `#hbJuntoJs`). `#anVac` está en las listas de `#hbJuntoCss`. Probado con la fecha simulada (26/12 00:05 → Año Nuevo sin Navidad;
   13/1 → no carga nada). Para cambiar fechas: `DESDE` / `HASTA` en `#anCarga` y `FIN_TEMA` en `anionuevo.js`; al cambiar algo, subir `V`.
+- **Serie «Efecto Khamrah» (2026-12-29): Ger pidió ARMAR EL VIDEO 1 completo.** Si la sesión se cortó, retomar SIN preguntar desde `marketing/videos/series/khamrah/PLAN-video1.md` (escenas que faltan, voces del señor y del nene más naturales, Tomi FELIZ en el ascensor, motor de dibujo plano por código en `prueba-ascensor/`).
 - **Instagram / marketing** (EN CURSO): ver `docs/contexto-marketing.md`. Etapa 1 (32 destacadas)
   entregada; Etapa 2 (historias/videos) en iteración — **leé el doc para saber qué estilos rechazó Ger
   y por qué, así no repetís errores.**
