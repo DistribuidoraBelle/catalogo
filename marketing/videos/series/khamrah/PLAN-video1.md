@@ -35,3 +35,8 @@ portada y texto si los quiere (texto de Instagram SIEMPRE en bloque de código).
 - Bocas: `env.js` (envolvente de cada voz). Efectos: `sfx.py` / `sfx2.py`. Música: `/v1/music` (pizzicato de comedia, a todo volumen desde el primer cuadro).
 - Render: `rend.js index.html A B fr` en 4 tandas en paralelo (BORRAR cuadros antes de regrabar un tramo). Mezcla: `mezcla.py`.
 - Los videos NO van al repo: se mandan desde el scratchpad.
+
+## Voces nuevas (2026-12-29)
+- Señor: 3 voces diseñadas y guardadas en ElevenLabs: 1 = `mezO8fhkBo7JtaH8p8AW`, 2 = `TFwDG5NFrvnM5Nh1U5AG`, 3 = `7BB70IfA1FcWz3PTaZWr` ("Khamrah viejo_0/1/2").
+- Nene (ElevenLabs no deja diseñar voces de chicos): A = Julieta `YLtqUTaEXb7a9MAYuJu4` sin tocar, B = Julieta +8 % de tono, C = Libby `Wu9A8zlwvFHoEpuX7MGo` +8 %.
+- Se le mandaron a Ger las 6 opciones (señor 1-2-3, nene A-B-C). Si no eligió: usar señor 1 y nene B.
