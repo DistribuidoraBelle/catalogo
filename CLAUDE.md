@@ -982,6 +982,12 @@ Se vetearon (sin hooks ocultos ni exfiltración) e instalaron en `.agents/skills
   "movimientos", "andreani", "navidad") → `_gsIrPantalla`. (4) "Para hacer hoy" suma clientes con deuda vencida (`_cbzSetBadge`) y productos
   que se venden sin stock (`_bcSetMenuBadge`, el conteo del Ayudante de compras). Cobranzas ya tenía la deuda por antigüedad (tramos).
 - **Dashboard que se actualiza solo (2026-12-29, Ger: "cuando entran ventas nuevas o autorizo gastos o rendiciones no se actualiza, tengo que recargar").** La sincronización en vivo (`#sincjs`, `_SINC_CFG`) ya recargaba la pantalla tras una escritura propia y avisaba los cambios de otros paneles, pero `paginaActual()` solo miraba el `display` en línea: al entrar al panel el Dashboard se ve por su clase `.page.act` y daba "ninguna" → no se actualizaba NUNCA hasta navegar o recargar. Ahora mira también el estilo calculado. Además, ante cambios de otros paneles el Dashboard (solo lectura) se recarga entero en el lugar con `_dashEnVivo` (como mucho una vez cada 30 s; sin el cartel), y una venta nueva por tiempo real (`rt-ventas`) dispara el chequeo enseguida (`_sincChequear(true)`). Las tablas `gastos_vendedor` / `rendiciones` / `cc_pagos` no están en el tiempo real: esas llegan por el chequeo de cada 15 s (`datos_version`). Banco: `docs/herramientas/panel-pruebas/dash-vivo.js`.
+- **Luz del bot arriba del Dashboard (2026-12-30, pedido de Ger).** `js/bot-luz.js` (archivo aparte) pone `#botLuz` arriba de todo en
+  `#page-dashboard`: **verde** = Belle anda bien · **amarillo** = necesita atención (mensajes de clientes reales sin responder hace más de
+  10 min en las últimas 24 h —un "gracias" / "ok" / emoji suelto no cuenta—, o el chequeo de salud no corre hace 30 min) · **rojo** = el
+  chequeo de salud dice que está caída. Lo decide la base: `belle_estado()` (solo admin, `docs/sql/2026-12-30-luz-del-bot.sql`); se
+  refresca cada 60 s con la pestaña a la vista; si la consulta falla queda **gris** ("no se pudo leer"), nunca verde. Tocarla abre Chats.
+  Mismo día: el sereno (`belle_vigilar_salud`) **ya no avisa "volvió a estar bien"**: avisa solo cuando está mal (y cada 6 h si sigue mal).
 - **Dashboard simple (2026-12-11, pedido de Ger: "quiero un dashboard más simple").** Orden: tira de arriba (Dinero / Stock de
   perfumes / Ventas / Ganancias x10 · x3 · Lista) → Rendiciones y Gastos para aprobar → **Pedidos en viaje con las guías** (Ger: "eso me
   servía") → indicadores sueltos → Más vendidos · Marcas · Tramo de precio. **Borrado por pedido de Ger, no
