@@ -14259,6 +14259,10 @@ function _appCerrarOverlay(el){
   }catch(e){}
 }
 function _appBack(){
+  // 2026-12-30: ventanas (con su propio cierre; una confirmación = Cancelar), botones "← Volver" y pestañas de adentro
+  // van por el mismo motor que la vista de PC (bloque BOTÓN ATRÁS, window._atrasV). Si no cargó, lo de siempre.
+  var A=window._atrasV;
+  if(A){ try{ var o2=A.topOverlay(); if(o2){ A.cerrar(o2); return true; } if(A.volver()) return true; if(A.tab()) return true; }catch(e){} }
   var ov=_appTopOverlay(); if(ov){ _appCerrarOverlay(ov); return true; }
   if(document.body.classList.contains('app-tool')){ try{_appToolVolver();}catch(e){} return true; }
   if((window._appScreen||'home')!=='home'){ try{_appRenderHome();}catch(e){} window._appScreen='home'; return true; }
@@ -24104,7 +24108,7 @@ setTimeout(function(){
     <div class="h-logo">Distribuidora <span style="color:var(--acc)">Belle</span></div>
     <div class="h-right">
       <button onclick="_gsAbrir()" title="Búsqueda global (Ctrl+K)" style="background:rgba(196,150,90,.15);border:1px solid rgba(196,150,90,.3);border-radius:6px;padding:.3rem .55rem;color:var(--acc);cursor:pointer;font-size:.78rem;display:inline-flex;align-items:center;gap:.3rem">🔍</button>
-      <button onclick="_notifToggleSound()" title="Activar/silenciar sonido de pedidos web" style="background:transparent;border:1px solid var(--bd);border-radius:6px;padding:.3rem .5rem;color:var(--tx3);cursor:pointer;font-size:.78rem">🔔</button>
+      <button id="sonidoBtnV" onclick="_notifToggleSound()" title="Activar/silenciar sonido de pedidos web" style="background:transparent;border:1px solid var(--bd);border-radius:6px;padding:.3rem .5rem;color:var(--tx3);cursor:pointer;font-size:.78rem">🔊</button>
       <button onclick="_appMobileToggle()" title="Modo app para vender en la calle" style="background:var(--acc);border:none;border-radius:6px;padding:.32rem .7rem;color:#1a1200;cursor:pointer;font-size:.78rem;font-weight:800">📱 App</button>
       <button id="temaBtnV" type="button" onclick="_temaToggleV()" title="Pasar a modo claro">☀️</button>
       <span id="hUser">David</span>
@@ -24431,13 +24435,18 @@ function _notifInit(){
     var pref = localStorage.getItem('belle_notif_sound');
     if(pref === '0') window._notifSoundEnabled = false;
   } catch(e){}
+  try{ _notifSonidoIcono(); }catch(e){}
 }
 
 function _notifToggleSound(){
   window._notifSoundEnabled = !window._notifSoundEnabled;
   try { localStorage.setItem('belle_notif_sound', window._notifSoundEnabled ? '1' : '0'); } catch(e){}
-  toast(window._notifSoundEnabled ? '🔔 Sonido activado' : '🔕 Sonido silenciado', 'tok');
+  toast(window._notifSoundEnabled ? '🔊 Sonido activado' : '🔇 Sonido silenciado', 'tok');
+  _notifSonidoIcono();
 }
+// 2026-12-30 (Ger: "tiene duplicada la campanita"): este botón también era una campana, al lado de la de notificaciones.
+// Ahora es un parlante, y muestra si el sonido está prendido o silenciado.
+function _notifSonidoIcono(){ try{ var b=document.getElementById('sonidoBtnV'); if(b){ b.textContent=window._notifSoundEnabled?'🔊':'🔇'; b.title=window._notifSoundEnabled?'Sonido de pedidos web: prendido (tocá para silenciar)':'Sonido de pedidos web: silenciado (tocá para prender)'; } }catch(e){} }
 
 
 function _notifPlaySound(){
@@ -26417,22 +26426,63 @@ function _rgVRender(){
 </script>
 <script id="atrasJs">
 // ═══════════════════════════════════════════════════════════════════════
-// BOTÓN ATRÁS (2026-10-09): en el celular (y en la PC) "atrás" cierra el modal
-// abierto o vuelve a la pantalla anterior, en vez de sacarte de la web.
-// Cómo funciona: cuando se abre algo (modal, menú, pantalla) se agrega UNA
-// entrada "centinela" al historial. Al tocar atrás el navegador la saca y
-// dispara popstate: ahí cerramos lo que haya abierto y volvemos a poner la
-// centinela. Si no hay nada para cerrar ni pantalla anterior, se deja salir.
+// BOTÓN ATRÁS (2026-10-09; rehecho el 2026-12-30, pedido de Ger: "hacé lo mismo en ventas.html").
+// Qué hace "atrás", en este orden:
+//   1) lo que esté abierto encima (ventana, confirmación, menú): si la ventana tiene pasos y un
+//      botón "← Volver", vuelve un paso; si no, la cierra con SU propio cierre;
+//   2) si la pantalla tiene un botón "← Volver…" (Mi caja: mes → día), lo toca;
+//   3) vuelve a la pestaña anterior DENTRO de la pantalla (Avisos, Historial, Rutas);
+//   4) vista de PC: vuelve a la pantalla anterior; sin nada, a la primera; y en el celular pide
+//      tocar otra vez para salir.  Modo app: sale de la herramienta al inicio de la app (como siempre).
+// En el modo app el que escucha el botón es el bloque "MODO APP VENDEDOR" (_appBack), que usa lo de acá
+// (window._atrasV) para los pasos 1 a 3.
+// El error de antes (vista de PC): no se anotaba la pantalla con la que arranca el panel, así que ir a
+// otra pantalla y tocar atrás te sacaba de la web.
 // ═══════════════════════════════════════════════════════════════════════
 (function(){
   if(window._atrasListo) return; window._atrasListo=true;
-  var pila=[]; var desdeAtras=false;
-  function enApp(){ try{ return typeof _appEstaActivo==='function'&&_appEstaActivo(); }catch(e){ return false; } }   // el modo app del vendedor ya maneja su propio "atrás"
+  var pila=[];            // pasos que se pueden deshacer: {t:'pag',pg} | {t:'tab',pg,fn,oc,ses}
+  var desdeAtras=false;   // true mientras se deshace un paso (para no anotarlo como paso nuevo)
+  var ultTab={};          // última pestaña tocada de cada juego de pestañas
+  var inicio=null;        // la primera pantalla que se vio (a donde se vuelve si no queda nada)
+  var ses=0;              // cambia cada vez que el modo app abre o cierra una herramienta: las pestañas anotadas antes no valen
+  var tSalir=null;
+  var NO_OV={loginScreen:1,app:1,appMobile:1,appToolBar:1,mobOverlay:1,sincBanner:1,toast:1,colaAviso:1};
+  var RE_TAB=/^\s*(?:return\s+)?([A-Za-z_$][\w$]*(?:Tab|Subtab|SubTab)[\w$]*)\s*\(/;
+  var RE_ACT=/(^|[\s-])(act|active|activo|activa|on|sel|btn-a)(\s|$)/;
+  var RE_CIERRA=/(?:^|[^\w$])(?:cerrarMo\w*|close\w*Modal|[\w$]*Cerrar(?:Modal\w*|Mapa|CrossPicker)?)\s*\(/;
+  var RE_SACA=/\.remove\(\)|classList\.remove\(\s*\\?['"]open/;
+  var RE_NO=/periodo|gasto|caja|todos|reabrir|quitar|eliminar|borrar|delete|sacar/i;
+  var RE_X=/^(×|✕|✖|x|X)$/;
+  var RE_VOLVER=/^\s*←\s*Volver/;
+
+  function enApp(){ try{ return typeof _appEstaActivo==='function'&&_appEstaActivo(); }catch(e){ return false; } }
+  function tactil(){ try{ return matchMedia('(pointer:coarse)').matches||matchMedia('(display-mode: standalone)').matches; }catch(e){ return false; } }
+  function sinEntrar(){ var a=document.getElementById('app'); return !a||a.style.display==='none'; }
   function armado(){ try{ return !!(history.state&&history.state.belleAtras); }catch(e){ return false; } }
-  function armar(){ if(enApp()) return; if(!armado()){ try{ history.pushState({belleAtras:1,t:Date.now()},'',location.href); }catch(e){} } }
-  function visible(el){ try{ var cs=getComputedStyle(el); return cs.display!=='none'&&cs.visibility!=='hidden'; }catch(e){ return true; } }
+  function armar(){ if(enApp()||sinEntrar()) return; if(!armado()){ try{ history.pushState({belleAtras:1,t:Date.now()},'',location.href); }catch(e){} } }
+  function visible(el){ try{ if(!el||!el.isConnected) return false; var cs=getComputedStyle(el); if(cs.display==='none'||cs.visibility==='hidden') return false; var r=el.getBoundingClientRect(); return r.width>0&&r.height>0; }catch(e){ return false; } }
+  function paginaActual(){
+    try{ if(window._SINC_CFG&&typeof window._SINC_CFG.paginaActual==='function'){ var x=window._SINC_CFG.paginaActual(); if(x) return x; } }catch(e){}
+    try{ for(var i=0;i<PAGES.length;i++){ var d=document.getElementById('pg-'+PAGES[i]); if(d&&visible(d)) return PAGES[i]; } }catch(e){}
+    return null;
+  }
+  function botonDe(pg){
+    var b=null; try{ document.querySelectorAll('.tab').forEach(function(x){ var oc=x.getAttribute('onclick')||''; if(oc.indexOf("navTo('"+pg+"'")>=0||oc.indexOf('navTo("'+pg+'"')>=0) b=x; }); }catch(e){}
+    return b;
+  }
+
+  // ── lo que está abierto encima ──
+  function tapaTodo(el){
+    try{ if(!el||el.nodeType!==1||NO_OV[el.id]) return false; var cs=getComputedStyle(el);
+      if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden'||cs.pointerEvents==='none'||parseFloat(cs.opacity)===0) return false;
+      var r=el.getBoundingClientRect(); return r.width>=innerWidth*0.9&&r.height>=innerHeight*0.9; }catch(e){ return false; }
+  }
   function abiertos(){
-    var c=[].slice.call(document.querySelectorAll('.mo.open,.modal-ov.open,[id^="_mo"]')).filter(visible);
+    var c=[].slice.call(document.querySelectorAll('.mo.open,.modal-ov.open,[id^="_mo"]')).filter(visible), i, k;
+    // ventanas armadas por código: hijos directos del body que tapan la pantalla y tienen un cierre reconocible
+    var hijos=document.body?document.body.children:[];
+    for(i=0;i<hijos.length;i++){ k=hijos[i]; if(c.indexOf(k)<0&&tapaTodo(k)&&controlDeCierre(k)) c.push(k); }
     var sb=document.querySelector('.sidebar.mob-open'); if(sb) c.push(sb);
     var dr=document.getElementById('drawer'); if(dr&&dr.classList.contains('open')) c.push(dr);
     var dc=document.getElementById('drawerCuenta'); if(dc&&dc.classList.contains('open')) c.push(dc);
@@ -26440,14 +26490,42 @@ function _rgVRender(){
   }
   function topOverlay(){
     var c=abiertos(); if(!c.length) return null;
-    c.sort(function(a,b){ return (parseInt(getComputedStyle(a).zIndex)||0)-(parseInt(getComputedStyle(b).zIndex)||0); });
+    var z=function(a){ return parseInt(getComputedStyle(a).zIndex)||0; };
+    c.sort(function(a,b){ return (z(a)-z(b)) || ((a.compareDocumentPosition(b)&4)?-1:1); });
     return c[c.length-1];
+  }
+  function botonVolver(cont){   // el "← Volver…" a la vista más adentro del contenedor
+    try{ var bs=cont.querySelectorAll('button,[role="button"]'), i, r=null;
+      for(i=0;i<bs.length;i++){ if(RE_VOLVER.test(bs[i].textContent||'')&&visible(bs[i])) r=bs[i]; }
+      return r; }catch(e){ return null; }
+  }
+  // El control con el que la ventana se cierra sola (así corre SU cierre: avisos de "tenés cosas cargadas", limpieza…).
+  // Ojo: una × adentro de una ventana muchas veces es "quitar este renglón", no "cerrar": por eso las reglas son estrictas.
+  function controlDeCierre(ov){
+    try{
+      if(ov.id==='moBellConfirm') return document.getElementById('_bcCancel');
+      var c=ov.querySelector('[data-cerrar],[aria-label="Cerrar"]'); if(c&&visible(c)) return c;
+      var els=ov.querySelectorAll('[onclick]'), i, oc, tx, primero=null;
+      for(i=0;i<els.length;i++){
+        oc=els[i].getAttribute('onclick')||''; if(RE_NO.test(oc+' '+(els[i].title||''))||!visible(els[i])) continue;
+        tx=(els[i].textContent||'').trim();
+        if(RE_CIERRA.test(oc)){ if(RE_X.test(tx)) return els[i]; if(!primero) primero=els[i]; }
+        else if(RE_SACA.test(oc)&&(RE_X.test(tx)||/^(cerrar|cancelar)$/i.test(tx))){ if(RE_X.test(tx)) return els[i]; if(!primero) primero=els[i]; }
+      }
+      if(primero) return primero;
+      var bs=ov.querySelectorAll('button,[role="button"]'), caja=ov.firstElementChild||ov, top0=caja.getBoundingClientRect().top;
+      for(i=0;i<bs.length;i++){ tx=(bs[i].textContent||'').trim(); if(/^(×|✕|✖)$/.test(tx)&&!RE_NO.test(bs[i].title||'')&&visible(bs[i])&&bs[i].getBoundingClientRect().top-top0<90) return bs[i]; }
+      for(i=0;i<bs.length;i++){ tx=(bs[i].textContent||'').trim(); if(/^(cancelar|cerrar)$/i.test(tx)&&visible(bs[i])) return bs[i]; }
+    }catch(e){}
+    return null;
   }
   function cerrar(el){
     try{
       if(el.classList&&el.classList.contains('sidebar')){ el.classList.remove('mob-open'); var ov=document.getElementById('mobOverlay'); if(ov) ov.style.display='none'; return; }
       if(el.id==='drawer'&&typeof closeDrawer==='function'){ closeDrawer(); return; }
       if(el.id==='drawerCuenta'&&typeof toggleMiCuenta==='function'){ toggleMiCuenta(); return; }
+      if(el.id!=='moBellConfirm'){ var v=botonVolver(el); if(v){ v.click(); return; } }   // ventana con pasos: un paso atrás
+      var c=controlDeCierre(el); if(c){ c.click(); return; }
       if(el.id&&el.id.indexOf('_mo')===0){ el.remove(); return; }
       if(el.classList&&(el.classList.contains('mo')||el.classList.contains('modal-ov'))){
         if(typeof cerrarModal==='function'&&el.id){ cerrarModal(el.id); } else el.classList.remove('open');
@@ -26456,34 +26534,97 @@ function _rgVRender(){
       el.remove();
     }catch(e){}
   }
-  function botonDe(pg){
-    var b=null; try{ document.querySelectorAll('.sb-item').forEach(function(x){ var oc=x.getAttribute('onclick')||''; if(oc.indexOf("navTo('"+pg+"'")>=0||oc.indexOf('navTo("'+pg+'"')>=0) b=x; }); }catch(e){}
-    return b;
-  }
-  // pantallas: cada navTo apila la página (salvo cuando lo llama el propio "atrás")
+
+  // ── pasos ──
+  function anotar(p){ pila.push(p); if(pila.length>80) pila.shift(); armar(); }
+  // pantallas (vista de PC): cada navTo anota DE DÓNDE se vino. En el modo app las pantallas las maneja la app.
   if(typeof window.navTo==='function'){
     var _nav=window.navTo;
     window.navTo=function(pg,el){
+      var antes=null; if(!desdeAtras){ try{ antes=paginaActual(); }catch(e){} }
       var r=_nav.apply(this,arguments);
-      if(!desdeAtras&&pg){ if(pila[pila.length-1]!==pg) pila.push(pg); if(pila.length>60) pila.shift(); if(pila.length>1) armar(); }
+      if(!inicio) inicio=antes||pg;
+      if(!desdeAtras&&!enApp()&&pg&&antes&&antes!==pg) anotar({t:'pag',pg:antes});
       return r;
     };
   }
-  // modales: después de cualquier toque, si quedó algo abierto se arma la centinela
-  document.addEventListener('click',function(){ setTimeout(function(){ if(abiertos().length) armar(); },60); },true);
-  document.addEventListener('keydown',function(){ setTimeout(function(){ if(abiertos().length) armar(); },60); },true);
-  window.addEventListener('popstate',function(){
-    if(enApp()) return;
-    var ov=topOverlay();
-    if(ov){ cerrar(ov); if(abiertos().length||pila.length>1) armar(); return; }
-    if(pila.length>1){
-      pila.pop(); var prev=pila[pila.length-1];
-      desdeAtras=true; try{ if(typeof navTo==='function') navTo(prev,botonDe(prev)); }catch(e){} desdeAtras=false;
-      if(pila.length>1) armar();
-      return;
-    }
-    // nada abierto y sin pantalla anterior: el navegador sigue su camino (sale de la web)
+  // modo app: al abrir o cerrar una herramienta, las pestañas anotadas dejan de valer
+  ['_appTool','_appToolVolver','_appMobileOpen','_appMobileClose'].forEach(function(n){
+    try{ var o=window[n]; if(typeof o!=='function') return; window[n]=function(){ ses++; return o.apply(this,arguments); }; }catch(e){}
   });
+  // pestañas de adentro de una pantalla: se anota cuál estaba puesta ANTES del toque
+  function botonesDe(fn){ return [].slice.call(document.querySelectorAll('[onclick]')).filter(function(x){ var m=RE_TAB.exec(x.getAttribute('onclick')||''); return m&&m[1]===fn&&visible(x); }); }
+  function activa(x){   // por clase (btn-a, act…) o por el color dorado puesto en línea
+    if(RE_ACT.test(String(x.className||''))) return true;
+    try{ var st=x.style; return !!(st&&(String(st.color).indexOf('--acc')>=0||String(st.borderBottomColor).indexOf('--acc')>=0)); }catch(e){ return false; }
+  }
+  document.addEventListener('click',function(ev){
+    if(!desdeAtras){ try{
+      var el=ev.target&&ev.target.closest?ev.target.closest('[onclick]'):null, m=el?RE_TAB.exec(el.getAttribute('onclick')||''):null;
+      if(m){ var fn=m[1], oc=el.getAttribute('onclick'), ov=topOverlay();
+        if(!(ov&&ov.contains(el))){                       // las pestañas de adentro de una ventana no cuentan: atrás cierra la ventana
+          var hermanos=botonesDe(fn), ant=null, i;
+          for(i=0;i<hermanos.length;i++){ if(hermanos[i]!==el&&activa(hermanos[i])){ ant=hermanos[i].getAttribute('onclick'); break; } }
+          if(!ant&&ultTab[fn]&&ultTab[fn]!==oc&&!activa(el)) ant=ultTab[fn];
+          if(ant&&ant!==oc&&!activa(el)) anotar({t:'tab',pg:paginaActual(),fn:fn,oc:ant,ses:ses});
+          ultTab[fn]=oc;
+        } } }catch(e){} }
+    // después de cualquier toque, si quedó algo para deshacer se arma la centinela (en el celular, siempre)
+    setTimeout(function(){ if(enApp()) return; if(tactil()||pila.length||abiertos().length) armar(); },60);
+  },true);
+  document.addEventListener('keydown',function(){ setTimeout(function(){ if(enApp()) return; if(pila.length||abiertos().length) armar(); },60); },true);
+
+  function volverEnPantalla(){   // un botón "← Volver…" a la vista en la pantalla actual (o en la pantalla de la app)
+    try{ var cont=null;
+      if(enApp()&&!document.body.classList.contains('app-tool')) cont=document.getElementById('appMobile');
+      else { var pg=paginaActual(); cont=pg&&document.getElementById('pg-'+pg); }
+      var b=cont&&botonVolver(cont); if(b){ b.click(); return true; }
+    }catch(e){}
+    return false;
+  }
+  function deshacerTab(){        // la pestaña anterior de la pantalla que se está viendo
+    var act=paginaActual();
+    while(pila.length&&pila[pila.length-1].t==='tab'){
+      var p=pila.pop(); if(p.pg!==act||p.ses!==ses) continue;
+      var b=botonesDe(p.fn).filter(function(x){ return x.getAttribute('onclick')===p.oc; })[0];
+      if(!b||activa(b)) continue;
+      b.click(); ultTab[p.fn]=p.oc; return true;
+    }
+    return false;
+  }
+  function deshacer(){           // un paso de la pila (vista de PC); devuelve true si cambió algo a la vista
+    while(pila.length){
+      if(pila[pila.length-1].t==='tab'){ if(deshacerTab()) return true; continue; }
+      var p=pila.pop(), act=paginaActual();
+      if(p.t==='pag'){ if(p.pg===act) continue; try{ window.navTo(p.pg,botonDe(p.pg)); }catch(e){} return true; }
+    }
+    return false;
+  }
+  // lo que usa el modo app (su propio escucha del botón atrás llama a _appBack)
+  function guardado(f){ return function(){ desdeAtras=true; try{ return f.apply(this,arguments); } finally { desdeAtras=false; } }; }
+  window._atrasV={ topOverlay:topOverlay, cerrar:guardado(cerrar), volver:guardado(volverEnPantalla), tab:guardado(deshacerTab) };
+
+  window.addEventListener('popstate',function(){
+    if(enApp()||sinEntrar()) return;
+    clearTimeout(tSalir);
+    desdeAtras=true;
+    try{
+      var raiz=inicio||'catalogo';
+      var reponer=function(){ if(tactil()||pila.length||abiertos().length||paginaActual()!==raiz) armar(); };
+      var ov=topOverlay();
+      if(ov){ cerrar(ov); reponer(); return; }
+      if(volverEnPantalla()){ reponer(); return; }
+      if(deshacer()){ reponer(); return; }
+      var act=paginaActual();
+      if(act&&act!==raiz&&document.getElementById('pg-'+raiz)){ try{ window.navTo(raiz,botonDe(raiz)); }catch(e){} reponer(); return; }
+      // nada para deshacer. En el celular: una vez más para salir. En la PC el navegador sigue su camino.
+      if(tactil()){
+        try{ if(typeof toast==='function') toast('Tocá atrás otra vez para salir'); }catch(e){}
+        tSalir=setTimeout(function(){ armar(); },2500);
+      } else { try{ history.back(); }catch(e){} }
+    } finally { desdeAtras=false; }
+  });
+  window._atrasEstado=function(){ return {pila:pila.slice(), abiertos:abiertos().map(function(x){ return x.id||x.className; }), armado:armado(), inicio:inicio, ses:ses}; };
 })();
 
 </script>
