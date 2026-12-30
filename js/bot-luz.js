@@ -38,28 +38,35 @@
     }).catch(function(e){ console.warn('[bot-luz] no se pudo leer', e); pintar(null); })
       .then(function(){ cargando = false; });
   }
+  // Ger, 30/12: va adentro del recuadro de Dinero, debajo de Semana / Hoy (ahí
+  // quedaba un hueco). Si ese recuadro no está, arriba del Dashboard.
   function poner(){
     var pag = document.getElementById('page-dashboard'); if(!pag) return;
-    if (!document.getElementById('botLuz')) {
-      var d = document.createElement('div'); d.id = 'botLuz'; d.className = 'bl bl-gris';
+    var din = document.getElementById('v2DinSem');
+    var card = din && din.closest ? din.closest('.v2-sc') : null;
+    var cols = card ? card.querySelector('.cols') : null;
+    var d = document.getElementById('botLuz');
+    if (!d) {
+      d = document.createElement('div'); d.id = 'botLuz'; d.className = 'bl bl-gris';
       d.title = 'Estado del bot de WhatsApp (Belle)';
-      d.onclick = function(){ try{ navTo('chatbot', null); }catch(e){} };
+      d.onclick = function(ev){ if (ev) ev.stopPropagation(); try{ navTo('chatbot', null); }catch(e){} };
       d.innerHTML = '<span class="bl-dot"></span><div class="bl-tx"><b>🤖 Mirando cómo anda Belle…</b></div>';
-      pag.insertBefore(d, pag.firstChild);
     }
+    if (cols) { if (d.previousElementSibling !== cols) cols.insertAdjacentElement('afterend', d); }
+    else if (!d.parentNode) pag.insertBefore(d, pag.firstChild);
   }
   var css = document.createElement('style'); css.id = 'botLuzCss';
   css.textContent =
-    '#botLuz{display:flex;align-items:center;gap:.8rem;margin:0 0 .9rem;padding:.7rem 1rem;border-radius:14px;cursor:pointer;' +
+    '#botLuz{display:flex;align-items:flex-start;gap:.7rem;margin:.8rem 0 0;padding:.75rem .85rem;border-radius:14px;cursor:pointer;' +
     'background:color-mix(in srgb,var(--bl,#8a8f98) 12%,transparent);border:1px solid color-mix(in srgb,var(--bl,#8a8f98) 45%,transparent)}' +
-    '#botLuz .bl-dot{flex:0 0 auto;width:16px;height:16px;border-radius:50%;background:var(--bl,#8a8f98);' +
+    '#botLuz .bl-dot{flex:0 0 auto;margin-top:.15rem;width:16px;height:16px;border-radius:50%;background:var(--bl,#8a8f98);' +
     'box-shadow:0 0 0 4px color-mix(in srgb,var(--bl,#8a8f98) 25%,transparent),0 0 14px var(--bl,#8a8f98)}' +
     '#botLuz.bl-rojo .bl-dot,#botLuz.bl-amarillo .bl-dot{animation:blLate 1.4s ease-in-out infinite}' +
     '@keyframes blLate{50%{transform:scale(.82);opacity:.7}}' +
     '#botLuz .bl-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem}' +
     '#botLuz .bl-tx b{font-size:.92rem}#botLuz .bl-tx small{opacity:.8;font-size:.76rem}' +
     '#botLuz .bl-lista{font-size:.74rem;opacity:.9;margin-top:.2rem;line-height:1.35}' +
-    '#botLuz .bl-ir{font-size:.75rem;opacity:.7;white-space:nowrap}' +
+    '#botLuz .bl-ir{font-size:.72rem;opacity:.7;white-space:nowrap;align-self:flex-end}' +
     '@media (prefers-reduced-motion:reduce){#botLuz .bl-dot{animation:none!important}}';
   document.head.appendChild(css);
   function tick(){ poner(); if (document.visibilityState !== 'hidden') cargar(); }
