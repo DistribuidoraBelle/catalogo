@@ -4270,9 +4270,13 @@ function _homeBuscadorHTML(){
    * tocan. Cambiar ese valor en la base habría desviado también los pedidos.
    *
    * Pasado el lunes vuelve solo al número de la base. Para cortarlo antes,
-   * poner una fecha ya pasada en WA_PILOTO_HASTA. */
+   * poner una fecha ya pasada en WA_PILOTO_HASTA.
+   *
+   * Vacaciones de enero 2027 (Ger, 01/01/2027): del 1 al 12 de enero inclusive el botón va al WhatsApp de Belle;
+   * el 13 a las 00:00 de Córdoba vuelve solo al de David. El botón flotante (.wa-float de index.html) usa la
+   * misma fecha (window._waAsesoria). */
   var WA_PILOTO_BELLE = "5493512513030";                      // +54 9 351 251-3030
-  var WA_PILOTO_HASTA = Date.parse("2026-11-10T03:00:00Z");   // lunes 9, medianoche de Córdoba
+  var WA_PILOTO_HASTA = Date.parse("2027-01-13T03:00:00Z");   // 13/01/2027 00:00 de Córdoba
   var _wnHumano = (typeof waNumber !== 'undefined' && waNumber) ? waNumber : WA_NUMBER;
   var _wn = (Date.now() < WA_PILOTO_HASTA) ? WA_PILOTO_BELLE : _wnHumano;
   var _waMsg=encodeURIComponent('¡Hola! Me comunico desde el catálogo de Distribuidora Belle. Me gustaría recibir asesoramiento personalizado. ¿Me pueden ayudar? 🌸');
